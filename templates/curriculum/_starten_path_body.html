@@ -1,0 +1,183 @@
+{% load fa_dates %}
+<div data-nav-key="courses">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Starten Wir! A1</p>
+      <h1>نقشهٔ A1</h1>
+      <p class="muted">۱۲ Lektion × ۵ شب؛ هر شب یک جلسهٔ ۶۰ دقیقه‌ای. قفل سخت وجود ندارد.</p>
+    </div>
+    <a href="{% url 'curriculum:courses' %}" class="text-link">همهٔ دوره‌ها</a>
+  </header>
+
+  <section class="card page-section" aria-labelledby="a1-progress-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="a1-progress-title">پیشرفت مسیر</h2>
+        <p class="muted">{{ completed_nights|fa_number }} شب از {{ total_nights|fa_number }} شب تمام شده است.</p>
+      </div>
+      <span class="badge badge-brand">{{ completion_percent|fa_number }}٪</span>
+    </div>
+    <div class="progress-track" role="progressbar" aria-label="پیشرفت A1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ completion_percent }}">
+      <div class="progress-fill" style="width: {{ completion_percent }}%"></div>
+    </div>
+    <div class="stat-strip mt-3">
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="repeat" size=20 %}</div>
+        <h3>کارت موعددار</h3>
+        <p class="stat-value">{{ due_count|fa_number }}</p>
+        <a href="{% url 'reviews:queue' %}" class="text-link">شروع مرور</a>
+      </article>
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="alert" size=20 %}</div>
+        <h3>خطاهای باز</h3>
+        <p class="stat-value">{{ open_mistakes|fa_number }}</p>
+        <a href="{% url 'mistakes:list' %}" class="text-link">دفترچهٔ اشتباهات</a>
+      </article>
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="chart" size=20 %}</div>
+        <h3>دقت کل</h3>
+        {% if accuracy %}
+          <p class="stat-value">{{ accuracy.all_attempts.percent|fa_number }}٪</p>
+          <p class="muted">{{ accuracy.all_attempts.successes|fa_number }} از {{ accuracy.all_attempts.total|fa_number }} تلاش</p>
+        {% else %}
+          <p class="stat-value kpi-missing">دادهٔ کافی نداریم</p>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+
+  {% if completed_nights >= 10 %}
+    <section class="card page-section" aria-labelledby="a1-exam-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">سنجش تجمعی</p>
+          <h2 id="a1-exam-title">آزمون جامع A1</h2>
+          <p class="muted">۱۲ آیتم از پایان هر Lektion؛ بدون کمک AI، بدون نمایش پاسخ و بدون اثر روی FSRS یا دفترچهٔ اشتباهات.</p>
+        </div>
+      </div>
+      <form method="post" action="{% url 'learning:a1_exam' %}" class="mt-3">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">شروع آزمون جامع (۱۲ آیتم)</button>
+      </form>
+    </section>
+  {% endif %}
+
+  {% if last_exam %}
+    <section class="card page-section" aria-labelledby="a1-last-exam-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="a1-last-exam-title">آخرین آزمون جامع</h2>
+          <p class="muted">{{ last_exam.correct|fa_number }} پاسخ مستقل از {{ last_exam.tested|fa_number }} آیتم · {{ last_exam.completed_at|date:"Y-m-d H:i" }}</p>
+        </div>
+        {% if last_exam.percent is not None %}<span class="badge badge-brand">{{ last_exam.percent|fa_number }}٪</span>{% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if a1_complete %}
+    <section class="card page-section" aria-labelledby="a1-done-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">پایان مسیر</p>
+          <h2 id="a1-done-title">A1 کامل شد</h2>
+          <p class="muted">همهٔ ۶۰ شب را تمام کرده‌ای. این پایان یادگیری نیست؛ شروع تثبیت است.</p>
+        </div>
+        <span class="badge badge-success">تمام شد</span>
+      </div>
+      <div class="progress-links-row mt-3">
+        <a href="{% url 'reviews:queue' %}" class="btn btn-primary">مرور موعددار</a>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">تمرین خطاها</a>
+        <a href="{% url 'curriculum:weekly_report' %}" class="btn btn-secondary">گزارش هفتگی</a>
+      </div>
+    </section>
+  {% elif next_night %}
+    <section class="card page-section" aria-labelledby="a1-next-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="a1-next-title">قدم بعدی</h2>
+          <p class="muted">نزدیک‌ترین شبِ ناتمام؛ می‌توانی هر شب دیگری را هم انتخاب کنی.</p>
+        </div>
+      </div>
+      <p class="hero-lesson">{{ next_night.lesson.title_fa }} — شب {{ next_night.night.number|fa_number }}</p>
+      <p class="muted de" lang="de">{{ next_night.night.title_de|default:next_night.lesson.title_de }}</p>
+      <div class="progress-links-row mt-3">
+        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="play" size=20 %}
+            {% if next_night.night.is_active %}ادامهٔ{% else %}شروع{% endif %} شب {{ next_night.night.number|fa_number }}
+          </button>
+        </form>
+        <a href="{% url 'curriculum:lesson_detail' next_night.lesson.slug %}" class="btn btn-secondary">جزئیات درس</a>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="page-section" aria-labelledby="a1-lessons-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="a1-lessons-title">۱۲ Lektion</h2>
+        <p class="muted">وضعیت هر شب از جلسه‌های واقعی خوانده می‌شود.</p>
+      </div>
+      <span class="badge">۵ شب برای هر Lektion</span>
+    </div>
+    <div class="lesson-grid">
+      {% for lesson in lessons %}
+        <article class="lesson-card">
+          <div class="lesson-card-head">
+            <span class="badge badge-brand">Lektion {{ lesson.unit.order|fa_number }}</span>
+            {% if lesson.is_complete %}
+              <span class="badge badge-success">{% include "partials/icon.html" with name="check" size=16 %}تمام شد</span>
+            {% else %}
+              <span class="badge">{{ lesson.completed_count|fa_number }} از {{ lesson.night_rows|length|fa_number }} شب</span>
+            {% endif %}
+          </div>
+          <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+          <p class="de muted" lang="de">{{ lesson.title_de }}</p>
+          <ul class="check-list mt-3">
+            {% for night in lesson.night_rows %}
+              <li class="check-row">
+                <span class="check-mark {% if night.is_done %}is-ready{% endif %}" aria-hidden="true">{% include "partials/icon.html" with name="check" size=18 %}</span>
+                <div class="check-copy">
+                  <h3>شب {{ night.number|fa_number }} — {{ night.title_fa }}</h3>
+                  <p class="muted">{{ night.progress_label }}</p>
+                </div>
+                {% if night.is_active %}<span class="badge badge-brand">در جریان</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="lesson-card-footer">
+            <a href="{% url 'curriculum:lesson_detail' lesson.slug %}" class="text-link">جزئیات</a>
+            {% if lesson.next_night %}
+              <form method="post" action="{% url 'learning:start_night' lesson.slug lesson.next_night.number %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">
+                  {% if lesson.next_night.is_active %}ادامه{% else %}شروع{% endif %} شب {{ lesson.next_night.number|fa_number }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </article>
+      {% empty %}
+        <div class="inline-empty">
+          <p>هنوز Lektion منتشر نشده است</p>
+          <span class="muted">پس از seed محتوا این نقشه پر می‌شود.</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="progress-links" aria-label="دسترسی سریع">
+    <article class="card progress-actions-card">
+      <h2>دسترسی سریع</h2>
+      <p class="muted">مرور و ترمیم را کوتاه نگه دار؛ نقشه با هر جلسه به‌روز می‌شود.</p>
+      <div class="progress-links-row">
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
+        <a href="{% url 'curriculum:weekly_report' %}" class="btn btn-secondary">گزارش هفتگی</a>
+        <a href="{% url 'curriculum:monthly_report' %}" class="btn btn-secondary">ارزیابی ۳۰ روزه</a>
+        <a href="{% url 'curriculum:progress' %}" class="btn btn-ghost">پیشرفت</a>
+      </div>
+    </article>
+  </section>
+</div>

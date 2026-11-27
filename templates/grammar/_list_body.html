@@ -1,0 +1,28 @@
+<div data-nav-key="grammar">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مرجع</p>
+      <h1>گرامر A1</h1>
+      <p class="muted">توضیح کوتاه فارسی، الگوی آلمانی و چند مثال. هر قاعده به درس مربوطش وصل است.</p>
+    </div>
+  </header>
+
+  {% if notes %}
+    <div class="stack gap-3">
+      {% for note in notes %}
+        <article class="card">
+          <h2 class="text-lg font-bold"><a class="link-brand" href="{% url 'grammar:detail' note.slug %}">{{ note.title_fa }}</a></h2>
+          {% if note.summary_fa %}<p class="muted text-sm mt-1">{{ note.summary_fa }}</p>{% endif %}
+          {% if note.lesson %}
+            <p class="text-xs muted mt-2">درس: <a class="link-brand" href="{% url 'curriculum:lesson_detail' note.lesson.slug %}">{{ note.lesson.title_fa }}</a></p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card empty-state">
+      <h2>قاعده‌ای ثبت نشده</h2>
+      <p class="muted">قاعده‌ها به‌زودی اضافه می‌شوند.</p>
+    </div>
+  {% endif %}
+</div>

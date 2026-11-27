@@ -1,0 +1,34 @@
+<div data-nav-key="grammar">
+  <nav class="breadcrumb" aria-label="مسیر صفحه">
+    <a href="{% url 'grammar:index' %}">گرامر</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ note.title_fa }}</span>
+  </nav>
+
+  <article class="card page-section">
+    <header class="mb-4">
+      <span class="badge badge-brand">سطح {{ note.level }}</span>
+      <h1 class="text-2xl font-bold mt-2">{{ note.title_fa }}</h1>
+      {% if note.summary_fa %}<p class="muted mt-1">{{ note.summary_fa }}</p>{% endif %}
+    </header>
+
+    <div class="grammar-body">{{ note.body_fa|linebreaks }}</div>
+
+    {% if note.examples %}
+      <h2 class="section-title mt-5 mb-2">مثال‌ها</h2>
+      <ul class="stack gap-2">
+        {% for example in note.examples %}
+          <li class="prompt-block">
+            <span class="de text-lg" lang="de">{{ example.de }}</span>
+            {% include "partials/speak_button.html" with text=example.de %}
+            {% if example.fa %}<span class="muted block text-sm mt-1">{{ example.fa }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if note.lesson %}
+      <p class="mt-5"><a class="link-brand" href="{% url 'curriculum:lesson_detail' note.lesson.slug %}">رفتن به درس «{{ note.lesson.title_fa }}»</a></p>
+    {% endif %}
+  </article>
+</div>

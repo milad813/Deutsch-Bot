@@ -1,0 +1,180 @@
+{% load fa_dates %}
+<div data-nav-key="vocabulary" data-vocab-bank>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">واژه‌نامه</p>
+      <h1>{{ book.title|default:"واژه‌نامه" }}</h1>
+      <p class="muted">
+        {% if book %}
+          {{ book.chapters.count|fa_number }} درس — واژه، معنی، مثال و تلفظ کوتاه.
+        {% else %}
+          هنوز واژه‌نامه‌ای وارد نشده است.
+        {% endif %}
+      </p>
+    </div>
+    {% if book %}<span class="badge badge-brand">سطح {{ book.level }}</span>{% endif %}
+    {% if is_editor %}
+      <a class="btn btn-secondary btn-sm" href="{% url 'content:manage_list' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">مدیریت واژه‌ها</a>
+    {% endif %}
+  </header>
+
+  {% if books|length > 1 %}
+    <nav class="filter-tabs" aria-label="انتخاب کتاب واژه‌نامه">
+      {% for b in books %}
+        <a href="{% url 'content:vocabulary' %}?book={{ b.slug|urlencode }}"
+           class="filter-tab{% if b.slug == book_slug %} is-active{% endif %}"
+           {% if b.slug == book_slug %}aria-current="page"{% endif %}>
+          {{ b.title }} <span class="badge badge-neutral">سطح {{ b.level }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if book %}
+    <section class="card vocab-toolbar-card" aria-label="جست‌وجو و فیلتر">
+      <form method="get" class="vocab-toolbar" data-vocab-filter-form>
+        <input type="hidden" name="book" value="{{ book.slug }}">
+        <label class="vocab-search-field">
+          <span class="text-sm font-semibold">جست‌وجو</span>
+          <span class="vocab-search-input">
+            {% include "partials/icon.html" with name="search" size=18 %}
+            <input type="search" name="q" value="{{ query }}" data-vocab-search
+                   placeholder="آلمانی، فارسی یا انگلیسی…" autocomplete="off"
+                   aria-label="جست‌وجو در واژه‌نامه">
+          </span>
+        </label>
+        <label class="vocab-chapter-field">
+          <span class="text-sm font-semibold">درس</span>
+          <select name="chapter" data-vocab-chapter aria-label="انتخاب درس">
+            <option value="all" {% if not chapter_order %}selected{% endif %}>همهٔ درس‌ها</option>
+            {% for chapter in all_chapters %}
+              <option value="{{ chapter.order }}" {% if chapter_order == chapter.order %}selected{% endif %}>
+                {{ chapter.order }}. {{ chapter.title_fa }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit" class="btn btn-ghost btn-sm">نمایش</button>
+      </form>
+      <p class="text-xs faint mt-2" data-vocab-count aria-live="polite">
+        {{ entries_count|fa_number }} واژه
+        {% if query %}برای «{{ query }}»{% endif %}
+      </p>
+      <p class="text-xs faint mt-1" data-vocab-tts-note hidden>
+        مرورگر تو از خواندن صوتی پشتیبانی نمی‌کند؛ واژه‌ها فقط متنی نمایش داده می‌شوند.
+      </p>
+    </section>
+
+    {% for group in chapters %}
+      <section class="page-section vocab-chapter" id="chapter-{{ group.chapter.order }}" data-vocab-chapter-section>
+        <div class="vocab-chapter-head">
+          <div>
+            <p class="eyebrow">درس {{ group.chapter.order|fa_number }}</p>
+            <h2><span class="de" lang="de">{{ group.chapter.title_de }}</span> <span class="muted">{{ group.chapter.title_fa }}</span></h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge">{{ group.entries|length|fa_number }} واژه</span>
+            {% if not group.chapter.lesson_id %}
+              <form method="post" action="{% url 'content:chapter_review' group.chapter.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm"
+                        data-confirm="واژه‌های این درس به صف مرور تو اضافه شوند؟">
+                  افزودن واژه‌های این درس به مرور
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if group.entries %}
+          <div class="vocab-bank-grid">
+            {% for entry in group.entries %}
+              <article class="vocab-entry"
+                       data-vocab-entry
+                       data-search="{{ entry.german }} {{ entry.meaning_fa }} {{ entry.meaning_en }} {{ entry.example_de }} {{ entry.collocation_de }}">
+                <div class="vocab-entry-head">
+                  <div class="vocab-entry-word">
+                    {% if entry.article %}
+                      <span class="article-chip article-{{ entry.article }} de" lang="de">{{ entry.article }}</span>
+                    {% endif %}
+                    <h3 class="de" lang="de">{{ entry.german }}</h3>
+                  </div>
+                  {% include "partials/speak_button.html" with text=entry.spoken_german %}
+                </div>
+
+                <p class="vocab-meaning">{{ entry.meaning_fa }}</p>
+                {% if entry.meaning_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.meaning_en }}</p>{% endif %}
+
+                <div class="vocab-entry-meta">
+                  <span class="badge badge-neutral">{{ entry.word_type_fa }}</span>
+                  {% if entry.plural %}
+                    <span>جمع: <span class="de" lang="de">{{ entry.plural }}</span></span>
+                  {% endif %}
+                  {% if entry.verb_forms %}
+                    <span class="de" lang="de" dir="ltr">{{ entry.verb_forms }}</span>
+                  {% endif %}
+                </div>
+
+                {% if entry.example_de %}
+                  <p class="vocab-example">
+                    <span class="vocab-example-de">
+                      <span class="de" lang="de">{{ entry.example_de }}</span>
+                      {% include "partials/speak_button.html" with text=entry.example_de %}
+                    </span>
+                    {% if entry.example_fa %}<span class="vocab-example-fa">{{ entry.example_fa }}</span>{% endif %}
+                  </p>
+                {% endif %}
+
+                {% if entry.collocation_de %}
+                  <p class="vocab-collocation">
+                    <span>ترکیب:</span>
+                    <span class="de" lang="de">{{ entry.collocation_de }}</span>
+                    {% include "partials/speak_button.html" with text=entry.collocation_de %}
+                    {% if entry.collocation_fa %}<span class="muted">— {{ entry.collocation_fa }}</span>{% endif %}
+                  </p>
+                {% endif %}
+
+                {% if entry.is_known %}
+                  <form method="post" action="{% url 'content:entry_reset' entry.id %}?next={{ request.get_full_path|urlencode }}"
+                        class="mt-2" data-ajax-form data-api="{% url 'content:entry_reset' entry.id %}?next={{ request.get_full_path|urlencode }}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm">برگرداندن به مرور</button>
+                  </form>
+                {% else %}
+                  <form method="post" action="{% url 'content:entry_known' entry.id %}?next={{ request.get_full_path|urlencode }}"
+                        class="mt-2" data-ajax-form data-api="{% url 'content:entry_known' entry.id %}?next={{ request.get_full_path|urlencode }}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="این واژه به‌عنوان آموخته علامت بخورد و از صف مرور خارج شود؟">یاد گرفتم</button>
+                  </form>
+                {% endif %}
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">در این درس واژه‌ای با این جست‌وجو پیدا نشد.</p>
+        {% endif %}
+      </section>
+    {% empty %}
+      <div class="card page-section">
+        <p class="muted">نتیجه‌ای برای این فیلتر پیدا نشد.</p>
+      </div>
+    {% endfor %}
+    {% if page_obj and page_obj.has_other_pages %}
+      <nav class="pagination flex items-center gap-2 justify-center mt-4" aria-label="صفحه‌بندی واژه‌ها">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-ghost btn-sm" href="?book={{ book.slug|urlencode }}&q={{ query|urlencode }}&chapter={{ chapter_order|default:'all' }}&page={{ page_obj.previous_page_number }}">قبلی</a>
+        {% endif %}
+        <span class="text-sm muted">صفحهٔ {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-ghost btn-sm" href="?book={{ book.slug|urlencode }}&q={{ query|urlencode }}&chapter={{ chapter_order|default:'all' }}&page={{ page_obj.next_page_number }}">بعدی</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card page-section empty-state">
+      <h2>واژه‌نامه هنوز آماده نیست</h2>
+      <p class="muted">فهرست واژه‌ها به‌زودی اینجا نمایش داده می‌شود. از درس‌ها شروع کن و واژه‌های تازه را در تمرین ببین.</p>
+      <a class="btn btn-secondary" href="{% url 'curriculum:courses' %}">دیدن درس‌ها</a>
+    </div>
+  {% endif %}
+</div>

@@ -1,0 +1,317 @@
+"""Import the Starten Wir A1 word list from CSV into the vocabulary bank.
+
+The CSV is the authoring source of truth for the learner-facing word list.
+Every run rebuilds the ``VocabularyBook`` (chapters + entries) from the file
+while reusing structured ``Lexeme``/``Phrase`` rows so future practice and
+review can target the same content.
+
+Use ``--clear-curriculum-vocabulary`` once when replacing previously seeded
+demo vocabulary: it removes old lesson vocabulary and any review cards whose
+target disappears, preserving session history by detaching the protected
+activity links first.
+
+Usage:
+    python manage.py import_vocabulary_csv
+    python manage.py import_vocabulary_csv data/startenA1Final.csv --clear-curriculum-vocabulary
+"""
+import csv
+import re
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.db.models import Q
+
+from apps.content.importer import chapter_titles_fa
+from apps.content.parsing import POS_MAP, parse_article, parse_verb_forms
+from apps.content.models import (
+    Example,
+    LessonVocabulary,
+    Lexeme,
+    PartOfSpeech,
+    Phrase,
+    Sense,
+    VocabularyBook,
+    VocabularyChapter,
+    VocabularyEntry,
+    WordForm,
+)
+from apps.curriculum.models import CEFRLevel, ContentStatus
+from apps.learning.models import SessionActivity
+from apps.mistakes.models import ErrorInstance
+from apps.reviews.models import ReviewCard, ReviewTargetType
+
+DEFAULT_CSV = Path(settings.BASE_DIR) / "data" / "startenA1Final.csv"
+DEFAULT_SLUGS = {"A1": "starten-wir-a1", "A2": "starten-wir-a2"}
+DEFAULT_TITLES = {
+    "A1": "Starten Wir A1 — واژه‌نامهٔ من",
+    "A2": "Starten Wir A2 — واژه‌نامهٔ من",
+}
+
+
+class Command(BaseCommand):
+    help = "ورود کامل لیست واژه‌های Starten Wir A1 از CSV و ساخت واژه‌نامه"
+
+    def add_arguments(self, parser):
+        parser.add_argument("csv_path", nargs="?", default=str(DEFAULT_CSV), help="مسیر فایل CSV")
+        parser.add_argument(
+            "--book-slug",
+            default="",
+            help="شناسهٔ کتاب واژه‌نامه (پیش‌فرض بر اساس سطح)",
+        )
+        parser.add_argument(
+            "--level",
+            default=CEFRLevel.A1,
+            choices=CEFRLevel.values,
+            help="سطح واژه‌نامه",
+        )
+        parser.add_argument("--title", default="", help="عنوان نمایشی کتاب")
+        parser.add_argument("--source", default="", help="منبع محتوا")
+        parser.add_argument(
+            "--clear-curriculum-vocabulary",
+            action="store_true",
+            help="حذف واژه‌های نمایشی قبلی درس‌ها و کارت‌های مرور وابسته پیش از ورود",
+        )
+        parser.add_argument(
+            "--keep-bank",
+            action="store_true",
+            help="واژه‌نامهٔ فعلی را حذف نکن (فقط به‌روزرسانی)",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="فقط گزارش بده؛ هیچ واژه/کارت/اتصالی حذف یا ساخته نشود",
+        )
+
+    def handle(self, *args, **options):
+        path = Path(options["csv_path"])
+        if not path.exists():
+            raise CommandError(f"فایل CSV پیدا نشد: {path}")
+
+        rows = self._read_rows(path)
+        self.stdout.write(f"خوانده شد: {len(rows)} ردیف از {path}")
+
+        level = options["level"]
+        slug = options["book_slug"] or DEFAULT_SLUGS.get(level, f"starten-wir-{level.lower()}")
+        title = options["title"] or DEFAULT_TITLES.get(level, f"Starten Wir {level} — واژه‌نامهٔ من")
+        source = options["source"] or slug
+
+        row_levels = {row.get("level", "") for row in rows}
+        if row_levels - {level}:
+            raise CommandError(
+                f"سطح ردیف‌های CSV ({', '.join(sorted(row_levels))}) با --level {level} نمی‌خواند."
+            )
+        existing = VocabularyBook.objects.filter(slug=slug).first()
+        if existing is not None and existing.level != level:
+            raise CommandError(f"کتاب «{slug}» با سطح {existing.level} وجود دارد؛ سطح ناسازگار است.")
+
+        if options["dry_run"]:
+            from apps.content.models import LessonVocabulary, Lexeme, Phrase
+
+            self.stdout.write(
+                "DRY RUN — بدون تغییر. "
+                f"واژه: {Lexeme.objects.count()}، عبارت: {Phrase.objects.count()}، "
+                f"اتصال درس: {LessonVocabulary.objects.count()}، کارت مرور: {ReviewCard.objects.count()}"
+            )
+            return
+
+        with transaction.atomic():
+            if options["clear_curriculum_vocabulary"]:
+                if VocabularyBook.objects.exclude(slug=slug).exists():
+                    raise CommandError(
+                        "--clear-curriculum-vocabulary فقط وقتی مجاز است که کتاب دیگری وجود نداشته باشد."
+                    )
+                report = self._clear_legacy_content(slug)
+                self.stdout.write(
+                    "پاک‌سازی واژه‌های قبلی: "
+                    f"{report['lexemes']} واژه، {report['phrases']} عبارت، "
+                    f"{report['links']} اتصال درس، {report['cards']} کارت مرور"
+                )
+            if not options["keep_bank"]:
+                VocabularyBook.objects.filter(slug=slug).delete()
+
+            book, _ = VocabularyBook.objects.update_or_create(
+                slug=slug,
+                defaults={"title": title, "level": level, "source": source},
+            )
+            counters = self._import_rows(book, rows, level=level, source=source)
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                "واژه‌نامه ساخته شد: "
+                f"{counters['chapters']} درس، {counters['entries']} واژه، "
+                f"{counters['lexemes']} مدخل واژگانی، {counters['phrases']} عبارت، "
+                f"{counters['examples']} مثال."
+            )
+        )
+
+    def _read_rows(self, path: Path) -> list[dict]:
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            required = {"lesson_number", "lesson_title", "german", "word_type", "persian"}
+            missing = required - set(reader.fieldnames or [])
+            if missing:
+                raise CommandError(f"ستون‌های لازم در CSV نیست: {', '.join(sorted(missing))}")
+            rows = []
+            for row in reader:
+                row = {key: (value or "").strip() for key, value in row.items()}
+                if not row["german"]:
+                    continue
+                row["lesson_number"] = int(row["lesson_number"])
+                rows.append(row)
+            return rows
+
+    def _clear_legacy_content(self, slug: str) -> dict:
+        sense_ids = set(Sense.objects.values_list("id", flat=True))
+        phrase_ids = set(Phrase.objects.values_list("id", flat=True))
+
+        # PROTECT links keep old sessions readable after their content is replaced.
+        SessionActivity.objects.filter(lexeme__isnull=False).update(lexeme=None)
+        SessionActivity.objects.filter(phrase__isnull=False).update(phrase=None)
+
+        cards = ReviewCard.objects.filter(
+            Q(target_type=ReviewTargetType.SENSE, target_id__in=sense_ids)
+            | Q(target_type=ReviewTargetType.PHRASE, target_id__in=phrase_ids)
+        )
+        card_count = cards.count()
+        cards.delete()
+
+        ErrorInstance.objects.filter(target_type="sense", target_id__in=sense_ids).update(
+            target_type="", target_id=None
+        )
+        ErrorInstance.objects.filter(target_type="phrase", target_id__in=phrase_ids).update(
+            target_type="", target_id=None
+        )
+
+        link_count = LessonVocabulary.objects.count()
+        LessonVocabulary.objects.all().delete()
+        lexeme_count = Lexeme.objects.count()
+        phrase_count = Phrase.objects.count()
+        Lexeme.objects.all().delete()
+        Phrase.objects.all().delete()
+        VocabularyBook.objects.filter(slug=slug).delete()
+
+        return {
+            "lexemes": lexeme_count,
+            "phrases": phrase_count,
+            "links": link_count,
+            "cards": card_count,
+        }
+
+    def _import_rows(self, book: VocabularyBook, rows: list[dict], *, level: str, source: str) -> dict:
+        chapters: dict[tuple[int, str], VocabularyChapter] = {}
+        orders: dict[tuple[int, str], int] = {}
+        counters = {"chapters": 0, "entries": 0, "lexemes": 0, "phrases": 0, "examples": 0}
+
+        for row in rows:
+            chapter_key = (row["lesson_number"], row["lesson_title"])
+            chapter = chapters.get(chapter_key)
+            if chapter is None:
+                chapter, _ = VocabularyChapter.objects.update_or_create(
+                    book=book,
+                    order=row["lesson_number"],
+                    defaults={
+                        "title_de": row["lesson_title"],
+                        "title_fa": chapter_titles_fa(level).get(row["lesson_number"], row["lesson_title"]),
+                    },
+                )
+                chapters[chapter_key] = chapter
+                orders[chapter_key] = 0
+                counters["chapters"] += 1
+            orders[chapter_key] += 1
+
+            word_type = row["word_type"]
+            pos = POS_MAP.get(word_type, PartOfSpeech.OTHER)
+            article = parse_article(row["article"], word_type=word_type, plural=row["plural"])
+
+            lexeme = None
+            phrase = None
+            sense = None
+            example = None
+
+            if pos == PartOfSpeech.PHRASE:
+                phrase, created = Phrase.objects.get_or_create(
+                    surface=row["german"],
+                    defaults={
+                        "meaning_fa": row["persian"],
+                        "level": level,
+                        "note_fa": "",
+                        "source": source,
+                        "status": ContentStatus.PUBLISHED,
+                    },
+                )
+                if not created:
+                    phrase.meaning_fa = row["persian"]
+                    phrase.status = ContentStatus.PUBLISHED
+                    phrase.save(update_fields=["meaning_fa", "status"])
+                counters["phrases"] += int(created)
+            else:
+                lexeme, created = Lexeme.objects.get_or_create(
+                    base_form=row["german"],
+                    part_of_speech=pos,
+                    defaults={
+                        "article": article,
+                        "plural_form": row["plural"],
+                        "level": level,
+                        "source": source,
+                        "status": ContentStatus.PUBLISHED,
+                    },
+                )
+                if not created:
+                    changed = []
+                    if article and lexeme.article != article:
+                        lexeme.article = article
+                        changed.append("article")
+                    if row["plural"] and lexeme.plural_form != row["plural"]:
+                        lexeme.plural_form = row["plural"]
+                        changed.append("plural_form")
+                    if changed:
+                        lexeme.save(update_fields=changed)
+                counters["lexemes"] += int(created)
+                for surface, form_label in parse_verb_forms(row["verb_forms"]):
+                    WordForm.objects.get_or_create(
+                        lexeme=lexeme,
+                        surface=surface,
+                        defaults={"features": {"schema_version": 1, "gram": {"form": form_label, "raw": surface}}},
+                    )
+                sense, _ = Sense.objects.get_or_create(
+                    lexeme=lexeme,
+                    meaning_fa=row["persian"],
+                    defaults={
+                        "topic": row["lesson_title"],
+                        "contextual_note_fa": row["collocation_fa"],
+                        "status": ContentStatus.PUBLISHED,
+                    },
+                )
+                if row["example_de"]:
+                    example, created = Example.objects.get_or_create(
+                        sense=sense,
+                        text_de=row["example_de"],
+                        defaults={"text_fa": row["example_fa"], "is_canonical": True, "source": source},
+                    )
+                    counters["examples"] += int(created)
+
+            VocabularyEntry.objects.update_or_create(
+                chapter=chapter,
+                order=orders[chapter_key],
+                defaults={
+                    "lexeme": lexeme,
+                    "phrase": phrase,
+                    "sense": sense,
+                    "german": row["german"],
+                    "word_type": word_type,
+                    "article": article,
+                    "plural": row["plural"],
+                    "verb_forms": row["verb_forms"],
+                    "meaning_fa": row["persian"],
+                    "meaning_en": row["english"],
+                    "example_de": row["example_de"],
+                    "example_fa": row["example_fa"],
+                    "collocation_de": row["collocation_de"],
+                    "collocation_fa": row["collocation_fa"],
+                },
+            )
+            counters["entries"] += 1
+
+        return counters

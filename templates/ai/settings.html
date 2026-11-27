@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}اتصال هوش مصنوعی{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">تنظیمات</p>
+      <h1>اتصال هوش مصنوعی</h1>
+      <p class="muted">این اتصال مشترک است و فقط مدیر می‌تواند آن را تغییر دهد. کلید رمزنگاری‌شده ذخیره می‌شود و هرگز نمایش داده نمی‌شود.</p>
+    </div>
+    <a class="btn btn-ghost" href="{% url 'transcripts' %}">بازبینی رونوشت‌ها</a>
+    <a class="btn btn-ghost" href="{% url 'settings' %}">بازگشت به تنظیمات</a>
+  </header>
+
+  {% if form.non_field_errors %}
+    <div class="toast toast-error mb-4" role="alert">{{ form.non_field_errors.0 }}</div>
+  {% endif %}
+
+  <form method="post" class="card stack gap-3">
+    {% csrf_token %}
+    {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}" class="block text-sm font-semibold mb-1">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="text-xs muted mt-1">{{ field.help_text }}</p>{% endif %}
+        {% if field.errors %}<p class="text-xs toast toast-error mt-1">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    <div><button type="submit" class="btn btn-primary">ذخیرهٔ اتصال</button></div>
+  </form>
+</div>
+{% endblock %}

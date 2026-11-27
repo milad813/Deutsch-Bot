@@ -1,0 +1,49 @@
+{% with result=feedback.result %}
+<div class="feedback {% if result == 'correct_independent' %}feedback-correct{% elif result == 'partially_correct' %}feedback-partial{% elif result == 'incorrect' %}feedback-wrong{% else %}feedback-neutral{% endif %}"
+     role="status" aria-live="polite">
+  <p class="feedback-head">
+    {% if result == 'correct_independent' %}
+      {% include "partials/icon.html" with name="check" size=20 %}درست
+    {% elif result == 'correct_assisted' %}
+      {% include "partials/icon.html" with name="lightbulb" size=20 %}درست — با کمک
+    {% elif result == 'partially_correct' %}
+      {% include "partials/icon.html" with name="lightbulb" size=20 %}تا حدی درست
+    {% elif result == 'incorrect' %}
+      {% include "partials/icon.html" with name="x" size=20 %}نادرست
+    {% elif result == 'revealed' %}
+      {% include "partials/icon.html" with name="eye" size=20 %}با نمایش پاسخ
+    {% else %}
+      {% include "partials/icon.html" with name="alert" size=20 %}{{ result }}
+    {% endif %}
+  </p>
+  {% if feedback.feedback.title_fa %}<p class="mt-1">{{ feedback.feedback.title_fa }}</p>{% endif %}
+  {% if feedback.feedback.body_fa %}<p class="text-sm mt-1">{{ feedback.feedback.body_fa }}</p>{% endif %}
+  {% if feedback.feedback.correct_form_de %}
+    <p class="mt-2">
+      صورت درست:
+      <strong class="de" lang="de">{{ feedback.feedback.correct_form_de }}</strong>
+      {% include "partials/speak_button.html" with text=feedback.feedback.correct_form_de size=16 %}
+    </p>
+  {% endif %}
+  {% if feedback.feedback.assist_note_fa %}<p class="text-sm mt-1 muted">{{ feedback.feedback.assist_note_fa }}</p>{% endif %}
+
+  {% if ai_available and activity_id and not assessment %}
+    <div class="mt-3" data-ai-panel data-activity-id="{{ activity_id }}">
+      <p class="text-xs faint">کمک هوش مصنوعی (اختیاری؛ نمره را تغییر نمی‌دهد):</p>
+      <div class="flex flex-wrap gap-2 mt-1">
+        {% if result != 'correct_independent' %}
+          <button type="button" class="btn btn-ghost btn-sm" data-ai-explain>توضیح خطا با AI</button>
+        {% endif %}
+        {% if skill == 'writing' %}
+          <button type="button" class="btn btn-ghost btn-sm" data-ai-writing>بازخورد نوشته</button>
+        {% endif %}
+      </div>
+      <div class="flex gap-2 mt-2">
+        <input type="text" class="field-input" maxlength="400" data-ai-question placeholder="دربارهٔ این تمرین بپرس…" aria-label="پرسش از هوش مصنوعی">
+        <button type="button" class="btn btn-secondary btn-sm" data-ai-ask>بپرس</button>
+      </div>
+      <div class="mt-2 text-sm" data-ai-output role="status" aria-live="polite" hidden></div>
+    </div>
+  {% endif %}
+</div>
+{% endwith %}

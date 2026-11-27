@@ -1,0 +1,478 @@
+"""Read-only selectors: assemble real learner state for pages and the API.
+
+No writes and no GET side effects. Answer keys (options, is_correct,
+accepted answers, hints) must never be serialized from here.
+"""
+from datetime import timedelta
+
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from apps.learning.metrics import (
+    activity_dates,
+    accuracy,
+    result_breakdown,
+    retention,
+    seen_words,
+    streak,
+    streak_active_today,
+    weekly_activity,
+    weekly_stats,
+)
+from apps.learning.models import (
+    ActivityKind,
+    LearningSession,
+    ResultCategory,
+    SessionActivity,
+    SessionMode,
+    SessionState,
+)
+from apps.mistakes import services as mistake_services
+from apps.reviews import services as review_services
+from apps.reviews.models import ReviewCard, ReviewDirection
+
+from .models import ContentStatus, Course, Lesson, LessonNight
+
+PRODUCTION_KINDS = {"transform", "guided_production"}
+_NIGHT_STATE_LABELS = {
+    SessionState.COMPLETED: "انجام‌شده",
+    SessionState.ACTIVE: "در حال انجام",
+    SessionState.PAUSED: "متوقف",
+    SessionState.ABANDONED: "نیمه‌کاره",
+    SessionState.PLANNED: "برنامه‌ریزی‌شده",
+}
+
+
+def _first_sense(lexeme):
+    senses = sorted(lexeme.senses.all(), key=lambda s: s.created_at)
+    for sense in senses:
+        if sense.status == ContentStatus.PUBLISHED:
+            return sense
+    return senses[0] if senses else None
+
+
+def completed_lesson_ids(user):
+    return set(
+        LearningSession.objects.filter(user=user, mode=SessionMode.LESSON, state=SessionState.COMPLETED)
+        .values_list("lesson_id", flat=True).distinct()
+    )
+
+
+def today_data(user):
+    active_session = (
+        LearningSession.objects.filter(user=user, state__in=[SessionState.ACTIVE, SessionState.PAUSED])
+        .select_related("lesson", "current_activity")
+        .annotate(activity_count=Count("activities"))
+        .order_by("-created_at")
+        .first()
+    )
+    lessons = list(
+        Lesson.objects.filter(status=ContentStatus.PUBLISHED)
+        .select_related("unit", "unit__course")
+        .order_by("unit__order", "title_fa")
+    )
+    starten_lessons = list(
+        Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1")
+        .select_related("unit")
+        .prefetch_related("nights")
+        .order_by("unit__order")
+    )
+    night_states: dict[tuple, str] = {}
+    if starten_lessons:
+        rows = (
+            LearningSession.objects.filter(
+                user=user, lesson__in=starten_lessons, night_number__isnull=False
+            )
+            .order_by("created_at")
+            .values_list("lesson_id", "night_number", "state")
+        )
+        for lesson_id, night_number, state in rows:
+            night_states[(lesson_id, night_number)] = state
+        for lesson in starten_lessons:
+            for night in lesson.nights.all():
+                state = night_states.get((lesson.id, night.number), "")
+                night.progress_state = state
+                night.progress_label = _NIGHT_STATE_LABELS.get(state, "شروع‌نشده")
+    completed = completed_lesson_ids(user)
+    suggested_lesson = next((lesson for lesson in lessons if lesson.id not in completed), lessons[0] if lessons else None)
+    suggested_objectives = []
+    if suggested_lesson:
+        suggested_objectives = [
+            link.objective.description_fa
+            for link in suggested_lesson.lesson_objectives.select_related("objective").order_by("order")[:2]
+        ]
+    dates = activity_dates(user)
+    week = weekly_activity(user)
+    due_counts = review_services.due_cards(user).aggregate(
+        total=Count("id"),
+        production=Count("id", filter=Q(direction=ReviewDirection.PRODUCTION)),
+    )
+    activity_number = active_session.current_activity.order + 1 if active_session and active_session.current_activity else 0
+    activity_total = active_session.activity_count if active_session else 0
+    return {
+        "active_session": active_session,
+        "active_activity_number": activity_number,
+        "active_activity_total": activity_total,
+        "active_progress_percent": round(100 * (activity_number - 1) / activity_total) if activity_total and activity_number else 0,
+        "due_count": due_counts["total"],
+        "production_count": due_counts["production"],
+        "lessons": lessons,
+        "starten_lessons": starten_lessons,
+        "suggested_lesson": suggested_lesson,
+        "suggested_objectives": suggested_objectives,
+        "completed_lesson_ids": completed,
+        "open_mistakes": mistake_services.active_errors(user).count(),
+        "streak": streak(user, dates=dates),
+        "streak_active_today": streak_active_today(user, dates=dates),
+        "today": week[-1],
+        "today_date": week[-1]["date"],
+        "goals": {"minutes": user.daily_goal_minutes, "new_words": user.daily_goal_new_words},
+    }
+
+
+def progress_data(user):
+    return {
+        "streak": streak(user),
+        "seen_words": seen_words(user),
+        "accuracy": accuracy(user),
+        "breakdown": result_breakdown(user),
+        "week": weekly_activity(user),
+        "retention_1d": retention(user, days=1),
+        "retention_7d": retention(user, days=7),
+        "open_mistakes": mistake_services.active_errors(user).count(),
+        "goals": {"minutes": user.daily_goal_minutes, "new_words": user.daily_goal_new_words},
+    }
+
+
+def weekly_report_data(user):
+    """Seven-day, ledger-backed report: no invented time or fake retention."""
+    today = timezone.localdate()
+    week_start = today - timedelta(days=6)
+    week_start_dt = timezone.make_aware(
+        timezone.datetime(week_start.year, week_start.month, week_start.day)
+    )
+    week = weekly_activity(user)
+    stats = weekly_stats(user)
+    due_count = review_services.due_cards(user).count()
+    open_errors = mistake_services.active_errors(user)
+    open_mistakes = open_errors.count()
+    top_errors = list(open_errors.order_by("-times_seen", "-last_seen_at")[:3])
+    cards_new = ReviewCard.objects.filter(user=user, created_at__gte=week_start_dt).count()
+
+    completed_nights = []
+    sessions = (
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+            completed_at__gte=week_start_dt,
+        )
+        .select_related("lesson")
+        .prefetch_related("lesson__nights")
+        .order_by("-completed_at")[:10]
+    )
+    for session in sessions:
+        night = next(
+            (n for n in session.lesson.nights.all() if n.number == session.night_number), None
+        )
+        completed_nights.append({"session": session, "lesson": session.lesson, "night": night})
+
+    next_night = None
+    lessons = (
+        Lesson.objects.filter(
+            status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1"
+        )
+        .prefetch_related("nights")
+        .order_by("unit__order")
+    )
+    completed_pairs = set(
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+        ).values_list("lesson_id", "night_number")
+    )
+    for lesson in lessons:
+        for night in lesson.nights.all():
+            if (lesson.id, night.number) not in completed_pairs:
+                next_night = {"lesson": lesson, "night": night}
+                break
+        if next_night:
+            break
+
+    suggestions = []
+    if stats["graded"] == 0:
+        suggestions.append("این هفته هنوز تلاش سنجیده‌ای ثبت نشده؛ با یک شب کوتاه شروع کن.")
+    if due_count:
+        suggestions.append(f"{due_count} کارت مرور برای امروز آماده است.")
+    if open_mistakes:
+        suggestions.append(f"{open_mistakes} خطای باز داری؛ یک جلسهٔ ترمیم کوتاه کمک می‌کند.")
+    if stats["graded"] >= 10 and stats["accuracy_percent"] is not None:
+        if stats["accuracy_percent"] < 60:
+            suggestions.append("دقت این هفته زیر ۶۰٪ است؛ قبل از محتوای تازه، مرور و تمرین هدایت‌شده.")
+        elif stats["accuracy_percent"] >= 80:
+            suggestions.append("دقت این هفته خوب است؛ یک قدم تازه اضافه کن.")
+    if next_night:
+        suggestions.append(
+            f"قدم بعدی: {next_night['lesson'].title_fa} — شب {next_night['night'].number}."
+        )
+
+    return {
+        "week": week,
+        "week_start": week_start,
+        "week_end": today,
+        "stats": stats,
+        "due_count": due_count,
+        "open_mistakes": open_mistakes,
+        "top_errors": top_errors,
+        "cards_new": cards_new,
+        "completed_nights": completed_nights,
+        "next_night": next_night,
+        "suggestions": suggestions,
+        "goals": {"minutes": user.daily_goal_minutes, "new_words": user.daily_goal_new_words},
+    }
+
+
+def starten_path_data(user):
+    """A1 path map: every Starten-Wir night with its real session state."""
+    lessons = list(
+        Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1")
+        .select_related("unit")
+        .prefetch_related("nights")
+        .order_by("unit__order")
+    )
+    rows = (
+        LearningSession.objects.filter(
+            user=user, lesson__in=lessons, night_number__isnull=False
+        )
+        .order_by("created_at")
+        .values_list("lesson_id", "night_number", "state")
+    )
+    states: dict[tuple, str] = {}
+    for lesson_id, number, state in rows:
+        states[(lesson_id, number)] = state
+
+    total_nights = 0
+    completed_nights = 0
+    next_night = None
+    for lesson in lessons:
+        lesson.night_rows = []
+        lesson.next_night = None
+        for night in lesson.nights.all():
+            state = states.get((lesson.id, night.number), "")
+            night.progress_state = state
+            night.progress_label = _NIGHT_STATE_LABELS.get(state, "شروع‌نشده")
+            night.is_done = state == SessionState.COMPLETED
+            night.is_active = state in {SessionState.ACTIVE, SessionState.PAUSED}
+            lesson.night_rows.append(night)
+            total_nights += 1
+            if night.is_done:
+                completed_nights += 1
+            else:
+                if lesson.next_night is None:
+                    lesson.next_night = night
+                if next_night is None:
+                    next_night = {"lesson": lesson, "night": night}
+        lesson.completed_count = sum(1 for night in lesson.night_rows if night.is_done)
+        lesson.is_complete = bool(lesson.night_rows) and lesson.completed_count == len(lesson.night_rows)
+
+    return {
+        "lessons": lessons,
+        "total_nights": total_nights,
+        "completed_nights": completed_nights,
+        "completion_percent": round(100 * completed_nights / total_nights) if total_nights else 0,
+        "next_night": next_night,
+        "a1_complete": bool(total_nights) and completed_nights == total_nights,
+        "last_exam": _last_a1_exam(user),
+        "due_count": review_services.due_cards(user).count(),
+        "open_mistakes": mistake_services.active_errors(user).count(),
+        "accuracy": accuracy(user),
+        "goals": {"minutes": user.daily_goal_minutes, "new_words": user.daily_goal_new_words},
+    }
+
+
+def _last_a1_exam(user):
+    rows = (
+        SessionActivity.objects.filter(
+            session__user=user,
+            kind=ActivityKind.SUMMARY,
+            session__mode=SessionMode.REVIEW,
+            session__state=SessionState.COMPLETED,
+        )
+        .select_related("session")
+        .order_by("-session__completed_at")[:10]
+    )
+    for activity in rows:
+        payload = activity.payload or {}
+        if not payload.get("exam"):
+            continue
+        summary = payload.get("summary") or {}
+        assessment = summary.get("assessment") or {}
+        tested = sum(entry.get("tested", 0) for entry in assessment.values())
+        correct = sum(entry.get("correct_independent", 0) for entry in assessment.values())
+        return {
+            "tested": tested,
+            "correct": correct,
+            "percent": round(100 * correct / tested) if tested else None,
+            "completed_at": activity.session.completed_at,
+        }
+    return None
+
+
+def monthly_report_data(user, *, days: int = 30):
+    """Cumulative assessment report over end-of-night assessment items.
+
+    Practice drills are intentionally excluded; only ASSESSMENT_ITEM results
+    count here, so the number is not inflated by repeated practice.
+    """
+    today = timezone.localdate()
+    start = today - timedelta(days=days - 1)
+    start_dt = timezone.make_aware(timezone.datetime(start.year, start.month, start.day))
+
+    rows = (
+        SessionActivity.objects.filter(
+            session__user=user,
+            kind=ActivityKind.ASSESSMENT_ITEM,
+            result__isnull=False,
+            completed_at__gte=start_dt,
+        )
+        .values("exercise__skill", "result")
+        .annotate(n=Count("id"))
+    )
+    skills: dict[str, dict] = {}
+    for row in rows:
+        skill = row["exercise__skill"] or "—"
+        entry = skills.setdefault(
+            skill, {"skill": skill, "tested": 0, "correct": 0, "incorrect": 0, "other": 0}
+        )
+        count = row["n"]
+        entry["tested"] += count
+        if row["result"] == ResultCategory.CORRECT_INDEPENDENT:
+            entry["correct"] += count
+        elif row["result"] == ResultCategory.INCORRECT:
+            entry["incorrect"] += count
+        else:
+            entry["other"] += count
+    for entry in skills.values():
+        entry["percent"] = (
+            round(100 * entry["correct"] / entry["tested"]) if entry["tested"] else None
+        )
+    skill_rows = sorted(skills.values(), key=lambda e: (-e["tested"], e["skill"]))
+    tested = sum(e["tested"] for e in skill_rows)
+    correct = sum(e["correct"] for e in skill_rows)
+    recommendations = [
+        e["skill"]
+        for e in skill_rows
+        if e["tested"] >= 3 and e["percent"] is not None and e["percent"] < 50
+    ]
+
+    recent_sessions = (
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+            completed_at__gte=start_dt,
+        )
+        .select_related("lesson")
+        .prefetch_related("lesson__nights")
+        .order_by("-completed_at")[:10]
+    )
+    recent_nights = []
+    for session in recent_sessions:
+        night = next(
+            (n for n in session.lesson.nights.all() if n.number == session.night_number), None
+        )
+        recent_nights.append({"session": session, "lesson": session.lesson, "night": night})
+
+    total_nights = LessonNight.objects.filter(
+        lesson__unit__course__slug="starten-wir-a1"
+    ).count()
+    completed_pairs = (
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+        )
+        .values("lesson_id", "night_number")
+        .distinct()
+        .count()
+    )
+
+    return {
+        "month_start": start,
+        "month_end": today,
+        "days": days,
+        "skill_rows": skill_rows,
+        "assessment_tested": tested,
+        "assessment_correct": correct,
+        "assessment_percent": round(100 * correct / tested) if tested else None,
+        "recommendations": recommendations,
+        "recent_nights": recent_nights,
+        "a1_completed_nights": completed_pairs,
+        "a1_total_nights": total_nights,
+        "a1_percent": round(100 * completed_pairs / total_nights) if total_nights else 0,
+        "due_count": review_services.due_cards(user).count(),
+        "open_mistakes": mistake_services.active_errors(user).count(),
+    }
+
+
+def course_tree():
+    return Course.objects.filter(status=ContentStatus.PUBLISHED).prefetch_related(
+        "units__lessons__prerequisites__required"
+    )
+
+
+def course_tree_data(user):
+    completed = completed_lesson_ids(user)
+    courses = list(course_tree())
+    for course in courses:
+        published_count = 0
+        completed_count = 0
+        for unit in course.units.all():
+            unit.published_lessons = [lesson for lesson in unit.lessons.all() if lesson.is_published]
+            unit.completed_lesson_count = sum(lesson.id in completed for lesson in unit.published_lessons)
+            published_count += len(unit.published_lessons)
+            completed_count += unit.completed_lesson_count
+        course.published_lesson_count = published_count
+        course.completed_lesson_count = completed_count
+        course.progress_percent = round(100 * completed_count / published_count) if published_count else 0
+    return {"courses": courses, "completed_lesson_ids": completed}
+
+
+def lesson_detail_data(user, slug):
+    lesson = Lesson.objects.select_related("unit", "unit__course").filter(slug=slug, status=ContentStatus.PUBLISHED).first()
+    if lesson is None:
+        return None
+    objectives = [lo.objective for lo in lesson.lesson_objectives.select_related("objective").order_by("order")]
+    vocab_items = []
+    for item in lesson.vocabulary.filter(role="target").select_related("lexeme", "phrase").prefetch_related("lexeme__senses").order_by("order")[:5]:
+        if item.phrase_id:
+            vocab_items.append({"kind": "phrase", "base_form": item.phrase.surface, "speak_text": item.phrase.surface, "article": "", "meaning_fa": item.phrase.meaning_fa})
+        else:
+            sense = _first_sense(item.lexeme)
+            spoken = f"{item.lexeme.article} {item.lexeme.base_form}" if item.lexeme.article else item.lexeme.base_form
+            vocab_items.append({"kind": "lexeme", "base_form": item.lexeme.base_form, "speak_text": spoken, "article": item.lexeme.article or "", "meaning_fa": sense.meaning_fa if sense else ""})
+    exercises = list(lesson.exercises.select_related("exercise"))
+    learn = [link for link in exercises if link.stage == "learn"]
+    assessment = [link for link in exercises if link.stage == "assessment"]
+    existing_session = LearningSession.objects.filter(
+        user=user, lesson=lesson, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
+    ).first()
+    return {
+        "lesson": lesson,
+        "objectives": objectives,
+        "prerequisites": [p.required for p in lesson.prerequisites.select_related("required")],
+        "key_vocab": vocab_items,
+        "structure": {
+            "has_dialog": lesson.passages.filter(status=ContentStatus.PUBLISHED).exists(),
+            "vocab_count": lesson.vocabulary.filter(role="target").count(),
+            "practice_count": len(learn),
+            "production_count": len([l for l in learn if l.exercise.kind in PRODUCTION_KINDS]),
+            "assessment_count": len(assessment),
+        },
+        "existing_session": existing_session,
+    }

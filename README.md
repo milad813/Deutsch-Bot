@@ -1,193 +1,167 @@
 # Deutsch-Bot
 
-A Persian-language Telegram bot for learning German vocabulary, grammar, and
-reading comprehension.  Built on
-[`python-telegram-bot`](https://docs.python-telegram-bot.org/) and an
-SQLite-backed content store.  LLM features (story generation, contextual
-example generation) are optional and degrade gracefully when no `groq`
-credentials are configured.
+وب‌اپ Django برای تمرین روزانهٔ آلمانی با توضیح فارسی. کد فعال پروژه در ریشهٔ مخزن است؛
+ربات تلگرام سابق به‌طور کامل حذف شده است.
 
-The bot has a single authorised user by default (see
-`ADMIN_USER_ID` / `ALLOW_PUBLIC_ACCESS` below) and is intended for private
-single-user setups.  A public mode is also supported.
+- مشخصات محصول: [`docs/DEUTSCH_WEBAPP_REBUILD_SPEC.fa.md`](docs/DEUTSCH_WEBAPP_REBUILD_SPEC.fa.md)
+- معماری: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · تصمیم‌ها: [`docs/adr/`](docs/adr)
+- وضعیت پیاده‌سازی: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
 
-For the per-phase architecture notes see:
+## رابط API + AJAX
 
-* `docs/PHASE0.md` -- security & reliability hardening.
-* `docs/PHASE1.md` -- monitoring, /status view, LLM quotas.
+- صفحه‌ها با Django Templates رندر می‌شوند؛ React، DRF و HTMX استفاده نمی‌شود (ADR-0004).
+- APIهای فقط‌خواندنی و actionها زیر `/api/v1/` هستند. صفحه‌ها با `GET ?partial=1`
+  یک fragment HTML همراه title/nav_key برمی‌گردانند.
+- ناوبری، شروع جلسه، runner، تنظیمات، هدف روزانه و اقدام‌های دفترچهٔ اشتباهات
+  با vanilla JavaScript و CSRF انجام می‌شوند؛ بدون JavaScript، فرم‌ها همان POST + redirect را انجام می‌دهند.
 
-## Quick start
+## واژه‌نامه و پخش صدا
 
-1. Install Python 3.11 or newer.
-2. Create and activate a virtual environment.
-3. Install dependencies:
+- `/grammar/` مرجع کوتاه گرامر A1 است (`seed_grammar` سه قاعدهٔ نمونه را به درس‌ها وصل می‌کند)؛
+  `/placement/` یک تعیین سطح اختیاری ۱۰ سؤالی است که فقط «پیشنهاد شروع» می‌دهد، نه گواهی.
+- **تمرین گفتن** (`apps/speaking`): هر درس می‌تواند یک تسک گفتاری داشته باشد. ضبط با
+  MediaRecorder (حداکثر ۹۰ ثانیه / ۱۰ مگابایت)، بازشنوی، خودارزیابی و حذف؛ صدا فقط با
+  رضایت صریح و به‌صورت خصوصی ذخیره می‌شود و از مسیر مالک‌محور پخش می‌شود. بدون ASR،
+  هیچ امتیاز تلفظ خودکاری ساخته نمی‌شود؛ اگر میکروفن نباشد، پاسخ متنی جایگزین است.
+- `data/startenA1Final.csv` و `data/startenA2Final.csv` منابع رسمی لیست واژه‌های
+  Starten Wir A1 (۸۳۱ واژه) و A2 (۱۰۲۳ واژه) هستند؛ هر کتاب ۱۲ درس دارد و صفحهٔ واژه‌نامه
+  با انتخاب کتاب بین آن‌ها جابه‌جا می‌شود.
+- صفحهٔ «واژه‌نامه» (`/vocabulary/`) واژه‌ها را به تفکیک درس، با جست‌وجو در آلمانی/فارسی/انگلیسی،
+  جمع، صرف فعل، مثال و ترکیب نشان می‌دهد.
+- کنار واژه‌ها، جمله‌ها، گزینه‌ها و گفت‌وگوها دکمهٔ بلندگو هست و تلفظ آلمانی با
+  Web Speech API مرورگر پخش می‌شود (بدون سرویس بیرونی؛ صدای دستگاه لازم است).
+- اگر ویراستار محتوا یا مدیر باشی، از `/vocabulary/manage/` می‌توانی واژه اضافه/ویرایش/پنهان کنی،
+  CSV را با پیش‌نمایش ردیف‌به‌ردیف وارد کنی و خروجی امن CSV بگیری. «پنهان‌کردن» کارت‌ها و تاریخچه را
+  حذف نمی‌کند. هر زبان‌آموز هم می‌تواند از صفحهٔ واژه‌نامه یک واژه را «یاد گرفتم» علامت بزند
+  (کارت‌های خودش تعلیق می‌شوند) یا به مرور برگرداند؛ این کار آمار جعلی نمی‌سازد.
+- در `/settings/` پخش خودکار تلفظ، صدای آلمانی/سرعت، خروجی JSON دادهٔ شخصی و (برای ویراستار)
+  ابزارهای واژه‌نامه در دسترس‌اند.
+- ورود/به‌روزرسانی واژه‌ها:
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+  ```bash
+  .venv/Scripts/python manage.py import_vocabulary_csv
+  .venv/Scripts/python manage.py import_vocabulary_csv data/startenA2Final.csv --level A2
+  # یک‌بار برای حذف واژه‌های نمایشی قبلی و کارت‌های مرور وابسته:
+  .venv/Scripts/python manage.py import_vocabulary_csv --clear-curriculum-vocabulary
+  ```
 
-4. Copy the environment template and fill in real values:
+## هوش مصنوعی (اختیاری)
 
-   ```bash
-   cp .env.example .env
-   ```
+- یک اتصال مشترک OpenAI-compatible (base URL + model + API key) در `/settings/` فقط برای مدیر
+  قابل تنظیم است. کلید با Fernet رمزنگاری و در UI ماسک می‌شود؛ کلید هرگز به JS یا لاگ نمی‌رود.
+  برای رمزنگاری پایدار، `AI_CREDENTIALS_KEY` را در `.env` تنظیم کن (وگرنه از `DJANGO_SECRET_KEY`
+  مشتق می‌شود).
+- قابلیت‌ها: توضیح خطای پاسخ، پرسشگر زمینه‌دار، تصحیح نوشته (فقط تمرین نوشتاری)، مکالمهٔ
+  نقش‌آفرینی شش‌نوبتی از صفحهٔ درس، و تمرین تولید با واژه‌های موعددار از `/today` (یا `/ai/drill/`).
+- همهٔ فراخوانی‌ها سمت سرور، همگام با timeout، سهمیهٔ روزانه، rate-limit و کش‌اند. خروجی AI
+  برچسب دارد، در آزمون پایان درس ارائه نمی‌شود و هرگز نمره/FSRS/اشتباهات را تغییر نمی‌دهد.
+  بدون تنظیم AI، همهٔ درس‌ها و مرورها مثل قبل کار می‌کنند.
 
-   See [Environment variables](#environment-variables) below for the full
-   list.  The minimum required to start the bot is `TELEGRAM_BOT_TOKEN`
-   and (for private mode) `ADMIN_USER_ID`.
+## پیش‌نیازها
 
-5. Run the bot:
+- Python 3.13 (خط پایهٔ سند 3.12 بود؛ 3.13 در محدودهٔ پشتیبانی Django 5.2 است — ADR-0001)
+- Docker (برای PostgreSQL و Redis)
+- Node.js فقط برای rebuild کردن CSS با Tailwind لازم است؛ خروجی ساخته‌شده در مخزن هست.
 
-   ```bash
-   python bot.py
-   ```
-
-The first start creates `words.db` and runs the additive schema migrations
-in `database/schema.py`.  No data is downloaded -- you can populate
-vocabulary via the `scripts/import_csv.py` helper.
-
-## Development
-
-### How to run tests
-
-```bash
-python -m pytest -q
-```
-
-This runs every test in `tests/` and prints a one-line summary.  Tests use
-a unique temporary SQLite database per run (see `tests/conftest.py`),
-override any external `DB_PATH`, and never touch your real `words.db`.
-
-The full suite takes ~10s locally.  Individual test files can be run
-with the standard pytest selection syntax, e.g.:
-
-```bash
-python -m pytest tests/test_callbacks_codec.py -q
-```
-
-
-
-### How to run all checks
-
-```bash
-python scripts/run_checks.py
-```
-
-This local entry point runs the same core tools checked in CI:
-
-1. `pytest -q` -- the unit / regression tests.
-2. `python -m compileall -q <project root>` -- bytecode-compiles every
-   `.py` file under the project root to catch syntax errors that the
-   test suite might not hit.
-3. `ruff check .` -- lint checks.
-4. `mypy .` -- gradual type checking.
-
-The script prints a clear PASS/FAIL table at the end and exits with
-a non-zero code on any failure, so it is safe to use in shell pipelines
-or as a pre-commit gate.
-
-Flags:
-
-* `--skip-pytest` -- skip the test step (useful when iterating on
-  compile-only changes).
-* `--skip-compileall` -- skip the bytecode-compile step.
-
-On Windows, a PowerShell wrapper is also provided for convenience:
+## راه‌اندازی محلی (Windows)
 
 ```powershell
-.\scripts\run_checks.ps1
+# 1) سرویس‌های زیرساخت (PostgreSQL روی پورت 5433 — پورت 5432 آزاد بماند یا تنظیم کنید)
+docker compose up -d
+
+# 2) محیط مجازی و وابستگی‌های قفل‌شده
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+# 3) پیکربندی
+copy .env.example .env    # مقادیر پیش‌فرض برای محلی کافی است
+
+# 4) مهاجرت‌ها و محتوای اولیه
+.venv\Scripts\python manage.py migrate
+# اول واژه‌نامهٔ کتابی را وارد کن: --clear-curriculum-vocabulary همهٔ LessonVocabulary و
+# کارت‌های مرور وابسته را پاک می‌کند، پس باید پیش از seed درس‌ها اجرا شود.
+.venv\Scripts\python manage.py import_vocabulary_csv --clear-curriculum-vocabulary
+.venv\Scripts\python manage.py seed_a1_curriculum
+.venv\Scripts\python manage.py seed_grammar
+.venv\Scripts\python manage.py seed_speaking
+.venv\Scripts\python manage.py validate_curriculum
+# اتصال فصل‌های واژه‌نامه به درس‌ها برای ورود تدریجی به مرور (قابل تکرار؛ --dry-run دارد)
+.venv\Scripts\python manage.py sync_vocabulary_lessons
+
+# 5) حساب اول — ثبت‌نام عمومی وجود ندارد (invite-only)
+.venv\Scripts\python manage.py create_account --username <user> --display-name "<name>" --role learner
+#   یا برای محیط توسعه فقط: .venv\Scripts\python manage.py seed_reference_lesson --with-demo-user
+
+# 6) اجرا
+.venv\Scripts\python manage.py runserver 127.0.0.1:8010
 ```
 
-The wrapper resolves the active virtualenv's Python automatically and
-propagates the underlying exit code to `$LASTEXITCODE`.
+سپس `http://127.0.0.1:8010` — ورود، صفحهٔ «امروز»، درس‌ها و واژه‌نامه.
+هیچ سرویس بیرونی لازم نیست؛ همهٔ مسیرهای یادگیری قطعی‌اند و هوش مصنوعی اختیاری است.
 
-### Project layout
+`seed_reference_lesson --with-demo-user` گذرواژهٔ تصادفی می‌سازد و در همان اجرا چاپ می‌کند.
+این حساب فقط برای محیط توسعه است.
 
-```
-bot.py                       -- entry point; wires handlers and the job queue
-config.py                    -- environment-driven configuration
-core/                        -- shared utilities (callbacks, logging, sessions, ...)
-database/                    -- schema, migrations, repositories
-domain/                      -- domain entities and pure helpers
-handlers/                    -- Telegram handlers (story, quiz, flashcard, ...)
-middleware/                  -- rate limiter, error handlers
-scripts/                     -- maintenance scripts and ``run_checks.py``
-services/                    -- external-facing services (TTS, etc.)
-tests/                       -- pytest test suite
-docs/                        -- phase notes, design docs
-```
+## تست‌ها
 
-
-## Environment variables
-
-All runtime configuration is driven by environment variables.  The full
-template with safe placeholder values lives in
-[`.env.example`](.env.example).  Copy it to `.env` and fill in the
-values you need; the bot reads both `.env` (if `python-dotenv` is
-installed) and the process environment, with the latter taking
-precedence.
-
-| Variable | Purpose | Default |
-|---|---|---|
-| `TELEGRAM_BOT_TOKEN` | Bot token from @BotFather. **Required.** | -- |
-| `ADMIN_USER_ID` | Telegram numeric user id of the bot owner. | `0` |
-| `ALLOW_PUBLIC_ACCESS` | `1` to allow any Telegram user to use the bot. | `0` |
-| `DB_PATH` | SQLite database file (relative paths are resolved from the project root). | `words.db` |
-| `AUDIO_CACHE_DIR` | Where generated TTS audio is cached. | `audio_cache` |
-| `BOT_MODE` | `offline` (no LLM), `hybrid` (opportunistic), or `online` (LLM mandatory). | `offline` |
-| `GROQ_API_KEY` | Primary Groq API key. | empty |
-| `GROQ_API_KEYS` | Comma-separated list of fallback Groq keys. | empty |
-| `GROQ_MODEL` | Default Groq chat model. | `llama-3.3-70b-versatile` |
-| `LLM_TIMEOUT_SECONDS` | Hard timeout for non-quiz LLM calls. | `8` |
-| `QUIZ_LLM_TIMEOUT_SECONDS` | Hard timeout for quiz LLM calls. | `2.5` |
-| `FLASHCARD_QUEUE_LIMIT` | Max cards loaded into one flashcard session. | `20` |
-| `FLASHCARD_NEW_LIMIT` | Max *new* cards mixed into a flashcard session. | `5` |
-| `TTS_AUTO_DELETE_SECONDS` | Auto-delete ephemeral TTS after N seconds; `0` disables. | `60` |
-| `DAILY_REMINDER_HOUR_LOCAL` / `DAILY_REMINDER_MINUTE_LOCAL` | When the daily reminder fires (user-local). | `9` / `0` |
-| `USER_TIMEZONE_OFFSET_HOURS` / `_MINUTES` | User timezone offset (Iran = +3:30). | `3` / `30` |
-| `REMINDER_BATCH_SIZE` | Opt-in users per batch for the daily reminder job. | `50` |
-| `REMINDER_SLEEP_SECONDS` | Pause between reminder batches. | `1.0` |
-| `BACKUP_KEEP_DAYS` / `BACKUP_KEEP_MAX` | Retention policy for daily DB backups. | `14` / `30` |
-| `LOG_FORMAT` | `text` (human-readable) or `json` (one line per record). | `text` |
-| `LOG_LEVEL` | Standard level name (`DEBUG` / `INFO` / ...). | `INFO` |
-| `RATE_LIMIT_MAX_REQUESTS` | Max accepted requests per user per sliding window. | `80` |
-| `RATE_LIMIT_WINDOW_SECONDS` | Length of the sliding window. | `60` |
-| `LLM_DAILY_STORY_LIMIT` | Per-user daily LLM story quota. | `20` |
-| `LLM_DAILY_EXAMPLE_LIMIT` | Per-user daily LLM example quota. | `200` |
-
-For the up-to-date list with full inline comments see
-[`.env.example`](.env.example).
-
-## Continuous integration
-
-The repository ships with a GitHub Actions workflow at
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) that runs the test
-suite on Python 3.11 / 3.12 / 3.13 for every push and pull request, plus
-a lint/typing job (`ruff format --check`, `ruff check`, `mypy`) and a
-coverage floor.  Locally the same checks can be run with:
+تست‌ها روی PostgreSQL واقعی اجرا می‌شوند (pytest-django دیتابیس `test_deutsch` می‌سازد):
 
 ```bash
-pip install -r requirements-dev.txt
-python scripts/run_checks.py   # pytest + compileall + ruff + mypy
-
-# or the individual tools:
-ruff format --check .
-ruff check .
-mypy .
+.venv/Scripts/python -m pytest tests/
+.venv/Scripts/python manage.py validate_curriculum   # الگوهای پاسخ و کلیدها، بدون DB
 ```
 
-Lint and type-check configuration lives in [`pyproject.toml`](pyproject.toml);
-the mypy per-module override list there doubles as the typing debt register
-that later refactor phases burn down.
+## Smoke test (مسیر واقعی HTTP)
 
-## License
+با سرور روشن:
 
-See [`LICENSE`](LICENSE).
+```bash
+.venv/Scripts/python scripts/smoke_lesson.py --username demo --password ...
+```
 
-## Refactor and learning flow notes
+کل درس را از لاگین تا صفحهٔ جمع‌بندی از مسیر ویوهای واقعی می‌راند و در پایان «SMOKE OK» چاپ می‌کند.
 
-- [Refactor audit and bug fixes](docs/REFACTOR_AUDIT.md)
-- [LTR learning flow](docs/LTR_LEARNING_FLOW.md)
+## CSS (Tailwind)
 
-Schema upgrades are atomic and tracked using `PRAGMA user_version`. A database
-created by a newer schema version is rejected rather than silently downgraded.
+```bash
+npm install          # فقط برای rebuild
+npx @tailwindcss/cli -i static/css/app.css -o static/css/app.min.css --minify
+```
+
+`static/css/redesign.css` لایهٔ ظاهری است و مستقیماً بارگذاری می‌شود. فونت Vazirmatn
+self-host شده (`static/fonts/`) — هیچ CDN بیرونی در UI نیست.
+
+## ساختار
+
+```
+config/          settings (base/local/test/production), urls, celery
+apps/
+  accounts/      User سفارشی، نقش‌ها، ConsentRecord، ورود invite-only
+  curriculum/    Course → Unit → Lesson → Objectives (+ seed درس مرجع و ۱۲ درس A1)
+  content/       Lexeme/Sense/WordForm/Phrase/Example/Passage + واژه‌نامهٔ کتابی
+  exercises/     Exercise/Revision/AnswerPolicy/Options + گریدر خالص
+  learning/      Session/Activity/Attempt/Evaluation + سرویس‌های وضعیت
+  reviews/       ReviewCard جهت‌دار، ReviewEvent، موتور FSRS
+  mistakes/      دفترچهٔ اشتباهات
+  grammar/       مرجع گرامر A1 متصل به درس
+  placement/     تعیین سطح اختیاری (پیشنهاد شروع، نه گواهی)
+  speaking/      تمرین گفتن: ضبط/بازشنوی/خودارزیابی با رضایت صریح
+  api/           APIهای JSON و partialها
+data/            Starten Wir A1 word list (CSV)
+templates/       قالب‌های فارسی RTL (محتوای آلمانی dir=ltr lang=de)
+static/          CSS توکن‌محور، فونت، آیکون‌ها، JS محدود
+tests/           pytest روی PostgreSQL
+scripts/         smoke_lesson.py
+deploy/          Docker، Caddy، اسکریپت‌های استقرار
+docs/            مشخصات، معماری، ADR و وضعیت پیاده‌سازی
+```
+
+## محدودیت‌های شناخته‌شده
+
+- شنیدن با Web Speech API در قالب `listening_choice` به پنج درس اضافه شده است (l01/l06/l09/l10/l11)؛
+  متن آلمانی پیش از پاسخ پنهان می‌ماند و برچسب «صدای رایانه‌ای» دارد.
+- تمرین گفتن فقط ضبط/بازشنوی/خودارزیابی دارد؛ ASR، امتیاز تلفظ خودکار، رونویس خودکار و
+  مکالمهٔ زنده انجام نمی‌شود و ادعا هم نمی‌شود. فایل صوتی ضبط‌شده و چند گوینده همچنان مرحلهٔ بعد است.
+- مرور با py-fsrs 6.3.2 و adapter نسخه‌دار انجام می‌شود؛ پارامترهای شخصی‌شده فقط
+  با دادهٔ کافی و holdout بهینه می‌شوند (ADR-0002).
+- شنیدن صوتیِ ضبط‌شده، بانک خطای حرفه‌ای، پنل محتوا و همگام‌سازی آفلاین در مراحل بعدی‌اند.

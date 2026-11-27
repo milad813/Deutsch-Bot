@@ -1,0 +1,149 @@
+{% load fa_dates %}
+<div data-nav-key="mistakes">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">یادگیری از اشتباه</p>
+      <h1>دفترچهٔ اشتباهات</h1>
+      <p class="muted">خطاهای باز، موعد بررسی و پاسخ مرجع را یک‌جا دنبال کن.</p>
+    </div>
+    <form method="post" action="{% url 'mistakes:practice' %}" class="page-header-actions" data-ajax-form data-api="{% url 'api:mistakes_practice' %}">
+      {% csrf_token %}
+      {% if counts.open or counts.practicing or counts.awaiting %}
+        <button type="submit" class="btn btn-primary">تمرین خطاهای فعال</button>
+      {% else %}
+        <button type="submit" class="btn btn-primary" disabled>فعلاً تمرینی آماده نیست</button>
+      {% endif %}
+    </form>
+  </header>
+
+  <section class="card status-summary" aria-labelledby="mistakes-count-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="mistakes-count-title">شمارش وضعیت‌ها</h2>
+        <p class="muted">این شمارش‌ها همیشه برای همهٔ خطاهاست، مستقل از فیلتر انتخابی.</p>
+      </div>
+    </div>
+    <div class="status-summary-grid">
+      <div class="status-stat">
+        <strong>{{ counts.open|fa_number }}</strong>
+        <span>باز</span>
+      </div>
+      <div class="status-stat">
+        <strong>{{ counts.practicing|fa_number }}</strong>
+        <span>در حال تمرین</span>
+      </div>
+      <div class="status-stat">
+        <strong>{{ counts.awaiting|fa_number }}</strong>
+        <span>در انتظار بررسی</span>
+      </div>
+      <div class="status-stat">
+        <strong>{{ counts.resolved|fa_number }}</strong>
+        <span>حل‌شده</span>
+      </div>
+    </div>
+  </section>
+
+  <nav class="filter-tabs" aria-label="فیلتر وضعیت اشتباه">
+    <a href="{% url 'mistakes:list' %}" class="filter-tab{% if not status %} is-active{% endif %}"{% if not status %} aria-current="page"{% endif %}>همه</a>
+    <a href="{% url 'mistakes:list' %}?status=open" class="filter-tab{% if status == 'open' %} is-active{% endif %}"{% if status == 'open' %} aria-current="page"{% endif %}>باز</a>
+    <a href="{% url 'mistakes:list' %}?status=practicing" class="filter-tab{% if status == 'practicing' %} is-active{% endif %}"{% if status == 'practicing' %} aria-current="page"{% endif %}>در حال تمرین</a>
+    <a href="{% url 'mistakes:list' %}?status=awaiting_delayed_check" class="filter-tab{% if status == 'awaiting_delayed_check' %} is-active{% endif %}"{% if status == 'awaiting_delayed_check' %} aria-current="page"{% endif %}>در انتظار بررسی</a>
+    <a href="{% url 'mistakes:list' %}?status=resolved" class="filter-tab{% if status == 'resolved' %} is-active{% endif %}"{% if status == 'resolved' %} aria-current="page"{% endif %}>حل‌شده</a>
+  </nav>
+
+  <p class="archive-note"><strong>بایگانی ≠ حل‌شدن:</strong> بایگانی فقط خطا را از تمرین فعال خارج می‌کند؛ حل‌شدن یعنی پاسخ مستقل و درست در بررسی بعدی ثبت شده باشد.</p>
+
+  {% if active %}
+    <section class="error-list" aria-label="اشتباهات فعال">
+      {% for error in active %}
+        <article class="error-card card">
+          <header class="error-card-header">
+            <div class="error-badges">
+              <span class="badge badge-{{ error.status }}">{{ error.get_status_display }}</span>
+              <span class="badge badge-neutral">{{ error.get_error_type_display }}</span>
+            </div>
+            <h2 class="error-title">{{ error.title_fa|default:error.source_key }}</h2>
+            <p class="muted error-source">{{ error.source_key }}</p>
+          </header>
+
+          <dl class="error-details">
+            <div>
+              <dt>موعد بررسی بعدی</dt>
+              <dd>{% if error.next_check_at %}{{ error.next_check_at|fa_datetime }}{% else %}پس از ثبت پاسخ مستقل بعدی{% endif %}</dd>
+            </div>
+            <div>
+              <dt>آخرین مشاهده</dt>
+              <dd>{{ error.last_seen_at|fa_datetime }}</dd>
+            </div>
+          </dl>
+
+          <div class="error-answers">
+            <div class="error-answer">
+              <span class="answer-label">پاسخ تو</span>
+              {% if error.user_answer.value %}
+                <p class="de" lang="de" dir="ltr">{{ error.user_answer.value }}</p>
+              {% else %}
+                <p class="muted">پاسخ متنی ثبت نشده است.</p>
+              {% endif %}
+            </div>
+            <div class="error-answer reference-answer">
+              <span class="answer-label">پاسخ مرجع</span>
+              <p class="de" lang="de" dir="ltr">{{ error.reference_answer }}</p>
+            </div>
+          </div>
+
+          {% if error.note_fa %}
+            <p class="error-note"><strong>یادداشت:</strong> {{ error.note_fa }}</p>
+          {% endif %}
+
+          <details class="error-actions">
+            <summary>اقدام‌های این خطا</summary>
+            <div class="error-action-grid">
+              <form method="post" action="{% url 'mistakes:archive' error.id %}" data-ajax-form data-api="{% url 'api:mistakes_archive' error.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="{{ status }}">
+                <button type="submit" class="btn btn-secondary">بایگانی</button>
+              </form>
+              <form method="post" action="{% url 'mistakes:ignore' error.id %}" data-ajax-form data-api="{% url 'api:mistakes_ignore' error.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="{{ status }}">
+                <button type="submit" class="btn btn-secondary">نادیده‌گرفتن</button>
+              </form>
+              <form method="post" action="{% url 'mistakes:report' error.id %}" class="report-action" data-ajax-form data-api="{% url 'api:mistakes_report' error.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="{{ status }}">
+                <label for="report-{{ error.id }}">گزارش اشکال داده (اختیاری)</label>
+                <textarea id="report-{{ error.id }}" name="note" rows="2" maxlength="1000" class="field-input"></textarea>
+                <button type="submit" class="btn btn-danger">ثبت گزارش</button>
+              </form>
+            </div>
+          </details>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <div class="empty-state card">
+      <span class="empty-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=24 %}</span>
+      <h2>{% if status %}خطایی با این وضعیت دیده نمی‌شود{% else %}خطای فعالی نداری{% endif %}</h2>
+      <p class="muted">تمرین درس‌ها ادامه بده؛ اشتباه‌های تازه برای بررسی دیرهنگام اینجا ذخیره می‌شوند.</p>
+      <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">ادامهٔ درس امروز</a>
+    </div>
+  {% endif %}
+
+  {% if resolved %}
+    <details class="closed-errors card">
+      <summary>خطاهای بسته‌شده ({{ resolved|length|fa_number }})</summary>
+      <ul class="closed-list">
+        {% for error in resolved %}
+          <li class="closed-row">
+            <div>
+              <strong>{{ error.title_fa|default:error.source_key }}</strong>
+              <p class="muted">{{ error.get_status_display }}{% if error.resolved_at %} · {{ error.resolved_at|fa_datetime }}{% endif %}</p>
+            </div>
+            <span class="badge badge-{{ error.status }}">{{ error.get_status_display }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+</div>

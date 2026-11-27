@@ -1,0 +1,170 @@
+{% load fa_dates %}
+<div data-nav-key="progress">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">تصویر واقعی یادگیری</p>
+      <h1>پیشرفت</h1>
+      <p class="muted">معیارها را شفاف ببین و هدف روزانه‌ات را متناسب با زمان واقعی تنظیم کن.</p>
+    </div>
+  </header>
+
+  <section class="goal-card card" aria-labelledby="goal-title">
+    <div class="goal-card-head">
+      <div>
+        <h2 id="goal-title">هدف روزانه</h2>
+        <p class="muted">هدف‌ها برنامه‌ریزی یادگیری‌اند، نه جایگزین سنجش واقعی زمان.</p>
+      </div>
+      <div class="goal-values" aria-label="هدف فعلی">
+        <span><strong>{{ goals.minutes|fa_number }}</strong> دقیقه</span>
+        <span><strong>{{ goals.new_words|fa_number }}</strong> واژهٔ جدید</span>
+      </div>
+    </div>
+    <form method="post" action="{% url 'curriculum:progress' %}" class="goal-form" data-ajax-form data-api="{% url 'api:goals' %}">
+      {% csrf_token %}
+      <div class="goal-field">
+        {{ goal_form.daily_goal_minutes.label_tag }}
+        {{ goal_form.daily_goal_minutes }}
+        {% for error in goal_form.daily_goal_minutes.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="goal-field">
+        {{ goal_form.daily_goal_new_words.label_tag }}
+        {{ goal_form.daily_goal_new_words }}
+        {% for error in goal_form.daily_goal_new_words.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary">ذخیرهٔ هدف</button>
+    </form>
+    <p class="goal-note"><a href="{% url 'settings' %}">تنظیمات حساب</a> · زمان فعال هنوز به‌صورت خودکار اندازه‌گیری نمی‌شود.</p>
+  </section>
+
+  <section class="kpi-grid" aria-label="شاخص‌های یادگیری">
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='target' size=20 %}</span>
+      <strong class="kpi-value">{{ streak|fa_number }}</strong>
+      <h2 class="kpi-label">روزهای پیوسته</h2>
+      <p class="kpi-note">روزهای متوالی با فعالیت ثبت‌شده</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='book' size=20 %}</span>
+      <strong class="kpi-value">{{ seen_words|fa_number }}</strong>
+      <h2 class="kpi-label">واژه‌های دیده‌شده</h2>
+      <p class="kpi-note">بر پایهٔ نمایش درس و مرور</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=20 %}</span>
+      {% if accuracy %}
+        <strong class="kpi-value">{{ accuracy.all_attempts.percent|fa_number }}٪</strong>
+        <h2 class="kpi-label">دقت تلاش‌ها</h2>
+        <p class="kpi-note">{{ accuracy.all_attempts.successes|fa_number }} درست مستقل از {{ accuracy.all_attempts.total|fa_number }} تلاش</p>
+      {% else %}
+        <strong class="kpi-value kpi-missing">دادهٔ کافی نداریم</strong>
+        <h2 class="kpi-label">دقت تلاش‌ها</h2>
+        <p class="kpi-note">پس از چند تلاش سنجیده می‌شود</p>
+      {% endif %}
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='alert' size=20 %}</span>
+      <strong class="kpi-value">{{ open_mistakes|fa_number }}</strong>
+      <h2 class="kpi-label">اشتباه‌های باز</h2>
+      <p class="kpi-note">آمادهٔ تمرین یا بررسی بعدی</p>
+    </article>
+  </section>
+
+  <section class="card page-section" aria-labelledby="breakdown-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="breakdown-title">تفکیک نتیجهٔ تلاش‌ها</h2>
+        <p class="muted">نتیجه‌های مستقل، کمک‌گرفته‌شده و نمایش‌داده‌شده جدا می‌مانند.</p>
+      </div>
+      {% if breakdown_total %}<span class="section-total">{{ breakdown_total|fa_number }} تلاش</span>{% endif %}
+    </div>
+    {% if breakdown_total %}
+      <div class="breakdown-bar" role="img" aria-label="نمودار تفکیک نتیجهٔ {{ breakdown_total|fa_number }} تلاش">
+        {% for row in breakdown_rows %}
+          {% if row.count %}<span class="breakdown-segment {{ row.css_class }}" style="width: {{ row.percent }}%"></span>{% endif %}
+        {% endfor %}
+      </div>
+      <div class="table-scroll">
+        <table class="breakdown-table">
+          <caption class="sr-only">راهنمای متنی نمودار تفکیک نتیجه‌ها</caption>
+          <thead>
+            <tr><th scope="col">نتیجه</th><th scope="col">تعداد</th><th scope="col">سهم</th></tr>
+          </thead>
+          <tbody>
+            {% for row in breakdown_rows %}
+              <tr>
+                <th scope="row"><span class="legend-swatch {{ row.css_class }}" aria-hidden="true"></span>{{ row.label }}</th>
+                <td>{{ row.count|fa_number }}</td>
+                <td>{{ row.percent|fa_number }}٪</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="breakdown-bar is-empty" aria-hidden="true"></div>
+      <div class="inline-empty">
+        <p>دادهٔ کافی نداریم</p>
+        <span class="muted">پس از ثبت اولین تلاش، نتیجه‌ها اینجا تفکیک می‌شوند.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card page-section" aria-labelledby="week-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="week-title">فعالیت ۷ روز گذشته</h2>
+        <p class="muted">مجموع تلاش‌ها، مشاهده‌ها و جلسه‌های هر روز؛ تاریخ‌ها به شمسی‌اند.</p>
+      </div>
+    </div>
+    <div class="bar-chart" role="img" aria-label="نمودار فعالیت هفت روز گذشته">
+      {% for day in week_chart %}
+        <div class="bar-column">
+          <span class="bar-value">{{ day.total|fa_number }}</span>
+          <div class="bar-track"><span class="bar-fill" style="height: {{ day.height_percent }}%"></span></div>
+          <span class="bar-date">{{ day.date|fa_date }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="table-scroll">
+      <table class="week-table">
+        <caption class="sr-only">جدول فعالیت هفت روز گذشته به تاریخ شمسی</caption>
+        <thead>
+          <tr><th scope="col">روز</th><th scope="col">تلاش</th><th scope="col">مشاهده</th><th scope="col">جلسه</th><th scope="col">مجموع</th></tr>
+        </thead>
+        <tbody>
+          {% for day in week_chart %}
+            <tr>
+              <th scope="row">{{ day.date|fa_date }}</th>
+              <td>{{ day.attempts|fa_number }}</td>
+              <td>{{ day.observations|fa_number }}</td>
+              <td>{{ day.sessions|fa_number }}</td>
+              <td>{{ day.total|fa_number }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="progress-links" aria-label="پیوندهای پیشرفت">
+    <article class="card retention-card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='clock' size=20 %}</span>
+      <h2>نگهداری دانش</h2>
+      {% if retention_1d %}
+        <strong>۱ روزه: {% widthratio retention_1d 100 100|fa_number %}٪</strong>
+        <strong>۷ روزه: {% widthratio retention_7d 100 100|fa_number %}٪</strong>
+      {% else %}
+        <p class="muted">دادهٔ کافی نداریم؛ این عدد بعد از بررسی‌های دیرهنگام محاسبه می‌شود.</p>
+      {% endif %}
+    </article>
+    <article class="card progress-actions-card">
+      <h2>قدم بعدی</h2>
+      <p class="muted">مرور را سبک نگه دار و خطاها را در بررسی بعدی حل کن.</p>
+      <div class="progress-links-row">
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
+        <a href="{% url 'curriculum:weekly_report' %}" class="btn btn-secondary">گزارش هفتگی</a>
+      </div>
+    </article>
+  </section>
+</div>

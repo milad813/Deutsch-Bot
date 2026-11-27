@@ -1,0 +1,92 @@
+{% load fa_dates %}
+<div data-nav-key="reviews">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مرور هوشمند</p>
+      <h1>صف مرور</h1>
+      <p class="muted">کارت‌های موعددار را یک‌جا ببین و جلسهٔ امروز را شروع کن.</p>
+    </div>
+  </header>
+
+  <section class="review-summary card" aria-label="خلاصهٔ مرورهای موعددار">
+    <div class="review-summary-copy">
+      <span class="summary-icon" aria-hidden="true">{% include 'partials/icon.html' with name='repeat' size=24 %}</span>
+      <div>
+        <h2>{% if total_due %}آمادهٔ یک مرور کوتاه{% else %}صف خالی است{% endif %}</h2>
+        <p class="muted">شناسایی و تولید را جدا تمرین کن؛ پاسخ تولید پس از ثبت تلاش مشخص می‌شود.</p>
+      </div>
+    </div>
+    <div class="review-summary-stats">
+      <div class="summary-stat">
+        <strong>{{ total_due|fa_number }}</strong>
+        <span>کل موعددار</span>
+      </div>
+      <div class="summary-stat">
+        <strong>{{ recognition_count|fa_number }}</strong>
+        <span>شناسایی</span>
+      </div>
+      <div class="summary-stat">
+        <strong>{{ production_count|fa_number }}</strong>
+        <span>تولید</span>
+      </div>
+    </div>
+    {% if total_due %}
+      <form method="post" action="{% url 'reviews:start' %}" class="review-summary-cta" data-ajax-form data-api="{% url 'api:reviews_start' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">شروع جلسهٔ مرور</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <nav class="filter-tabs" aria-label="فیلتر جهت مرور">
+    <a href="{% url 'reviews:queue' %}" class="filter-tab{% if not direction %} is-active{% endif %}"{% if not direction %} aria-current="page"{% endif %}>همه</a>
+    <a href="{% url 'reviews:queue' %}?direction=recognition" class="filter-tab{% if direction == 'recognition' %} is-active{% endif %}"{% if direction == 'recognition' %} aria-current="page"{% endif %}>شناسایی (آلمانی → فارسی)</a>
+    <a href="{% url 'reviews:queue' %}?direction=production" class="filter-tab{% if direction == 'production' %} is-active{% endif %}"{% if direction == 'production' %} aria-current="page"{% endif %}>تولید (فارسی → آلمانی)</a>
+  </nav>
+
+  {% if items %}
+    <section class="card review-list-card" aria-labelledby="review-list-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="review-list-title">کارت‌های این صف</h2>
+          <p class="muted">{% if total_due > items|length %}نمایش {{ items|length|fa_number }} کارت از {{ total_due|fa_number }} کارت{% else %}{{ items|length|fa_number }} کارت آمادهٔ مرور{% endif %}</p>
+        </div>
+      </div>
+      <ul class="review-list">
+        {% for item in items %}
+          <li class="review-row">
+            <div class="review-row-copy">
+              <span class="badge review-direction">{{ item.direction_label }}</span>
+              {% if item.direction == 'production' %}
+                <p class="review-prompt">{{ item.meaning_fa }}</p>
+                <p class="review-answer-note">پاسخ آلمانی پس از ارسال تلاش مشخص می‌شود.</p>
+              {% else %}
+                <p class="review-word de" lang="de" dir="ltr">{{ item.base_form }}</p>
+                <p class="muted">{{ item.meaning_fa }}</p>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-2">
+              <form method="post" action="{% url 'reviews:card_known' item.card.id %}?next={{ request.get_full_path|urlencode }}"
+                    data-ajax-form data-api="{% url 'reviews:card_known' item.card.id %}?next={{ request.get_full_path|urlencode }}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-ghost btn-sm" data-confirm="این کارت از صف مرور خارج شود؟">یاد گرفتم</button>
+              </form>
+              <span class="review-row-icon" aria-hidden="true">{% include 'partials/icon.html' with name='repeat' size=24 %}</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% else %}
+    <div class="empty-state card">
+      <span class="empty-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=24 %}</span>
+      <h2>فعلاً مرور موعدداری نداری</h2>
+      {% if total_due %}
+        <p class="muted">برای این جهت کارت موعدداری وجود ندارد؛ جهت دیگر را انتخاب کن.</p>
+      {% else %}
+        <p class="muted">پس از یک درس، کارت‌های مرور به‌صورت خودکار اینجا ظاهر می‌شوند.</p>
+      {% endif %}
+      <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">رفتن به درس امروز</a>
+    </div>
+  {% endif %}
+</div>

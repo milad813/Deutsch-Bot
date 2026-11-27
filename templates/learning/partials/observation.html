@@ -1,0 +1,158 @@
+{# Observation activities: objectives intro, dialog reading, vocab intro. #}
+<div class="card">
+  {% if data.kind == 'objectives_intro' %}
+    <h2 class="text-lg font-bold">{{ data.content.title_fa }} <span class="de muted" lang="de">{{ data.content.title_de }}</span></h2>
+    <p class="text-sm muted">{{ data.content.minutes }} دقیقه</p>
+    <h3 class="font-semibold mt-4 mb-2">هدف‌های این جلسه</h3>
+    <ol class="list-decimal ps-6 space-y-1">
+      {% for objective in data.content.objectives_fa %}<li>{{ objective }}</li>{% endfor %}
+    </ol>
+    {% if data.content.summary_fa %}<p class="text-sm muted mt-3">{{ data.content.summary_fa }}</p>{% endif %}
+    <p class="text-xs faint mt-2">برای شنیدن تلفظ واژه‌ها و جمله‌های آلمانی، از دکمهٔ بلندگو کنار متن استفاده کن.</p>
+  {% elif data.kind == 'dialog_reading' %}
+    <h2 class="text-lg font-bold">{{ data.content.title_fa }}</h2>
+    <p class="text-sm muted mb-3">گفت‌وگو را بخوان یا بشنو؛ بعد از آن سؤالی دربارهٔ آن می‌آید.</p>
+    {% if data.content.audios %}
+      <div class="soft rounded-lg p-3 mb-3">
+        {% for track in data.content.audios %}
+          <div class="{% if not forloop.last %}mb-2{% endif %}">
+            <audio controls preload="none" class="w-full" data-study-audio src="{{ track.url }}"></audio>
+            {% if track.book_ref %}<p class="text-xs faint mt-1">{{ track.book_ref }}</p>{% endif %}
+          </div>
+        {% endfor %}
+        <p class="text-xs faint mt-1">صوت کتاب — می‌توانی چند بار گوش کنی.</p>
+      </div>
+    {% elif data.content.audio_url %}
+      <div class="soft rounded-lg p-3 mb-3">
+        <audio controls preload="none" class="w-full" data-study-audio src="{{ data.content.audio_url }}"></audio>
+        <p class="text-xs faint mt-1">صوت کتاب — می‌توانی چند بار گوش کنی.</p>
+      </div>
+    {% endif %}
+    {% if data.content.gist_question_fa or data.content.detail_question_fa %}
+      <div class="soft rounded-lg p-3 mb-3 space-y-1">
+        {% if data.content.gist_question_fa %}<p class="text-sm"><span class="text-xs muted">سؤال کلی:</span> {{ data.content.gist_question_fa }}</p>{% endif %}
+        {% if data.content.detail_question_fa %}<p class="text-sm"><span class="text-xs muted">سؤال جزئی:</span> {{ data.content.detail_question_fa }}</p>{% endif %}
+        <p class="text-xs faint">اول خودت جواب بده؛ بعد ادامه بده.</p>
+      </div>
+    {% endif %}
+    {% for image in data.content.images %}
+      <img src="{{ image.url }}" alt="{{ image.book_ref }}" class="rounded-lg mb-3" loading="lazy">
+    {% endfor %}
+    <div class="space-y-2">
+      {% for line in data.content.lines %}
+        <div class="p-2 rounded-lg {% if line.speaker == 'A' %}soft{% else %}bubble-alt{% endif %}">
+          <span class="text-xs muted">{{ line.speaker }}:</span>
+          <span class="de" lang="de">{{ line.de }}</span>
+          {% include "partials/speak_button.html" with text=line.de %}
+          {% if line.fa %}<span class="text-sm muted block">— {{ line.fa }}</span>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% if data.content.translation_fa %}
+      <details class="mt-3">
+        <summary class="cursor-pointer text-sm link-brand">ترجمهٔ کامل (کمک)</summary>
+        <p class="text-sm muted mt-2">{{ data.content.translation_fa }}</p>
+      </details>
+    {% endif %}
+    {% if data.content.transcript_de %}
+      <details class="mt-2">
+        <summary class="cursor-pointer text-sm link-brand">رونوشت صوتی (کمک)</summary>
+        <p class="text-sm mt-2 de" lang="de">{{ data.content.transcript_de }}</p>
+      </details>
+    {% endif %}
+  {% elif data.kind == 'teach_card' %}
+    <div>
+      <h2 class="text-lg font-bold">{{ data.content.title_fa }}</h2>
+      {% if data.content.title_de %}<p class="de muted" lang="de">{{ data.content.title_de }}</p>{% endif %}
+      <div class="text-sm mt-2">{{ data.content.body_fa|linebreaks }}</div>
+      {% if data.content.pattern %}
+        <div class="soft rounded-lg p-3 mt-3">
+          <p class="text-xs muted mb-1">الگو</p>
+          {% for row in data.content.pattern %}
+            <p class="de" lang="de">{{ row.de }}{% if row.fa %} <span class="text-sm muted" lang="fa">— {{ row.fa }}</span>{% endif %}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if data.content.words %}
+        <div class="mt-3">
+          <p class="text-xs muted mb-1">واژه‌های امشب</p>
+          <div class="space-y-1">
+            {% for word in data.content.words %}
+              <p><span class="de" lang="de">{{ word.de }}</span>{% include "partials/speak_button.html" with text=word.de size=16 %}{% if word.fa %}<span class="text-sm muted"> — {{ word.fa }}</span>{% endif %}</p>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+      {% if data.content.examples %}
+        <div class="mt-3 space-y-1">
+          {% for row in data.content.examples %}
+            <p><span class="de" lang="de">{{ row.de }}</span>{% include "partials/speak_button.html" with text=row.de %}{% if row.fa %}<span class="text-sm muted block">— {{ row.fa }}</span>{% endif %}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if data.content.common_error_fa %}
+        <p class="text-sm mt-3 rounded-lg p-3" style="background: var(--warn-soft, #fff7e6)">⚠ {{ data.content.common_error_fa }}</p>
+      {% endif %}
+      {% if data.content.tip_fa %}<p class="text-sm muted mt-2">{{ data.content.tip_fa }}</p>{% endif %}
+    </div>
+  {% elif data.kind == 'vocab_intro' %}
+    <div>
+      <div class="flex items-baseline gap-2 flex-wrap">
+        {% if data.content.article %}
+          {% if data.content.article == 'der' %}<span class="article-chip article-der de" lang="de">der</span>
+          {% elif data.content.article == 'die' %}<span class="article-chip article-die de" lang="de">die</span>
+          {% elif data.content.article == 'das' %}<span class="article-chip article-das de" lang="de">das</span>
+          {% endif %}
+        {% endif %}
+        {% if data.content.item_type == 'phrase' %}
+          <span class="de text-2xl font-bold" lang="de" data-speak-auto="{{ data.content.speak_text }}">{{ data.content.surface }}</span>
+        {% else %}
+          <span class="de text-2xl font-bold" lang="de" data-speak-auto="{{ data.content.speak_text }}">{{ data.content.base_form }}</span>
+        {% endif %}
+        {% include "partials/speak_button.html" with text=data.content.speak_text size=20 %}
+        <span class="text-xs faint">
+          {% if data.content.part_of_speech == 'noun' %}اسم{% elif data.content.part_of_speech == 'verb' %}فعل{% elif data.content.part_of_speech == 'verb_phrase' %}عبارت فعلی{% elif data.content.part_of_speech == 'phrase' %}عبارت{% endif %}
+        </span>
+      </div>
+      <p class="mt-2 text-lg">{{ data.content.meaning_fa }}</p>
+      {% if data.content.example_de %}
+        <p class="mt-3 soft rounded-lg p-3">
+          <span class="de" lang="de">{{ data.content.example_de }}</span>
+          {% include "partials/speak_button.html" with text=data.content.example_de %}
+          {% if data.content.example_fa %}<span class="text-sm muted block">— {{ data.content.example_fa }}</span>{% endif %}
+        </p>
+      {% endif %}
+      {% if data.content.plural_form or data.content.note_fa or data.content.forms or data.content.collocation_de %}
+        <details class="mt-3">
+          <summary class="cursor-pointer text-sm link-brand">بیشتر</summary>
+          <div class="text-sm muted mt-2 space-y-1">
+            {% if data.content.plural_form %}<p>جمع: <span class="de" lang="de">{{ data.content.plural_form }}</span></p>{% endif %}
+            {% if data.content.forms %}<p>شکل‌های دیگر: <span class="de" lang="de">{{ data.content.forms|join:" · " }}</span></p>{% endif %}
+            {% if data.content.collocation_de %}
+              <p>ترکیب: <span class="de" lang="de">{{ data.content.collocation_de }}</span>{% if data.content.collocation_fa %} <span>— {{ data.content.collocation_fa }}</span>{% endif %}</p>
+            {% endif %}
+            {% if data.content.note_fa %}<p>{{ data.content.note_fa }}</p>{% endif %}
+          </div>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'learning:observe' session_id order %}" class="action-bar mt-4"
+        data-runner-form data-api="/api/v1/sessions/{{ session_id }}/observe/{{ order }}/">
+    {% csrf_token %}
+    <input type="hidden" name="payload" value='{"confirmed_ready": true}'>
+    <button type="submit" class="btn btn-primary">
+      {% if data.kind == 'vocab_intro' %}
+        {% include "partials/icon.html" with name="check" size=18 %}آماده‌ام
+      {% elif data.kind == 'teach_card' %}
+        {% include "partials/icon.html" with name="check" size=18 %}فهمیدم، ادامه
+      {% else %}
+        {% include "partials/icon.html" with name="check" size=18 %}ادامه
+      {% endif %}
+    </button>
+  </form>
+  {% if data.kind == 'vocab_intro' %}
+    <p class="text-xs faint mt-2">«آماده‌ام» فقط ثبت می‌کند که واژه را دیدی؛ پاسخ درست حساب نمی‌شود.</p>
+  {% endif %}
+</div>

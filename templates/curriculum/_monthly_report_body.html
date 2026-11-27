@@ -1,0 +1,142 @@
+{% load fa_dates %}
+<div data-nav-key="progress">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">ارزیابی تجمعی</p>
+      <h1>۳۰ روز گذشته</h1>
+      <p class="muted">فقط آیتم‌های ارزیابی پایان شب شمرده می‌شوند؛ تمرین‌های عادی عدد را بزرگ نمی‌کنند.</p>
+    </div>
+    <time class="page-date" datetime="{{ month_end|date:'Y-m-d' }}">{{ month_start|fa_date }} تا {{ month_end|fa_date }}</time>
+  </header>
+
+  <section class="kpi-grid" aria-label="شاخص‌های ارزیابی">
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=20 %}</span>
+      <strong class="kpi-value">{{ assessment_tested|fa_number }}</strong>
+      <h2 class="kpi-label">آیتم ارزیابی</h2>
+      <p class="kpi-note">از پایان شب‌های همین ۳۰ روز</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='target' size=20 %}</span>
+      {% if assessment_percent is not None %}
+        <strong class="kpi-value">{{ assessment_percent|fa_number }}٪</strong>
+        <h2 class="kpi-label">درست مستقل</h2>
+        <p class="kpi-note">{{ assessment_correct|fa_number }} از {{ assessment_tested|fa_number }} آیتم</p>
+      {% else %}
+        <strong class="kpi-value kpi-missing">دادهٔ کافی نداریم</strong>
+        <h2 class="kpi-label">درست مستقل</h2>
+        <p class="kpi-note">پس از اولین شبِ کامل محاسبه می‌شود</p>
+      {% endif %}
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='chart' size=20 %}</span>
+      <strong class="kpi-value">{{ a1_percent|fa_number }}٪</strong>
+      <h2 class="kpi-label">پیشرفت A1</h2>
+      <p class="kpi-note">{{ a1_completed_nights|fa_number }} از {{ a1_total_nights|fa_number }} شب</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='alert' size=20 %}</span>
+      <strong class="kpi-value">{{ open_mistakes|fa_number }}</strong>
+      <h2 class="kpi-label">خطاهای باز</h2>
+      <p class="kpi-note">{{ due_count|fa_number }} کارت موعددار</p>
+    </article>
+  </section>
+
+  {% if recommendations %}
+    <section class="card page-section" aria-labelledby="monthly-rec-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="monthly-rec-title">پیشنهاد تمرکز</h2>
+          <p class="muted">مهارت‌هایی که در ارزیابی این دوره زیر ۵۰٪ بوده‌اند؛ برچسب شکست نیست.</p>
+        </div>
+      </div>
+      <ul class="check-list">
+        {% for skill in recommendations %}
+          <li class="check-row">
+            <span class="check-mark is-ready" aria-hidden="true">{% include "partials/icon.html" with name="alert" size=18 %}</span>
+            <div class="check-copy"><p>مهارت {{ skill }} — یک جلسهٔ تمرین هدایت‌شده یا مرور کوتاه.</p></div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="card page-section" aria-labelledby="monthly-skills-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="monthly-skills-title">تفکیک مهارت</h2>
+        <p class="muted">درست مستقل در برابر کل آیتم‌های ارزیابی‌شده.</p>
+      </div>
+    </div>
+    {% if skill_rows %}
+      <div class="table-scroll">
+        <table class="breakdown-table">
+          <caption class="sr-only">نتیجهٔ ارزیابی تجمعی بر پایهٔ مهارت</caption>
+          <thead>
+            <tr><th scope="col">مهارت</th><th scope="col">آیتم</th><th scope="col">درست مستقل</th><th scope="col">نادرست</th><th scope="col">درصد</th></tr>
+          </thead>
+          <tbody>
+            {% for row in skill_rows %}
+              <tr>
+                <th scope="row">{{ row.skill }}</th>
+                <td>{{ row.tested|fa_number }}</td>
+                <td>{{ row.correct|fa_number }}</td>
+                <td>{{ row.incorrect|fa_number }}</td>
+                <td>{% if row.percent is not None %}{{ row.percent|fa_number }}٪{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="inline-empty">
+        <p>دادهٔ کافی نداریم</p>
+        <span class="muted">پس از تمام‌کردن یک شب با آیتم‌های ارزیابی، این جدول پر می‌شود.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card page-section" aria-labelledby="monthly-nights-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="monthly-nights-title">شب‌های تمام‌شدهٔ این دوره</h2>
+        <p class="muted">از جلسه‌های درس با شمارهٔ شب.</p>
+      </div>
+    </div>
+    {% if recent_nights %}
+      <div class="table-scroll">
+        <table class="week-table">
+          <caption class="sr-only">شب‌های تمام‌شده در ۳۰ روز گذشته</caption>
+          <thead><tr><th scope="col">درس</th><th scope="col">شب</th><th scope="col">موضوع</th></tr></thead>
+          <tbody>
+            {% for item in recent_nights %}
+              <tr>
+                <th scope="row">{{ item.lesson.title_fa }}</th>
+                <td>{{ item.session.night_number|fa_number }}</td>
+                <td>{% if item.night %}{{ item.night.title_fa }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="inline-empty">
+        <p>در این ۳۰ روز شب کاملی ثبت نشده</p>
+        <span class="muted">با اولین جلسهٔ کامل، این جدول پر می‌شود.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="progress-links" aria-label="دسترسی سریع">
+    <article class="card progress-actions-card">
+      <h2>دسترسی سریع</h2>
+      <p class="muted">این گزارش فقط از داده‌های واقعی ساخته می‌شود؛ تمرین‌های عادی در آن شمرده نمی‌شوند.</p>
+      <div class="progress-links-row">
+        <a href="{% url 'curriculum:starten_path' %}" class="btn btn-secondary">نقشهٔ A1</a>
+        <a href="{% url 'curriculum:weekly_report' %}" class="btn btn-secondary">گزارش هفتگی</a>
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
+      </div>
+    </article>
+  </section>
+</div>

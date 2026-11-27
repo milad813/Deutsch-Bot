@@ -1,0 +1,2 @@
+# Production runtime additions on top of requirements.txt.
+gunicorn==23.0.0

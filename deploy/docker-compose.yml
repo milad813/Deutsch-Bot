@@ -1,0 +1,91 @@
+# استقرار تولیدی وب‌اپ Deutsch روی زیردامنهٔ deutsch.miladpaykar.ir —
+# از الگوی garage-deploy همان میزبان کپی شده: پروژهٔ compose مستقل، دیتابیس
+# بدون پورت بیرونی، gateway با گواهی داخلی (tls internal) که edge caddy
+# مشترکِ میزبان آن را با گواهی root صادرات‌شده تأیید می‌کند.
+# رمزها فقط از deploy/.env خوانده می‌شوند؛ نبودشان stack بالا نمی‌آید.
+name: deutsch-deploy
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: deutsch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD را در deploy/.env تنظیم کنید}
+      POSTGRES_DB: deutsch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deutsch -d deutsch"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    # دیتابیس هیچ پورتی به بیرون منتشر نمی‌کند (الگوی garage-deploy).
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: deutsch-app:local
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      POSTGRES_DB: deutsch
+      POSTGRES_USER: deutsch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD را در deploy/.env تنظیم کنید}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY را در deploy/.env تنظیم کنید}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS را در deploy/.env تنظیم کنید}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-https://deutsch.miladpaykar.ir}
+      # TLS روی gateway/edge پایان می‌یابد؛ SECURE_PROXY_SSL_HEADER در
+      # production settings از X-Forwarded-Proto استفاده می‌کند.
+      DJANGO_USE_HTTPS: "1"
+      DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-0}
+      AI_CREDENTIALS_KEY: ${AI_CREDENTIALS_KEY:-}
+    volumes:
+      - static:/app/staticfiles
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=9)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+
+  gateway:
+    image: caddy:2.11.7
+    # فقط به شبکهٔ خصوصی داخلی متصل است؛ edge caddy میزبان از طریق
+    # شبکهٔ خارجی deutsch-frontend به این کانتینر پروکسی می‌کند.
+    expose:
+      - "8443"
+    environment:
+      DEUTSCH_SITE_HOST: ${DEUTSCH_SITE_HOST:-deutsch.miladpaykar.ir}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - default
+      - deutsch_frontend
+
+networks:
+  deutsch_frontend:
+    # شبکهٔ مشترک با edge caddy میزبان (/srv/atrin/edge/docker-compose.yml)
+    name: deutsch-frontend
+    external: true
+
+volumes:
+  pgdata:
+  static:
+  media:
+  caddy_data:
+  caddy_config:

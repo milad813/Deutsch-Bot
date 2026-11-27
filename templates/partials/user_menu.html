@@ -1,0 +1,15 @@
+<div class="menu-panel">
+  <div class="menu-header">
+    <span class="avatar" aria-hidden="true">{{ user.display_name|default:user.username|slice:":1" }}</span>
+    <span class="menu-header-copy">
+      <strong>{{ user.display_name|default:user.username }}</strong>
+      <span class="de" lang="de">{{ user.username }}</span>
+    </span>
+  </div>
+  <a href="{% url 'settings' %}" data-nav>{% include "partials/icon.html" with name="settings" size=18 %}تنظیمات</a>
+  <a href="{% url 'accounts:password_change' %}">{% include "partials/icon.html" with name="lock" size=18 %}تغییر گذرواژه</a>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="menu-item-danger">{% include "partials/icon.html" with name="logout" size=18 %}خروج</button>
+  </form>
+</div>

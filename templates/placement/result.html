@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}پیشنهاد شروع{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+  <div class="card">
+    <p class="eyebrow">نتیجهٔ تعیین سطح</p>
+    <h1 class="text-2xl font-bold mb-2">{{ result.score|fa_number }} از {{ result.total|fa_number }}</h1>
+    <p class="muted">این نتیجه فقط برای انتخاب نقطهٔ شروع است؛ نه گواهی CEFR، نه نمرهٔ رسمی و نه جایگزین آزمون.</p>
+
+    {% if result.recommended_lesson %}
+      <section class="mt-5">
+        <h2 class="section-title mb-2">پیشنهاد شروع</h2>
+        <p>{{ result.recommended_lesson.title_fa }} <span class="de muted" lang="de">{{ result.recommended_lesson.title_de }}</span></p>
+        <div class="flex gap-2 mt-3">
+          <a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' result.recommended_lesson.slug %}">دیدن این درس</a>
+          <a class="btn btn-secondary" href="{% url 'curriculum:today' %}">برگشت به امروز</a>
+        </div>
+      </section>
+    {% endif %}
+
+    <p class="mt-5"><a class="text-link" href="{% url 'placement:test' %}">تعیین سطح دوباره</a></p>
+  </div>
+</div>
+{% endblock %}

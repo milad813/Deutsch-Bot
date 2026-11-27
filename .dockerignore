@@ -1,0 +1,21 @@
+# Keep the production image small and secret-free.
+.venv/
+node_modules/
+staticfiles/
+media/
+.env
+**/.env
+deploy/.env
+deploy/backups/
+.git/
+.github/
+.qoder/
+.superpowers/
+.zcode/
+.pytest_cache/
+**/__pycache__/
+*.pyc
+tests/
+scripts/
+db.sqlite3
+runserver.log

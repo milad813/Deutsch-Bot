@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load fa_dates %}
+{% block title %}ورود واژه‌نامه از CSV{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مدیریت واژه‌ها</p>
+      <h1>ورود CSV{% if book %} — {{ book.title }}{% endif %}</h1>
+      <p class="muted">قالب همان ستون‌های فایل Starten Wir است. سطح ردیف‌های فایل باید با سطح کتاب انتخاب‌شده یکی باشد. پیش‌نمایش هیچ تغییری در دیتابیس نمی‌دهد؛ فقط پس از تأیید اعمال می‌شود.</p>
+    </div>
+    <a class="btn btn-ghost" href="{% url 'content:manage_list' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">بازگشت</a>
+  </header>
+
+  <form method="post" enctype="multipart/form-data" class="card stack gap-3">
+    {% csrf_token %}
+    <div>
+      <label for="csv_file" class="block text-sm font-semibold mb-1">فایل CSV (UTF-8، حداکثر ۲ مگابایت)</label>
+      <input type="file" name="csv_file" id="csv_file" accept=".csv,text/csv" class="field-input" required>
+    </div>
+    <p class="text-xs muted">ستون‌های لازم: lesson_number، lesson_title، german، word_type، persian. ردیف‌های موجود با کلید «درس + واژهٔ آلمانی» به‌روزرسانی می‌شوند و ردیف غایب حذف/پنهان نمی‌شود.</p>
+    <div><button type="submit" class="btn btn-primary">گرفتن پیش‌نمایش</button></div>
+  </form>
+
+  {% if preview %}
+    <section class="card mt-4">
+      {% if preview.error %}
+        <div class="toast toast-error" role="alert">{{ preview.error }}</div>
+      {% else %}
+        <h2 class="section-title mb-2">پیش‌نمایش {{ preview.filename }}</h2>
+        <p class="text-sm">
+          {{ preview.summary.rows|fa_number }} ردیف خوانده شد:
+          <strong>{{ preview.summary.new|fa_number }}</strong> تازه،
+          <strong>{{ preview.summary.updated|fa_number }}</strong> به‌روزرسانی،
+          {{ preview.summary.chapters|fa_number }} فصل.
+        </p>
+
+        {% if preview.errors %}
+          <div class="toast toast-error mt-3" role="alert">
+            <p class="font-semibold">این ردیف‌ها مشکل دارند و ورود انجام نمی‌شود:</p>
+            <ul class="text-sm mt-1">
+              {% for item in preview.errors|slice:":100" %}
+                <li>خط {{ item.row }}: {{ item.message }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if preview.warnings %}
+          <div class="toast mt-3" role="status">
+            <p class="font-semibold">هشدارها:</p>
+            <ul class="text-sm mt-1">
+              {% for item in preview.warnings %}
+                <li>خط {{ item.row }}: {{ item.message }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if preview.can_confirm %}
+          <form method="post" action="{% url 'content:import_confirm' %}" class="mt-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">تأیید و ورود</button>
+          </form>
+        {% else %}
+          <p class="text-sm muted mt-3">فایل را اصلاح کن و دوباره پیش‌نمایش بگیر.</p>
+        {% endif %}
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

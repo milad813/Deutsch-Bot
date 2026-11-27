@@ -1,0 +1,24 @@
+{
+  "name": "دویچ‌بات — تمرین روزانهٔ آلمانی",
+  "short_name": "دویچ‌بات",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/today/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    { "name": "امروز", "url": "/today/" },
+    { "name": "نقشهٔ A1", "url": "/courses/starten-a1/" },
+    { "name": "صف مرور", "url": "/reviews/" }
+  ]
+}

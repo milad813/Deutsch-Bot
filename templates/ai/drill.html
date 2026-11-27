@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}تمرین با واژه‌های امروز{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">تمرین تولید</p>
+      <h1>تمرین با واژه‌های امروز</h1>
+      <p class="muted">این تمرین با واژه‌های موعددار امروز ساخته می‌شود. برچسب AI دارد و در آمار، نمره یا زمان‌بندی مرور ثبت نمی‌شود.</p>
+    </div>
+    <a class="btn btn-ghost" href="{% url 'curriculum:today' %}">بازگشت به امروز</a>
+  </header>
+
+  {% if error %}<div class="toast toast-error mb-4" role="alert">{{ error }}</div>{% endif %}
+
+  {% if available %}
+    <form method="post" class="card">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">ساخت تمرین تازه</button>
+      <p class="text-xs muted mt-2">اگر امروز قبلاً ساخته باشد، همان تمرینِ کش‌شده نمایش داده می‌شود.</p>
+    </form>
+  {% else %}
+    <div class="card"><p class="muted">هوش مصنوعی در تنظیمات فعال نشده است.</p></div>
+  {% endif %}
+
+  {% if items %}
+    <section class="card mt-4">
+      <h2 class="section-title mb-1">تمرین امروز <span class="badge">تولیدشده با AI</span></h2>
+      {% if source_words %}<p class="text-xs muted mb-3">واژه‌ها: <span class="de" lang="de">{{ source_words|join:" · " }}</span></p>{% endif %}
+      <ol class="list-decimal ps-6 space-y-4">
+        {% for item in items %}
+          <li>
+            <p class="font-semibold">{{ item.prompt_fa }}</p>
+            <details class="mt-1">
+              <summary class="cursor-pointer text-sm link-brand">نمایش پاسخ پیشنهادی</summary>
+              <p class="mt-1 de" lang="de" dir="ltr">{{ item.answer_de }}</p>
+              {% if item.hint_fa %}<p class="text-sm muted mt-1">{{ item.hint_fa }}</p>{% endif %}
+            </details>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="text-xs faint mt-3">پاسخ پیشنهادی AI ممکن است ناقص باشد؛ آن را با محتوای درس مقایسه کن.</p>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

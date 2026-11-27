@@ -1,0 +1,20 @@
+# Gateway داخلی پروژهٔ Deutsch (الگوی garage-deploy): TLS داخلی روی 8443،
+# سرو استاتیک از والوم مشترک، بقیهٔ ترافیک به gunicorn.
+{
+	admin off
+}
+
+{$DEUTSCH_SITE_HOST:deutsch.miladpaykar.ir}:8443 {
+	tls internal
+	encode zstd gzip
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+		header Cache-Control "public, max-age=3600"
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
+}

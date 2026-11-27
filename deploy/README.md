@@ -1,0 +1,89 @@
+# استقرار تولیدی — deutsch.miladpaykar.ir
+
+الگوی استقرار همان الگوی `garage-deploy` میزبان است: stack مستقل Docker
+(`db` + `web` + `gateway`) که gateway آن با گواهی داخلی روی شبکهٔ خصوصی
+`deutsch-frontend` می‌نشیند و edge caddy مشترک میزبان (`/srv/atrin/edge`)
+با گواهی root صادرات‌شده آن را تأیید و برای اینترنت با Let's Encrypt ترمینیت می‌کند.
+
+## ساختار روی سرور
+
+```
+~/deutsch/repo/            ← سورس وب‌اپ (همین پوشه)
+~/deutsch/repo/deploy/     ← docker-compose.yml + Caddyfile + .env
+/srv/atrin/edge/           ← edge caddy مشترک (block دامنهٔ این پروژه + deutsch-ca.pem)
+```
+
+## مراحل (روی سرور)
+
+```bash
+cd ~/deutsch/repo/deploy
+cp .env.example .env      # رمزها را پر کن (openssl rand -hex 32)
+docker network create deutsch-frontend
+docker compose build
+docker compose up -d
+# migrate/collectstatic در entrypoint کانتینر web اجرا می‌شوند.
+# حساب مدیر و محتوا:
+docker compose exec web python manage.py createsuperuser --noinput  # با DJANGO_SUPERUSER_* یا از shell
+docker compose exec web python manage.py seed_a1_curriculum
+# گواهی داخلی gateway را برای edge صادر کن:
+docker exec deutsch-deploy-gateway-1 cat /data/caddy/pki/authorities/local/root.crt \
+  | tee /srv/atrin/edge/deutsch-ca.pem > /dev/null
+# سپس block دامنه در /srv/atrin/edge/Caddyfile اضافه شده و edge بازسازی می‌شود:
+cd /srv/atrin/edge && ATRIN_PUBLIC_HOST=demo.atrinfoolad.com docker compose up -d
+```
+
+## به‌روزرسانی نسخه (فقط با تأیید صریح)
+
+اول سورس وب‌اپ را روی سرور همگام کن؛ فایل‌های محلی `.env`، `backups/`،
+`staticfiles/` و `media/` را با سورس جایگزین نکن:
+
+```bash
+rsync -av --exclude '.env' --exclude 'backups/' --exclude 'staticfiles/' \
+  --exclude 'media/' --exclude '.venv/' --exclude 'node_modules/' \
+  ./ "$DEPLOY_USER@$DEPLOY_HOST:~/deutsch/repo/"
+```
+
+سپس اسکریپت آپدیت را فقط با تأیید صریح اجرا کن:
+
+```bash
+cd ~/deutsch/repo
+DEPLOY_AUTHORIZED=1 sh deploy/update.sh
+```
+
+اسکریپت قبل از build یک dump غیرخالی از PostgreSQL و یک archive معتبر و
+غیرخالی از volume رسانه در `deploy/backups/` می‌سازد. نام فایل‌ها با `mktemp`
+یکتا ساخته می‌شود تا اجرای هم‌زمان یا تکرار در یک ثانیه backup قبلی را بازنویسی
+نکند. اگر backup دیتابیس یا رسانه خالی، خراب یا ناموفق باشد، هیچ build/up انجام نمی‌شود. پس از up، سلامت
+سرور را بررسی کن:
+
+```bash
+curl --fail https://deutsch.miladpaykar.ir/healthz/
+curl --fail https://deutsch.miladpaykar.ir/today/
+```
+
+برای rollback، سورس یا image نسخهٔ قبل را بازیابی کن و دوباره
+`docker compose up -d` بزن. فقط اگر مهاجرت داده ناسازگار بوده، دیتابیس را از
+جدیدترین فایل `deploy/backups/deutsch-*.sql` بازیابی کن. برای بازیابی رسانه،
+پس از تأیید صریح و انتخاب backup، web را متوقف کن، archive را داخل volume
+`media` باز کن و دوباره سرویس را بالا بیاور:
+
+```bash
+cd ~/deutsch/repo/deploy
+MEDIA_BACKUP=media-YYYYMMDDTHHMMSS.tar.gz  # نام فایل انتخاب‌شده در deploy/backups
+docker compose stop web
+docker compose run --rm --no-deps --user root --entrypoint sh \
+  -v "$PWD/backups:/backup:ro" web \
+  -c 'tar -xzf "/backup/$1" -C /app/media' sh "$MEDIA_BACKUP"
+docker compose up -d web
+```
+
+بازیابی مستقیم، فایل‌های موجود را با محتوای snapshot جایگزین می‌کند؛ فایل‌هایی
+که بعد از snapshot ساخته شده‌اند باقی می‌مانند. برای بازگشت دقیق volume نیاز به
+جایگزینی کنترل‌شدهٔ volume و backup جداگانهٔ وضعیت فعلی است. اسکریپت rollback
+خودکار انجام نمی‌دهد و اجرای آن در این مرحله مجاز نیست.
+
+## نکتهٔ DNS
+
+`deutsch.miladpaykar.ir` در Cloudflare فقط-DNS است و مستقیم به 185.191.79.93
+می‌رسد؛ اگر `deutsch.miladpaykar.ir` proxied (ابر نارنجی) بماند، صدور گواهی
+Let's Encrypt در edge ممکن است شکست بخورد — در آن صورت رکورد را DNS-only کن.

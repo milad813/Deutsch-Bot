@@ -1,27 +1,34 @@
-"""Shared test configuration.
-
-Runs BEFORE any test module import, so the environment is ready when
-config/services get imported (they read env vars at import time).
-"""
-
-import os
-import tempfile
+"""Shared fixtures for the webapp test suite (real PostgreSQL)."""
 import pytest
 
-# Never inherit a production DB_PATH. Each pytest process owns its database.
-_test_db_dir = tempfile.TemporaryDirectory(prefix="deutsch-bot-tests-", ignore_cleanup_errors=True)
-os.environ["DB_PATH"] = os.path.join(_test_db_dir.name, "words.db")
-
-# Keep LLM/TTS disabled during tests regardless of local .env contents.
-os.environ["BOT_MODE"] = "offline"
+from apps.accounts.models import User
+from apps.curriculum.content.a1.l01_stell_dich_vor import SPEC
+from apps.curriculum.content.builder import build_lesson
+from apps.curriculum.models import Lesson
 
 
-@pytest.fixture(scope="session", autouse=True)
-def close_test_services():
-    yield
-    import services
+@pytest.fixture
+def user(db):
+    return User.objects.create_user(username="learner", password="test-pass-123", display_name="Learner")
 
-    if services.is_app_built():
-        services.get_app().close()
-        services.reset_app()
-    _test_db_dir.cleanup()
+
+@pytest.fixture
+def second_user(db):
+    return User.objects.create_user(username="other", password="test-pass-123", display_name="Other")
+
+
+@pytest.fixture
+def lesson(db):
+    build_lesson(SPEC, source_prefix="seed:a1:v1:stell-dich-vor")
+    return Lesson.objects.get(slug="stell-dich-vor")
+
+
+@pytest.fixture
+def seed_review_cards():
+    """Schedule the lesson's review cards without finishing a session."""
+    from apps.reviews import services as review_services
+
+    def _seed(user, lesson_obj):
+        return review_services.ensure_cards_for_lesson(user, lesson_obj)
+
+    return _seed

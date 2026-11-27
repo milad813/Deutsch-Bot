@@ -1,0 +1,1179 @@
+/* Minimal, dependency-free interaction helpers (spec 4.1: limited modular JS).
+   - reorder widget: clickable tokens, keyboard accessible (no drag required);
+     submit stays disabled until an order is chosen (matches the server rule)
+   - ä/ö/ü/ß keys inserting at the input cursor
+   - theme toggle exposing its state via aria-pressed
+   - busy state: submit buttons disable while the form is being sent
+   All behaviour is progressive enhancement; forms submit without JS too. */
+(function () {
+  "use strict";
+
+  function initReorderWidgets(root) {
+    root.querySelectorAll("[data-token-widget]").forEach(function (widget) {
+      if (widget.getAttribute("data-reorder-bound") === "1") return;
+      widget.setAttribute("data-reorder-bound", "1");
+      var pool = widget.querySelector("[data-token-pool]");
+      var answer = widget.querySelector("[data-token-answer]");
+      var hidden = widget.querySelector("input[name='token_order']");
+      if (!pool || !answer || !hidden) return;
+      widget.hidden = false;
+      var form = widget.closest("form");
+      var submitBtn = form ? form.querySelector("[data-token-submit]") : null;
+      var initialOrder = Array.from(pool.querySelectorAll("[data-token-id]"));
+
+      function refresh() {
+        var chosen = Array.from(answer.querySelectorAll("[data-token-id]")).map(function (btn) {
+          return btn.getAttribute("data-token-id");
+        });
+        hidden.value = chosen.join(",");
+        pool.querySelectorAll("[data-token-id]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", "false");
+        });
+        answer.querySelectorAll("[data-token-id]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", "true");
+        });
+        if (submitBtn) submitBtn.disabled = chosen.length === 0;
+      }
+
+      function move(btn, from, to) {
+        to.appendChild(btn);
+        refresh();
+      }
+
+      pool.addEventListener("click", function (event) {
+        var btn = event.target.closest("[data-token-id]");
+        if (btn) move(btn, pool, answer);
+      });
+      answer.addEventListener("click", function (event) {
+        var btn = event.target.closest("[data-token-id]");
+        if (btn) move(btn, answer, pool);
+      });
+      var reset = widget.querySelector("[data-token-reset]");
+      if (reset) {
+        reset.addEventListener("click", function () {
+          initialOrder.forEach(function (btn) { pool.appendChild(btn); });
+          refresh();
+        });
+      }
+      refresh();
+    });
+  }
+
+  function initUmlautKeys(root) {
+    root.querySelectorAll("[data-insert-char]").forEach(function (key) {
+      if (key.getAttribute("data-char-bound") === "1") return;
+      key.setAttribute("data-char-bound", "1");
+      key.addEventListener("click", function () {
+        var selector = key.getAttribute("data-target");
+        var input = document.querySelector(selector);
+        if (!input) return;
+        var ch = key.getAttribute("data-insert-char");
+        var start = input.selectionStart ?? input.value.length;
+        var end = input.selectionEnd ?? start;
+        input.value = input.value.slice(0, start) + ch + input.value.slice(end);
+        input.focus();
+        input.selectionStart = input.selectionEnd = start + ch.length;
+      });
+    });
+  }
+
+  function applyThemePressed(btn) {
+    var root = document.documentElement;
+    var dark = root.classList.contains("dark") ||
+      (!root.classList.contains("light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    btn.setAttribute("aria-pressed", dark ? "true" : "false");
+    btn.setAttribute("aria-label", dark ? "تغییر به حالت روشن" : "تغییر به حالت تاریک");
+    var use = btn.querySelector("[data-theme-icon] use");
+    if (use) {
+      var href = use.getAttribute("href") || use.getAttribute("xlink:href") || "";
+      use.setAttribute("href", href.replace(/#[^#]*$/, dark ? "#sun" : "#moon"));
+    }
+  }
+
+  function initThemeToggle(root) {
+    root.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
+      if (btn.getAttribute("data-theme-bound") === "1") return;
+      btn.setAttribute("data-theme-bound", "1");
+      applyThemePressed(btn);
+      btn.addEventListener("click", function () {
+        var root = document.documentElement;
+        var dark = root.classList.contains("dark") ||
+          (!root.classList.contains("light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.toggle("dark", !dark);
+        root.classList.toggle("light", dark);
+        localStorage.setItem("theme", dark ? "light" : "dark");
+        applyThemePressed(btn);
+      });
+    });
+  }
+
+  function initPasswordToggle(root) {
+    root.querySelectorAll("[data-password-toggle]").forEach(function (btn) {
+      if (btn.getAttribute("data-password-bound") === "1") return;
+      var input = document.getElementById(btn.getAttribute("data-password-toggle"));
+      if (!input) return;
+      btn.setAttribute("data-password-bound", "1");
+      btn.addEventListener("click", function () {
+        var show = input.type === "password";
+        if (show) input.type = "text";
+        else input.type = "password";
+        btn.setAttribute("aria-pressed", show ? "true" : "false");
+        btn.setAttribute("aria-label", show ? "پنهان کردن گذرواژه" : "نمایش گذرواژه");
+        btn.textContent = show ? "پنهان" : "نمایش";
+      });
+    });
+  }
+
+  function initBusyState() {
+    if (document.documentElement.getAttribute("data-busy-bound") === "1") return;
+    document.documentElement.setAttribute("data-busy-bound", "1");
+    document.addEventListener("submit", function (event) {
+      var form = event.target;
+      if (!form || form.getAttribute("data-no-busy") === "1") return;
+      if (form.hasAttribute("data-runner-form") || form.hasAttribute("data-ajax-form")) return;
+      if (form.getAttribute("data-busy") === "1") return; // already sending
+      form.setAttribute("data-busy", "1");
+      form.setAttribute("aria-busy", "true");
+      form.querySelectorAll("button[type='submit']").forEach(function (btn) {
+        btn.disabled = true;
+      });
+      // a form that never leaves (e.g. two-step confirm) resets itself
+      window.setTimeout(function () {
+        if (document.contains(form) && !form.getAttribute("data-submitted")) {
+          form.removeAttribute("data-busy");
+          form.removeAttribute("aria-busy");
+          form.querySelectorAll("button[type='submit']").forEach(function (btn) {
+            btn.disabled = false;
+          });
+        }
+      }, 4000);
+      window.addEventListener("pagehide", function () {
+        form.setAttribute("data-submitted", "1");
+      });
+    }, true); // capture: fires before per-form handlers
+  }
+
+  function initTwoStepConfirm(root) {
+    root.querySelectorAll("[data-confirm-two-step]").forEach(function (btn) {
+      if (btn.getAttribute("data-confirm-bound") === "1") return;
+      btn.setAttribute("data-confirm-bound", "1");
+      var labelNode = btn.querySelector(".control-label");
+      var originalLabel = labelNode ? labelNode.textContent : btn.textContent;
+      function setLabel(text) {
+        if (labelNode) labelNode.textContent = text;
+        else btn.textContent = text;
+      }
+      btn.setAttribute("data-original-label", originalLabel);
+      btn.addEventListener("click", function (event) {
+        if (btn.getAttribute("data-armed") === "1") return; // second click submits
+        event.preventDefault();
+        btn.setAttribute("data-armed", "1");
+        setLabel(btn.getAttribute("data-confirm-label") || "تأیید");
+        btn.classList.add("btn-danger");
+        window.setTimeout(function () {
+          btn.removeAttribute("data-armed");
+          setLabel(btn.getAttribute("data-original-label") || originalLabel);
+          btn.classList.remove("btn-danger");
+        }, 5000);
+      });
+    });
+  }
+
+  function initFeedbackFocus(root) {
+    var feedback = root.getElementById ? root.getElementById("session-feedback") : document.getElementById("session-feedback");
+    if (feedback) {
+      feedback.focus({ preventScroll: false });
+    }
+  }
+
+  function runnerField(form, selector) {
+    var field = form.querySelector(selector);
+    return field ? field.value : "";
+  }
+
+  function buildAnswer(form) {
+    var type = form.getAttribute("data-answer-type");
+    if (type === "option") {
+      return { type: "option", option_id: runnerField(form, "input[name='option_id']:checked") };
+    }
+    if (type === "tokens") {
+      var raw = runnerField(form, "input[name='token_order']");
+      var order = raw.split(",").filter(Boolean);
+      return { type: "tokens", order: order };
+    }
+    return { type: "text", value: runnerField(form, "input[name='answer']") };
+  }
+
+  function runnerPayload(form) {
+    if (form.hasAttribute("data-answer-type")) {
+      return {
+        presentation_id: runnerField(form, "input[name='presentation_id']"),
+        idempotency_key: runnerField(form, "input[name='idempotency_key']"),
+        answer: buildAnswer(form),
+        used_hint: runnerField(form, "input[name='used_hint']") === "1",
+        revealed: runnerField(form, "input[name='reveal']") === "1",
+      };
+    }
+    var rawPayload = runnerField(form, "input[name='payload']");
+    if (rawPayload) {
+      try {
+        return { payload: JSON.parse(rawPayload) };
+      } catch (error) {
+        return { payload: {} };
+      }
+    }
+    return {};
+  }
+
+  function replaceRunnerRoot(html) {
+    var root = document.getElementById("runner-root");
+    if (!root) throw new Error("runner root missing");
+    root.outerHTML = html;
+    var nextRoot = document.getElementById("runner-root");
+    if (!nextRoot) throw new Error("runner root missing");
+    window.deutschApp.initAll(nextRoot);
+    var feedback = document.getElementById("session-feedback");
+    var answer = nextRoot.querySelector("[autofocus]");
+    (feedback || answer || nextRoot).focus({ preventScroll: false });
+  }
+
+  function submitRunnerForm(event) {
+    var form = event.target;
+    if (!form || !form.hasAttribute("data-runner-form")) return;
+    var api = form.getAttribute("data-api");
+    if (!api) return;
+    event.preventDefault();
+    if (form.getAttribute("data-runner-sending") === "1") return;
+
+    var buttons = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])"));
+    var disabledStates = buttons.map(function (button) { return button.disabled; });
+
+    form.setAttribute("data-runner-sending", "1");
+    form.setAttribute("aria-busy", "true");
+    buttons.forEach(function (button) { button.disabled = true; });
+    return fetch(api, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": window.deutschApp.csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify(runnerPayload(form)),
+    })
+      .then(function (response) {
+        return response.json().catch(function () {
+          throw new Error("invalid response");
+        }).then(function (body) {
+          if (!response.ok || !body || !body.ok) {
+            var message = body && body.error ? body.error.message_fa : "";
+            var failure = new Error(message || "درخواست انجام نشد؛ دوباره تلاش کن.");
+            failure.userMessage = message || "درخواست انجام نشد؛ دوباره تلاش کن.";
+            throw failure;
+          }
+          if (body.message_fa) window.deutschApp.toast(body.message_fa, "success");
+          if (body.redirect) return window.deutschApp.navigateTo(body.redirect);
+          if (body.ui && body.ui.html) {
+            replaceRunnerRoot(body.ui.html);
+            if (body.ui.title) document.title = body.ui.title;
+            setNav(body.ui.nav_key || "runner");
+          }
+        });
+      })
+      .catch(function (error) {
+        window.deutschApp.toast(
+          error && error.userMessage ? error.userMessage : "ارتباط برقرار نشد؛ دوباره تلاش کن.",
+          "error"
+        );
+      })
+      .finally(function () {
+        form.removeAttribute("data-runner-sending");
+        form.removeAttribute("aria-busy");
+        buttons.forEach(function (button, index) { button.disabled = disabledStates[index]; });
+      });
+  }
+
+  document.addEventListener("submit", submitRunnerForm);
+
+  function clearFieldErrors(form) {
+    form.querySelectorAll("[data-ajax-error-for]").forEach(function (node) {
+      node.remove();
+    });
+    form.querySelectorAll("[data-ajax-describedby]").forEach(function (field) {
+      var previous = field.getAttribute("data-ajax-describedby");
+      if (previous) field.setAttribute("aria-describedby", previous);
+      else field.removeAttribute("aria-describedby");
+      field.removeAttribute("data-ajax-describedby");
+      field.removeAttribute("aria-invalid");
+    });
+  }
+
+  function showFieldErrors(form, errors) {
+    clearFieldErrors(form);
+    var firstField = null;
+    Object.keys(errors || {}).forEach(function (name) {
+      var messages = Array.isArray(errors[name]) ? errors[name] : [errors[name]];
+      var fields = Array.from(form.querySelectorAll("input, select, textarea")).filter(function (field) {
+        return field.name === name;
+      });
+      fields.forEach(function (field, index) {
+        if (!firstField) firstField = field;
+        field.setAttribute("aria-invalid", "true");
+        if (!field.hasAttribute("data-ajax-describedby")) {
+          field.setAttribute("data-ajax-describedby", field.getAttribute("aria-describedby") || "");
+        }
+        var errorId = "ajax-error-" + name.replace(/[^a-zA-Z0-9_-]/g, "-");
+        var described = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        described.push(errorId);
+        field.setAttribute("aria-describedby", described.join(" "));
+        if (index === 0) {
+          var node = document.createElement("p");
+          node.className = "form-error";
+          node.id = errorId;
+          node.setAttribute("data-ajax-error-for", name);
+          node.textContent = messages.join(" ");
+          field.insertAdjacentElement("afterend", node);
+        }
+      });
+    });
+    if (firstField) firstField.focus();
+  }
+
+  function submitAjaxForm(event) {
+    var form = event.target;
+    if (!form || !form.hasAttribute("data-ajax-form") || form.hasAttribute("data-runner-form")) return;
+    var api = form.getAttribute("data-api");
+    if (!api) return;
+    event.preventDefault();
+    if (form.getAttribute("data-ajax-sending") === "1") return;
+
+    var payload = {};
+    new FormData(form).forEach(function (value, key) {
+      if (key !== "csrfmiddlewaretoken") payload[key] = value;
+    });
+    var buttons = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])"));
+    var states = buttons.map(function (button) {
+      return { disabled: button.disabled, html: button.innerHTML };
+    });
+    var controller = new AbortController();
+    var timeout = window.setTimeout(function () { controller.abort(); }, 15000);
+
+    clearFieldErrors(form);
+    form.setAttribute("data-ajax-sending", "1");
+    form.setAttribute("aria-busy", "true");
+    buttons.forEach(function (button) {
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = "در حال ارسال…";
+    });
+
+    return fetch(api, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": window.deutschApp.csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+      .then(function (response) {
+        return response.json().catch(function () {
+          throw new Error("invalid response");
+        }).then(function (body) {
+          if (!response.ok || !body || !body.ok) {
+            if (body && body.error) showFieldErrors(form, body.error.field_errors);
+            var message = body && body.error ? body.error.message_fa : "";
+            var failure = new Error(message || "درخواست انجام نشد؛ دوباره تلاش کن.");
+            failure.userMessage = message || "درخواست انجام نشد؛ دوباره تلاش کن.";
+            throw failure;
+          }
+          if (body.message_fa) window.deutschApp.toast(body.message_fa, "success");
+          if (body.redirect) return window.deutschApp.navigateTo(body.redirect);
+          if (body.ui && body.ui.html) window.deutschApp.swapMain(body.ui, null);
+        });
+      })
+      .catch(function (error) {
+        var message = error && error.name === "AbortError"
+          ? "زمان درخواست تمام شد؛ دوباره تلاش کن."
+          : "ارتباط برقرار نشد؛ دوباره تلاش کن.";
+        window.deutschApp.toast(error && error.userMessage ? error.userMessage : message, "error");
+      })
+      .finally(function () {
+        window.clearTimeout(timeout);
+        form.removeAttribute("data-ajax-sending");
+        form.removeAttribute("aria-busy");
+        buttons.forEach(function (button, index) {
+          button.disabled = states[index].disabled;
+          button.innerHTML = states[index].html;
+        });
+      });
+  }
+
+  document.addEventListener("submit", submitAjaxForm);
+
+  var main = document.getElementById("main");
+  var progress = document.getElementById("ajax-progress");
+  var navigationSequence = 0;
+  var loadingTimer = null;
+
+  function csrfToken() {
+    var input = document.querySelector("input[name='csrfmiddlewaretoken']");
+    if (input) return input.value;
+    var match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  }
+
+  function setNav(navKey) {
+    document.body.classList.toggle("session-page", navKey === "runner");
+    document.querySelectorAll("a[data-nav-key]").forEach(function (link) {
+      if (link.getAttribute("data-nav-key") === navKey) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  function showLoading(on) {
+    if (progress) progress.hidden = !on;
+    if (main) main.setAttribute("aria-busy", on ? "true" : "false");
+    if (on) {
+      if (loadingTimer === null) {
+        loadingTimer = window.setTimeout(function () {
+          if (main) main.classList.add("is-loading");
+        }, 150);
+      }
+    } else {
+      if (loadingTimer !== null) window.clearTimeout(loadingTimer);
+      loadingTimer = null;
+      if (main) main.classList.remove("is-loading");
+    }
+  }
+
+  function toast(text, level) {
+    var region = document.getElementById("toast-region");
+    if (!region || !text) return;
+    var node = document.createElement("div");
+    var safeLevel = level === "error" || level === "success" ? level : "info";
+    var timer = null;
+    node.className = "toast toast-" + safeLevel;
+    node.setAttribute("role", "status");
+    node.textContent = text;
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "toast-close";
+    close.setAttribute("aria-label", "بستن پیام");
+    close.textContent = "×";
+    close.addEventListener("click", function () { node.remove(); });
+    node.appendChild(close);
+
+    function stopTimer() {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+    }
+    function startTimer() {
+      stopTimer();
+      timer = window.setTimeout(function () { node.remove(); }, 6000);
+    }
+    node.addEventListener("mouseenter", stopTimer);
+    node.addEventListener("mouseleave", startTimer);
+    node.addEventListener("focusin", stopTimer);
+    node.addEventListener("focusout", function (event) {
+      if (!node.contains(event.relatedTarget)) startTimer();
+    });
+    region.appendChild(node);
+    startTimer();
+  }
+
+  function swapMain(payload, url) {
+    if (!main || !payload || typeof payload.html !== "string" || !payload.html) return false;
+    main.innerHTML = payload.html;
+    main.classList.remove("is-loading");
+    if (payload.title) document.title = payload.title;
+    if (payload.nav_key) setNav(payload.nav_key);
+    if (url) window.history.pushState({ url: url }, "", url);
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+    main.focus({ preventScroll: true });
+    window.deutschApp.initAll(main);
+    return true;
+  }
+
+  function navigateTo(url, options) {
+    options = options || {};
+    var target = new URL(url, window.location.origin);
+    var requestId = ++navigationSequence;
+    target.searchParams.set("partial", "1");
+    showLoading(true);
+    return fetch(target.toString(), {
+      headers: {
+        "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      credentials: "same-origin",
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error("partial failed");
+        return response.json();
+      })
+      .then(function (body) {
+        if (requestId !== navigationSequence) return;
+        if (!body.ok || !swapMain(body.data, options.push === false ? null : url)) {
+          throw new Error("partial error");
+        }
+      })
+      .catch(function () {
+        if (requestId !== navigationSequence) return;
+        toast("بارگذاری بخش صفحه انجام نشد؛ صفحه به‌صورت کامل باز می‌شود.", "error");
+        window.location.assign(url);
+      })
+      .finally(function () {
+        if (requestId === navigationSequence) showLoading(false);
+      });
+  }
+
+  function isInternalLink(anchor) {
+    if (!anchor || !anchor.getAttribute("href") || anchor.getAttribute("href").startsWith("#")) return false;
+    if (anchor.target === "_blank" || anchor.hasAttribute("download")) return false;
+    if (anchor.origin !== window.location.origin) return false;
+    var path = anchor.pathname;
+    if (path.startsWith("/api/") || path.startsWith("/admin/") || path.startsWith("/static/")) return false;
+    if (path.startsWith("/accounts/")) return false;
+    return true;
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!event.target || typeof event.target.closest !== "function") return;
+    var anchor = event.target.closest("a[href]");
+    if (!anchor || !isInternalLink(anchor)) return;
+    event.preventDefault();
+    navigateTo(anchor.href);
+  });
+
+  window.addEventListener("popstate", function () {
+    navigateTo(window.location.href, { push: false });
+  });
+
+  function initSpeakButtons(root) {
+    if (!ttsSupported()) {
+      var html = document.documentElement;
+      if (html && html.classList) html.classList.add("no-tts");
+      var note = document.querySelector("[data-vocab-tts-note]");
+      if (note) note.hidden = false;
+      return;
+    }
+    root.querySelectorAll("[data-speak][hidden]").forEach(function (btn) {
+      btn.hidden = false;
+    });
+  }
+
+  function ttsSupported() {
+    return "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+  }
+
+  var germanVoice = null;
+  var activeSpeakButton = null;
+  var ttsPrefs = { autoplay: false, rate: 0.9, voiceName: "" };
+  var ttsVoiceListenerBound = false;
+
+  function readTtsPrefs() {
+    var body = document.body;
+    if (!body) return;
+    ttsPrefs.autoplay = body.getAttribute("data-tts-autoplay") === "1";
+    var rate = parseFloat(body.getAttribute("data-tts-rate") || "0.9");
+    ttsPrefs.rate = isNaN(rate) ? 0.9 : rate;
+    ttsPrefs.voiceName = body.getAttribute("data-tts-voice") || "";
+  }
+
+  function germanVoices() {
+    if (!ttsSupported()) return [];
+    return (window.speechSynthesis.getVoices() || []).filter(function (voice) {
+      return /^de([-_]|$)/i.test(voice.lang);
+    });
+  }
+
+  function refreshGermanVoice() {
+    if (!ttsSupported()) return;
+    var voices = germanVoices();
+    var preferred = ttsPrefs.voiceName
+      ? voices.find(function (voice) { return voice.name === ttsPrefs.voiceName; })
+      : null;
+    germanVoice = preferred || voices[0] || null;
+  }
+
+  function initTtsPreferences(root) {
+    readTtsPrefs();
+    var select = root.querySelector("[data-tts-voice-select]");
+    if (select) {
+      var form = select.form;
+      var hidden = form ? form.querySelector("input[name='tts_voice_name']") : null;
+      var fill = function () {
+        var current = hidden ? hidden.value : ttsPrefs.voiceName;
+        while (select.options.length > 1) select.remove(1);
+        germanVoices().forEach(function (voice) {
+          var option = document.createElement("option");
+          option.value = voice.name;
+          option.textContent = voice.name + " (" + voice.lang + ")";
+          select.appendChild(option);
+        });
+        if (current) select.value = current;
+      };
+      fill();
+      if (!ttsVoiceListenerBound && "speechSynthesis" in window) {
+        ttsVoiceListenerBound = true;
+        window.speechSynthesis.addEventListener("voiceschanged", function () {
+          fill();
+          refreshGermanVoice();
+        });
+      }
+      select.addEventListener("change", function () {
+        ttsPrefs.voiceName = select.value;
+        if (hidden) hidden.value = select.value;
+        refreshGermanVoice();
+      });
+    }
+    refreshGermanVoice();
+    maybeAutoSpeak(root);
+  }
+
+  function maybeAutoSpeak(root) {
+    if (!ttsPrefs.autoplay || !ttsSupported()) return;
+    var element = root.querySelector("[data-speak-auto]");
+    if (!element || element.getAttribute("data-spoken") === "1") return;
+    element.setAttribute("data-spoken", "1");
+    speakGerman(element.getAttribute("data-speak-auto") || element.textContent.trim(), null);
+  }
+
+  function speakGerman(text, button) {
+    if (!ttsSupported() || !text) return;
+    window.speechSynthesis.cancel();
+    if (activeSpeakButton) activeSpeakButton.setAttribute("aria-pressed", "false");
+    var utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = "de-DE";
+    if (germanVoice) utterance.voice = germanVoice;
+    utterance.rate = ttsPrefs.rate || (text.trim().split(/\s+/).length > 5 ? 0.92 : 0.82);
+    utterance.pitch = 1;
+    activeSpeakButton = button || null;
+    if (button) button.setAttribute("aria-pressed", "true");
+    utterance.onend = utterance.onerror = function () {
+      if (activeSpeakButton === button && button) button.setAttribute("aria-pressed", "false");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  document.addEventListener("click", function (event) {
+    if (!event.target || typeof event.target.closest !== "function") return;
+    var button = event.target.closest("[data-speak]");
+    if (!button) return;
+    event.preventDefault();
+    speakGerman(button.getAttribute("data-speak"), button);
+  });
+
+  if (ttsSupported()) {
+    refreshGermanVoice();
+    if (typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", refreshGermanVoice);
+    }
+  }
+
+  function initVocabularyFilter(root) {
+    var form = root.querySelector("[data-vocab-filter-form]");
+    if (!form || form.getAttribute("data-filter-bound") === "1") return;
+    form.setAttribute("data-filter-bound", "1");
+    var search = form.querySelector("[data-vocab-search]");
+    var chapter = form.querySelector("[data-vocab-chapter]");
+    var count = root.querySelector("[data-vocab-count]");
+
+    function applyFilter() {
+      var query = search ? search.value.trim().toLowerCase() : "";
+      var chapterValue = chapter ? chapter.value : "";
+      var visible = 0;
+      root.querySelectorAll("[data-vocab-chapter-section]").forEach(function (section) {
+        var sectionVisible = 0;
+        var chapterMatches = !chapterValue || section.id === "chapter-" + chapterValue;
+        section.querySelectorAll("[data-vocab-entry]").forEach(function (entry) {
+          var haystack = (entry.getAttribute("data-search") || "").toLowerCase();
+          var show = chapterMatches && (!query || haystack.indexOf(query) >= 0);
+          entry.hidden = !show;
+          if (show) sectionVisible += 1;
+        });
+        section.hidden = sectionVisible === 0;
+        visible += sectionVisible;
+      });
+      if (count) {
+        var suffix = query ? " برای «" + (search ? search.value.trim() : "") + "»" : "";
+        count.textContent = visible.toLocaleString("fa-IR") + " واژه" + suffix;
+      }
+    }
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      applyFilter();
+    });
+    if (search) search.addEventListener("input", applyFilter);
+    if (chapter) chapter.addEventListener("change", applyFilter);
+  }
+
+  function initOfflineBanner() {
+    var banner = document.getElementById("offline-banner");
+    if (!banner) return;
+    function sync() {
+      banner.hidden = navigator.onLine;
+    }
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    sync();
+  }
+
+  function initTranscriptHelp(root) {
+    root.querySelectorAll("details[data-transcript]").forEach(function (details) {
+      details.addEventListener("toggle", function () {
+        if (!details.open) return;
+        var scope = details.closest(".card") || document;
+        var flag = scope.querySelector("[data-transcript-flag]");
+        if (flag) flag.value = "1";
+      });
+    });
+  }
+
+  function initSpeakingRecorder(root) {
+    var shell = root.querySelector("[data-speaking-recorder]");
+    if (!shell || shell.getAttribute("data-recorder-bound") === "1") return;
+    shell.setAttribute("data-recorder-bound", "1");
+    var startBtn = shell.querySelector("[data-record-start]");
+    var stopBtn = shell.querySelector("[data-record-stop]");
+    var clearBtn = shell.querySelector("[data-record-clear]");
+    var timerEl = shell.querySelector("[data-record-timer]");
+    var statusEl = shell.querySelector("[data-mic-status]");
+    var preview = shell.querySelector("[data-record-preview]");
+    var fileInput = shell.querySelector("[data-record-file]");
+    var durationInput = shell.querySelector("[data-record-duration]");
+    if (!startBtn || !fileInput) return;
+
+    var supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    if (!supported) {
+      startBtn.hidden = true;
+      statusEl.textContent = "مرورگرت ضبط صدا را پشتیبانی نمی‌کند؛ پاسخ را در کادر متن بنویس.";
+      return;
+    }
+
+    var stream = null;
+    var recorder = null;
+    var chunks = [];
+    var seconds = 0;
+    var ticker = null;
+    var objectUrl = null;
+
+    function setTimer() {
+      var minutes = Math.floor(seconds / 60);
+      var rest = seconds % 60;
+      timerEl.textContent = minutes + ":" + (rest < 10 ? "0" + rest : rest);
+    }
+
+    function stopTracks() {
+      if (stream) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        stream = null;
+      }
+      if (ticker) {
+        clearInterval(ticker);
+        ticker = null;
+      }
+    }
+
+    function reset() {
+      stopTracks();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+      chunks = [];
+      seconds = 0;
+      setTimer();
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      clearBtn.hidden = true;
+      stopBtn.hidden = true;
+      startBtn.hidden = false;
+      startBtn.disabled = false;
+      fileInput.value = "";
+      durationInput.value = "0";
+      statusEl.textContent = "";
+    }
+
+    function stop() {
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      if (ticker) {
+        clearInterval(ticker);
+        ticker = null;
+      }
+    }
+
+    function start() {
+      navigator.mediaDevices.getUserMedia({audio: true}).then(function (media) {
+        stream = media;
+        var mime = "";
+        if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported("audio/webm")) {
+          mime = "audio/webm";
+        }
+        recorder = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
+        chunks = [];
+        seconds = 0;
+        setTimer();
+        recorder.ondataavailable = function (event) {
+          if (event.data && event.data.size) chunks.push(event.data);
+        };
+        recorder.onstop = function () {
+          stopTracks();
+          var type = recorder.mimeType || "audio/webm";
+          var blob = new Blob(chunks, {type: type});
+          objectUrl = URL.createObjectURL(blob);
+          preview.src = objectUrl;
+          preview.hidden = false;
+          var extension = type.indexOf("mp4") >= 0 ? "m4a" : "webm";
+          try {
+            var file = new File([blob], "speaking." + extension, {type: type});
+            var transfer = new DataTransfer();
+            transfer.items.add(file);
+            fileInput.files = transfer.files;
+          } catch (err) {
+            statusEl.textContent = "ضبط انجام شد اما آماده‌سازی ارسال ناموفق بود؛ دوباره تلاش کن.";
+          }
+          durationInput.value = String(Math.max(1000, seconds * 1000));
+          startBtn.hidden = true;
+          stopBtn.hidden = true;
+          clearBtn.hidden = false;
+          statusEl.textContent = "ضبط آماده است؛ اول گوش بده، بعد ارسال کن.";
+        };
+        recorder.start();
+        startBtn.hidden = true;
+        stopBtn.hidden = false;
+        clearBtn.hidden = true;
+        statusEl.textContent = "در حال ضبط…";
+        ticker = setInterval(function () {
+          seconds += 1;
+          setTimer();
+          if (seconds >= 90) stop();
+        }, 1000);
+      }).catch(function () {
+        startBtn.disabled = false;
+        statusEl.textContent = "دسترسی به میکروفن داده نشد؛ پاسخ را در کادر متن بنویس.";
+      });
+    }
+
+    startBtn.addEventListener("click", function () {
+      startBtn.disabled = true;
+      start();
+    });
+    stopBtn.addEventListener("click", stop);
+    clearBtn.addEventListener("click", reset);
+    window.addEventListener("pagehide", stopTracks);
+    setTimer();
+  }
+
+  function aiRequest(url, payload, output, button) {
+    if (!output) return Promise.resolve();
+    output.hidden = false;
+    output.textContent = "در حال نوشتن…";
+    if (button) button.disabled = true;
+    var controller = new AbortController();
+    var timer = window.setTimeout(function () { controller.abort(); }, 35000);
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken(),
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+      .then(function (response) {
+        return response.json().catch(function () { throw new Error("invalid response"); });
+      })
+      .then(function (body) {
+        if (!body || !body.ok) {
+          var message = body && body.error ? body.error.message_fa : "درخواست هوش مصنوعی انجام نشد.";
+          throw new Error(message);
+        }
+        renderAi(body.data, output);
+      })
+      .catch(function (error) {
+        output.textContent = error && error.name === "AbortError"
+          ? "پاسخ هوش مصنوعی دیر رسید؛ دوباره تلاش کن."
+          : (error && error.message) || "درخواست هوش مصنوعی انجام نشد.";
+      })
+      .finally(function () {
+        window.clearTimeout(timer);
+        if (button) button.disabled = false;
+      });
+  }
+
+  function aiLine(tag, text, className, dir) {
+    var element = document.createElement(tag);
+    if (className) element.className = className;
+    if (dir) element.setAttribute("dir", dir);
+    element.textContent = text || "";
+    return element;
+  }
+
+  function renderAi(data, output) {
+    output.textContent = "";
+    output.appendChild(aiLine("p", "تولیدشده با هوش مصنوعی", "text-xs faint"));
+    if (data.explanation_fa) {
+      output.appendChild(aiLine("p", "چرا؟", "font-semibold mt-1"));
+      output.appendChild(aiLine("p", data.explanation_fa));
+      if (data.micro_drill_fa) {
+        output.appendChild(aiLine("p", "ریزتمرین: " + data.micro_drill_fa, "mt-1"));
+      }
+      (data.examples || []).forEach(function (item) {
+        var line = document.createElement("p");
+        line.className = "mt-1";
+        var de = aiLine("span", item.de, "de", "ltr");
+        line.appendChild(de);
+        if (item.fa) line.appendChild(document.createTextNode(" — " + item.fa));
+        output.appendChild(line);
+      });
+    } else if (data.corrected_de) {
+      output.appendChild(aiLine("p", "نسخهٔ اصلاح‌شده:", "font-semibold mt-1"));
+      output.appendChild(aiLine("p", data.corrected_de, "de", "ltr"));
+      (data.changes || []).forEach(function (change) {
+        output.appendChild(aiLine("p", (change.from || "") + " → " + (change.to || "") + " — " + (change.reason_fa || ""), "mt-1"));
+      });
+      if (data.rewrite_task_fa) output.appendChild(aiLine("p", "بازنویسی: " + data.rewrite_task_fa, "mt-1"));
+    } else if (data.summary_fa) {
+      output.appendChild(aiLine("p", data.summary_fa));
+    } else if (data.answer_fa) {
+      output.appendChild(aiLine("p", data.answer_fa));
+    } else {
+      output.appendChild(aiLine("p", "پاسخ قابل نمایشی برنگشت.", "muted"));
+    }
+  }
+
+  function initStudyAudio(root) {
+    root.querySelectorAll("audio[data-study-audio]").forEach(function (audio) {
+      if (audio.dataset.enhanced) return;
+      audio.dataset.enhanced = "1";
+      var tools = document.createElement("div");
+      tools.className = "flex gap-2 mt-1 flex-wrap";
+      var speedButtons = [];
+      [["۰٫۸×", 0.8], ["۱×", 1], ["۱٫۲×", 1.2]].forEach(function (pair) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-ghost btn-sm";
+        button.textContent = pair[0];
+        button.addEventListener("click", function () {
+          audio.playbackRate = pair[1];
+          speedButtons.forEach(function (item) { item.classList.remove("is-active"); });
+          button.classList.add("is-active");
+        });
+        tools.appendChild(button);
+        speedButtons.push(button);
+      });
+      var loop = document.createElement("button");
+      loop.type = "button";
+      loop.className = "btn btn-ghost btn-sm";
+      loop.textContent = "تکرار";
+      loop.setAttribute("aria-pressed", "false");
+      loop.addEventListener("click", function () {
+        audio.loop = !audio.loop;
+        loop.setAttribute("aria-pressed", audio.loop ? "true" : "false");
+        loop.classList.toggle("is-active", audio.loop);
+      });
+      tools.appendChild(loop);
+      audio.parentNode.insertBefore(tools, audio.nextSibling);
+    });
+  }
+
+  function initErrorSummary(root) {
+    root.querySelectorAll("[data-ai-error-summary]").forEach(function (wrap) {
+      var button = wrap.querySelector("[data-ai-error-summary-button]");
+      var output = wrap.querySelector("[data-ai-error-summary-output]");
+      var sessionId = wrap.getAttribute("data-session-id");
+      if (!button || !output || !sessionId) return;
+      button.addEventListener("click", function () {
+        aiRequest(
+          "/api/v1/ai/error-summary/",
+          { session_id: sessionId },
+          output,
+          button
+        );
+      });
+    });
+  }
+
+  function initWeeklySummary(root) {
+    root.querySelectorAll("[data-ai-weekly-summary]").forEach(function (wrap) {
+      var button = wrap.querySelector("[data-ai-weekly-summary-button]");
+      var output = wrap.querySelector("[data-ai-weekly-summary-output]");
+      if (!button || !output) return;
+      button.addEventListener("click", function () {
+        aiRequest("/api/v1/ai/weekly-summary/", {}, output, button);
+      });
+    });
+  }
+
+  function initNightSummary(root) {
+    root.querySelectorAll("[data-ai-night-summary]").forEach(function (wrap) {
+      var button = wrap.querySelector("[data-ai-night-summary-button]");
+      var output = wrap.querySelector("[data-ai-night-summary-output]");
+      var sessionId = wrap.getAttribute("data-session-id");
+      if (!button || !output || !sessionId) return;
+      button.addEventListener("click", function () {
+        aiRequest(
+          "/api/v1/ai/night-summary/",
+          { session_id: sessionId },
+          output,
+          button
+        );
+      });
+    });
+  }
+
+  function initTeacherDrawer(root) {
+    root.querySelectorAll("[data-ai-drawer]").forEach(function (drawer) {
+      var lessonId = drawer.getAttribute("data-lesson-id");
+      var send = drawer.querySelector("[data-ai-drawer-send]");
+      var question = drawer.querySelector("[data-ai-drawer-question]");
+      var output = drawer.querySelector("[data-ai-drawer-output]");
+      if (!send || !question || !output || !lessonId) return;
+      send.addEventListener("click", function () {
+        var text = question.value.trim();
+        if (!text) {
+          output.hidden = false;
+          output.textContent = "اول سؤالت را بنویس.";
+          return;
+        }
+        aiRequest(
+          "/api/v1/ai/ask/",
+          { context_type: "lesson", context_id: lessonId, question: text },
+          output,
+          send
+        );
+      });
+    });
+  }
+
+  function initAiActions(root) {
+    root.querySelectorAll("[data-ai-panel]").forEach(function (panel) {
+      var activityId = panel.getAttribute("data-activity-id");
+      var output = panel.querySelector("[data-ai-output]");
+      var explain = panel.querySelector("[data-ai-explain]");
+      if (explain) {
+        explain.addEventListener("click", function () {
+          aiRequest("/api/v1/ai/explain/", { activity_id: activityId }, output, explain);
+        });
+      }
+      var writing = panel.querySelector("[data-ai-writing]");
+      if (writing) {
+        writing.addEventListener("click", function () {
+          aiRequest("/api/v1/ai/writing/", { activity_id: activityId }, output, writing);
+        });
+      }
+      var askButton = panel.querySelector("[data-ai-ask]");
+      var question = panel.querySelector("[data-ai-question]");
+      if (askButton && question) {
+        askButton.addEventListener("click", function () {
+          var text = question.value.trim();
+          if (!text) {
+            output.hidden = false;
+            output.textContent = "اول سؤالت را بنویس.";
+            return;
+          }
+          aiRequest(
+            "/api/v1/ai/ask/",
+            { context_type: "exercise", context_id: activityId, question: text },
+            output,
+            askButton
+          );
+        });
+      }
+    });
+    var testButton = root.querySelector("[data-ai-test]");
+    if (testButton) {
+      testButton.addEventListener("click", function () {
+        var result = document.querySelector("[data-ai-test-result]");
+        if (result) result.textContent = "در حال تست…";
+        testButton.disabled = true;
+        var controller = new AbortController();
+        var timer = window.setTimeout(function () { controller.abort(); }, 35000);
+        fetch("/api/v1/ai/test/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken(),
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: "{}",
+          signal: controller.signal,
+        })
+          .then(function (response) {
+            return response.json().catch(function () { throw new Error("invalid response"); });
+          })
+          .then(function (body) {
+            if (!body || !body.ok) {
+              var message = body && body.error ? body.error.message_fa : "تست اتصال ناموفق بود.";
+              throw new Error(message);
+            }
+            if (result) {
+              result.textContent = "اتصال برقرار است؛ پاسخ در " + body.data.latency_ms + " میلی‌ثانیه.";
+            }
+          })
+          .catch(function (error) {
+            if (result) {
+              result.textContent = error && error.name === "AbortError"
+                ? "تست به پایان نرسید؛ دوباره تلاش کن."
+                : (error && error.message) || "تست اتصال ناموفق بود.";
+            }
+          })
+          .finally(function () {
+            window.clearTimeout(timer);
+            testButton.disabled = false;
+          });
+      });
+    }
+  }
+
+  function initAll(root) {
+    root = root || document;
+    initReorderWidgets(root);
+    initUmlautKeys(root);
+    initThemeToggle(root);
+    initPasswordToggle(root);
+    initTwoStepConfirm(root);
+    initFeedbackFocus(root);
+    initSpeakButtons(root);
+    initStudyAudio(root);
+    initTtsPreferences(root);
+    initAiActions(root);
+    initNightSummary(root);
+    initWeeklySummary(root);
+    initErrorSummary(root);
+    initTeacherDrawer(root);
+    initVocabularyFilter(root);
+    initBusyState();
+    initOfflineBanner();
+    initSpeakingRecorder(root);
+    initTranscriptHelp(root);
+  }
+
+  window.deutschApp = {
+    navigateTo: navigateTo,
+    initAll: initAll,
+    toast: toast,
+    csrfToken: csrfToken,
+    swapMain: swapMain,
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    window.deutschApp.initAll(document);
+  });
+})();

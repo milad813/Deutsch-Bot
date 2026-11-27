@@ -1,0 +1,29 @@
+{# Listening prompt: only the audio button and the artificial-voice label.
+   The German sentence is revealed after the answer, never as plain text before it. #}
+{% if data.prompt.audio_de %}
+  <div class="prompt-block listening-prompt" data-listen>
+    <p class="muted mb-2">فقط گوش کن؛ متن آلمانی پنهان است.</p>
+    <div class="flex items-center gap-2">
+      {% include "partials/speak_button.html" with text=data.prompt.audio_de size=28 %}
+      <span class="faint">{{ data.prompt.listen_note_fa|default:"صدای رایانه‌ای (Web Speech)" }}</span>
+    </div>
+    {% if data.state == 'evaluated' %}
+      <p class="de mt-3" lang="de">{{ data.prompt.audio_de }}</p>
+    {% else %}
+      <details class="transcript-help mt-3" data-transcript>
+        <summary class="text-xs muted">نمایش متن (کمک)</summary>
+        <p class="de mt-2" lang="de">{{ data.prompt.audio_de }}</p>
+        <p class="text-xs faint">دیدن متن، این پاسخ را «با کمک» ثبت می‌کند و شواهد مستقل حساب نمی‌شود.</p>
+      </details>
+      <details class="listen-fallback mt-3">
+        <summary class="text-xs muted">صدا پخش نمی‌شود؟</summary>
+        <p class="text-xs muted mt-2">اگر دستگاهت صدای آلمانی ندارد، این آیتم «صدا موجود نیست» ثبت می‌شود و از نمره و مرور کنار می‌رود.</p>
+        <form method="post" action="{% url 'learning:unavailable' session_id order %}" data-runner-form
+              data-api="{% url 'api:session_unavailable' session_id order %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary">رد کردن با «صدا موجود نیست»</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+{% endif %}

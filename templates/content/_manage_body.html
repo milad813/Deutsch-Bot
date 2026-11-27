@@ -1,0 +1,115 @@
+{% load fa_dates %}
+<div data-nav-key="vocabulary">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مدیریت محتوا</p>
+      <h1>مدیریت واژه‌ها</h1>
+      <p class="muted">ویرایش این صفحه روی همهٔ زبان‌آموزان اثر دارد. «پنهان‌کردن» کارت‌ها و تاریخچه را حذف نمی‌کند.{% if book %} کتاب فعال: <strong>{{ book.title }}</strong> (سطح {{ book.level }}).{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'content:entry_new' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">واژهٔ تازه</a>
+      <a class="btn btn-secondary" href="{% url 'content:import_csv' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">ورود CSV</a>
+      <a class="btn btn-secondary" href="{% url 'content:export_csv' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">خروجی CSV</a>
+      <a class="btn btn-ghost" href="{% url 'content:vocabulary' %}{% if book %}?book={{ book.slug|urlencode }}{% endif %}">واژه‌نامه</a>
+    </div>
+  </header>
+
+  {% if books|length > 1 %}
+    <nav class="filter-tabs" aria-label="انتخاب کتاب واژه‌نامه">
+      {% for b in books %}
+        <a href="{% url 'content:manage_list' %}?book={{ b.slug|urlencode }}"
+           class="filter-tab{% if b.slug == book_slug %} is-active{% endif %}"
+           {% if b.slug == book_slug %}aria-current="page"{% endif %}>
+          {{ b.title }} <span class="badge badge-neutral">سطح {{ b.level }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+
+  <section class="card mt-4" aria-label="فیلتر واژه‌ها">
+    <form method="get" class="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="book" value="{{ book.slug }}">
+      <label class="flex-1 min-w-[12rem]">
+        <span class="block text-sm font-semibold mb-1">جست‌وجو</span>
+        <input type="search" name="q" value="{{ query }}" class="field-input" placeholder="آلمانی، فارسی یا انگلیسی…">
+      </label>
+      <label>
+        <span class="block text-sm font-semibold mb-1">درس</span>
+        <select name="chapter" class="field-input">
+          <option value="all" {% if not chapter_order %}selected{% endif %}>همهٔ درس‌ها</option>
+          {% for chapter in all_chapters %}
+            <option value="{{ chapter.order }}" {% if chapter_order == chapter.order %}selected{% endif %}>
+              {{ chapter.order }}. {{ chapter.title_fa }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="hidden" value="1" {% if include_hidden %}checked{% endif %}>
+        نمایش پنهان‌ها
+      </label>
+      <button type="submit" class="btn btn-secondary btn-sm">اعمال</button>
+    </form>
+    <p class="text-xs faint mt-2">{{ entries_count|fa_number }} واژه{% if query %} برای «{{ query }}»{% endif %}</p>
+  </section>
+
+  {% if book %}
+    {% for group in chapters %}
+      <section class="page-section">
+        <div class="vocab-chapter-head">
+          <div>
+            <p class="eyebrow">درس {{ group.chapter.order|fa_number }}</p>
+            <h2><span class="de" lang="de">{{ group.chapter.title_de }}</span> <span class="muted">{{ group.chapter.title_fa }}</span></h2>
+          </div>
+          <span class="badge">{{ group.entries|length|fa_number }} واژه</span>
+        </div>
+        <div class="stack gap-2">
+          {% for entry in group.entries %}
+            <article class="card flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  {% if entry.article %}<span class="article-chip article-{{ entry.article }} de" lang="de">{{ entry.article }}</span>{% endif %}
+                  <strong class="de" lang="de">{{ entry.german }}</strong>
+                  <span class="badge badge-neutral">{{ entry.word_type_fa }}</span>
+                  {% if not entry.is_active %}<span class="badge badge-warning">پنهان</span>{% endif %}
+                </div>
+                <p class="text-sm muted">{{ entry.meaning_fa }}{% if entry.meaning_en %} — {{ entry.meaning_en }}{% endif %}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <a class="btn btn-ghost btn-sm" href="{% url 'content:entry_edit' entry.id %}">ویرایش</a>
+                <form method="post" action="{% url 'content:entry_hide' entry.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn {% if entry.is_active %}btn-secondary{% else %}btn-primary{% endif %} btn-sm"
+                          {% if entry.is_active %}data-confirm-two-step data-confirm-label="تأیید پنهان‌کردن"{% endif %}>
+                    {% if entry.is_active %}پنهان‌کردن{% else %}بازگرداندن{% endif %}
+                  </button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% empty %}
+      <div class="card page-section">
+        <p class="muted">واژه‌ای با این فیلتر پیدا نشد.</p>
+      </div>
+    {% endfor %}
+    {% if page_obj and page_obj.has_other_pages %}
+      <nav class="pagination flex items-center gap-2 justify-center mt-4" aria-label="صفحه‌بندی مدیریت واژه‌ها">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-ghost btn-sm" href="?book={{ book.slug|urlencode }}&q={{ query|urlencode }}&chapter={{ chapter_order|default:'all' }}{% if include_hidden %}&hidden=1{% endif %}&page={{ page_obj.previous_page_number }}">قبلی</a>
+        {% endif %}
+        <span class="text-sm muted">صفحهٔ {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-ghost btn-sm" href="?book={{ book.slug|urlencode }}&q={{ query|urlencode }}&chapter={{ chapter_order|default:'all' }}{% if include_hidden %}&hidden=1{% endif %}&page={{ page_obj.next_page_number }}">بعدی</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="card page-section empty-state">
+      <h2>هنوز واژه‌نامه‌ای وارد نشده</h2>
+      <p class="muted">فایل CSV را وارد کن تا فصل‌ها و واژه‌ها ساخته شوند.</p>
+      <a class="btn btn-primary" href="{% url 'content:import_csv' %}">ورود CSV</a>
+    </div>
+  {% endif %}
+</div>

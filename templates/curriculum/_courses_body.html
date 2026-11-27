@@ -1,0 +1,110 @@
+{% load fa_dates %}
+<div data-nav-key="courses">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مسیر یادگیری</p>
+      <h1>درس‌ها</h1>
+      <p class="muted">از پایه شروع کن، درس‌ها را تکرار کن و پیش‌نیازها را فقط پیشنهاد بدان.</p>
+    </div>
+    <a href="{% url 'curriculum:today' %}" class="btn btn-secondary btn-sm">بازگشت به امروز</a>
+  </header>
+
+  <div class="level-filters" role="group" aria-label="فیلتر سطح">
+    <span class="level-chip is-active" aria-current="true">A1 فعال</span>
+    <span class="level-chip" aria-disabled="true">A2 در آماده‌سازی</span>
+    <span class="level-chip" aria-disabled="true">B1 در آماده‌سازی</span>
+  </div>
+  <p class="faint filter-note">در حال حاضر فقط مسیر A1 قابل یادگیری است؛ سطح‌های بعدی هنوز محتوای منتشرشده ندارند.</p>
+
+  {% if courses %}
+    <div class="course-list">
+      {% for course in courses %}
+        <article class="course-card">
+          <header class="course-card-header">
+            <div>
+              <div class="course-title-row">
+                <span class="badge badge-brand">{{ course.level }}</span>
+                <h2>{{ course.title_fa }}</h2>
+              </div>
+              {% if course.title_de %}<p class="de muted" lang="de">{{ course.title_de }}</p>{% endif %}
+              {% if course.description_fa %}<p class="muted course-description">{{ course.description_fa }}</p>{% endif %}
+            </div>
+            <div class="course-completion">
+              <strong>{{ course.progress_percent|fa_number }}٪</strong>
+              <span>تکمیل‌شده</span>
+            </div>
+          </header>
+          <div class="course-progress">
+            <div class="progress-label">
+              <span>پیشرفت دوره</span>
+              <span>{{ course.completed_lesson_count|fa_number }} از {{ course.published_lesson_count|fa_number }} درس</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="پیشرفت دوره {{ course.title_fa }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ course.progress_percent }}">
+              <div class="progress-fill" style="width: {{ course.progress_percent }}%"></div>
+            </div>
+          </div>
+
+          <div class="unit-list">
+            {% for unit in course.units.all %}
+              <details class="unit-details" {% if forloop.first %}open{% endif %}>
+                <summary>
+                  <span>
+                    <strong>{{ unit.title_fa }}</strong>
+                    <span class="muted">{{ unit.completed_lesson_count|fa_number }} از {{ unit.published_lessons|length|fa_number }} درس</span>
+                  </span>
+                  {% include "partials/icon.html" with name="chevron-down" size=20 %}
+                </summary>
+                <div class="unit-content">
+                  {% if unit.summary_fa %}<p class="muted unit-summary">{{ unit.summary_fa }}</p>{% endif %}
+                  {% if unit.published_lessons %}
+                    <ol class="lesson-list">
+                      {% for lesson in unit.published_lessons %}
+                        <li class="lesson-row">
+                          <span class="lesson-number" aria-hidden="true">{{ forloop.counter|fa_number }}</span>
+                          <div class="lesson-row-copy">
+                            <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+                            <p class="de muted" lang="de">{{ lesson.title_de }}</p>
+                            <div class="lesson-row-meta">
+                              <span>{% include "partials/icon.html" with name="clock" size=16 %}حدود {{ lesson.estimated_minutes|fa_number }} دقیقه</span>
+                              {% if lesson.prerequisites.all %}
+                                <span class="badge">پیش‌نیاز پیشنهادی</span>
+                              {% endif %}
+                            </div>
+                          </div>
+                          <div class="lesson-row-status">
+                            {% if lesson.id in completed_lesson_ids %}
+                              <span class="badge badge-success">{% include "partials/icon.html" with name="check" size=16 %}انجام‌شده</span>
+                            {% else %}
+                              <span class="badge">شروعنشده</span>
+                            {% endif %}
+                          </div>
+                          <form method="post" action="{% url 'curriculum:lesson_start' lesson.slug %}" class="lesson-row-action" data-ajax-form data-api="{% url 'api:session_start' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="mode" value="lesson">
+                            <input type="hidden" name="lesson" value="{{ lesson.slug }}">
+                            <button type="submit" class="btn {% if lesson.id in completed_lesson_ids %}btn-secondary{% else %}btn-primary{% endif %} btn-sm">
+                              {% if lesson.id in completed_lesson_ids %}تکرار{% else %}شروع{% endif %}
+                            </button>
+                          </form>
+                        </li>
+                      {% endfor %}
+                    </ol>
+                  {% else %}
+                    <p class="empty-inline">برای این واحد هنوز درسی منتشر نشده است.</p>
+                  {% endif %}
+                </div>
+              </details>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card empty-state">
+      {% include "partials/icon.html" with name="book" size=24 %}
+      <h2>هنوز مسیری منتشر نشده است</h2>
+      <p class="muted">اولین درس‌ها در حال آماده‌سازی‌اند. می‌توانی بعداً دوباره سر بزنی.</p>
+      <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">بازگشت به امروز</a>
+    </div>
+  {% endif %}
+</div>

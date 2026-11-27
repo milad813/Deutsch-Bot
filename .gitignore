@@ -32,6 +32,7 @@ target/
 # But keep the requirements files.
 !requirements.txt
 !requirements-dev.txt
+!deploy/requirements-deploy.txt
 
 # Environment
 .env
@@ -76,3 +77,14 @@ htmlcov/
 words.db
 *.db
 words.db
+
+# Webapp local artifacts
+staticfiles/
+media/
+content_packs/
+data/startenA2Final.csv
+
+# Local agent/editor artifacts
+.superpowers/
+.zcode/
+docs/superpowers/

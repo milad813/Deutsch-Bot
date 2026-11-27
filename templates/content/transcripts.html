@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}بازبینی رونوشت‌ها{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">محتوای خصوصی</p>
+      <h1>بازبینی رونوشت‌ها</h1>
+      <p class="muted">هر ترک را گوش بده، متن آلمانی را وارد کن و ذخیره کن. {{ reviewed_count }} رونوشت ثبت شده و {{ pending_count }} ترک باقی مانده است.</p>
+    </div>
+    <a class="btn btn-ghost" href="{% url 'ai_settings' %}">تنظیمات AI</a>
+  </header>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="toast {% if message.tags == 'error' %}toast-error{% endif %} mb-3" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% for asset in page_obj %}
+    <article class="card page-section">
+      <div class="section-heading">
+        <div>
+          <h2 class="de" lang="de" dir="ltr">{{ asset.source_ref }}</h2>
+          <p class="muted">{{ asset.book_ref|default:"بدون ارجاع کتاب" }} · <span class="de" dir="ltr">{{ asset.file.name }}</span></p>
+        </div>
+      </div>
+      <audio controls preload="none" src="{{ asset.file.url }}" class="w-full mb-3" data-study-audio></audio>
+      <form method="post" action="{% url 'transcripts' %}">
+        {% csrf_token %}
+        <input type="hidden" name="source_ref" value="{{ asset.source_ref }}">
+        <input type="hidden" name="page" value="{{ page_obj.number }}">
+        <label for="transcript-{{ forloop.counter }}" class="block text-sm font-semibold mb-1">رونوشت آلمانی</label>
+        <textarea id="transcript-{{ forloop.counter }}" name="transcript_de" rows="5" maxlength="8000" class="w-full" dir="ltr" lang="de" placeholder="متن آلمانی را اینجا بنویس…"></textarea>
+        <div class="mt-2 flex items-center gap-2">
+          <button type="submit" class="btn btn-primary btn-sm">ذخیرهٔ رونوشت</button>
+          <span class="text-xs faint">منبع به‌صورت manual ثبت می‌شود.</span>
+        </div>
+      </form>
+    </article>
+  {% empty %}
+    <div class="card inline-empty">
+      <p>ترک بدون رونوشت نمانده است</p>
+      <span class="muted">همهٔ ترک‌های صوتی رونوشت دارند.</span>
+    </div>
+  {% endfor %}
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="flex gap-2 justify-center mt-4" aria-label="صفحه‌بندی رونوشت‌ها">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}">قبلی</a>
+      {% endif %}
+      <span class="badge">صفحهٔ {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}">بعدی</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

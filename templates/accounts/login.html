@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}ورود — دویچ‌بات{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <div class="auth-intro">
+    <span class="brand-dot brand-dot-lg" aria-hidden="true">D</span>
+    <h1>دویچ‌بات</h1>
+    <p>تمرین روزانهٔ آلمانی با توضیح فارسی؛ مرور هوشمند، دفترچهٔ اشتباهات و پیشرفت واقعی.</p>
+  </div>
+
+  <div class="card auth-card">
+    <h2 class="auth-card-title">ورود به حساب</h2>
+    <p class="text-sm muted mb-4">حساب‌ها فقط از مسیر دعوت/مدیریتی ساخته می‌شوند؛ ثبت‌نام عمومی نیست.</p>
+    {% if throttled %}
+      <div class="toast toast-error" role="alert" tabindex="-1" aria-live="assertive" data-autofocus-alert>تعداد تلاش‌های ورود زیاد بود. چند دقیقه صبر کن و دوباره تلاش کن.</div>
+    {% elif login_failed %}
+      <div class="toast toast-error" role="alert" tabindex="-1" aria-live="assertive" data-autofocus-alert>{{ form.non_field_errors.0|default:"نام کاربری یا گذرواژه درست نیست." }}</div>
+    {% endif %}
+    <form method="post" class="stack" novalidate>
+      {% csrf_token %}
+      <div>
+        <label for="{{ form.username.id_for_label }}" class="block text-sm font-semibold">{{ form.username.label }}</label>
+        {{ form.username }}
+        <p id="username-error" class="form-error"{% if not form.username.errors %} hidden{% endif %}>{{ form.username.errors.0 }}</p>
+      </div>
+      <div>
+        <label for="{{ form.password.id_for_label }}" class="block text-sm font-semibold">{{ form.password.label }}</label>
+        <div class="password-field">
+          {{ form.password }}
+          <button type="button" class="btn-ghost password-toggle" data-password-toggle="{{ form.password.id_for_label }}" aria-controls="{{ form.password.id_for_label }}" aria-pressed="false" aria-label="نمایش گذرواژه">نمایش</button>
+        </div>
+        <p id="password-error" class="form-error"{% if not form.password.errors %} hidden{% endif %}>{{ form.password.errors.0 }}</p>
+      </div>
+      <input type="hidden" name="next" value="{{ request.GET.next }}">
+      <button type="submit" class="btn btn-primary w-full">ورود</button>
+      <a href="{% url 'accounts:password_reset' %}" class="text-link text-sm">گذرواژه را فراموش کردی؟</a>
+    </form>
+    <script>
+      (function () {
+        var alertBox = document.querySelector("[data-autofocus-alert]");
+        if (alertBox) alertBox.focus();
+      })();
+    </script>
+  </div>
+</div>
+{% endblock %}

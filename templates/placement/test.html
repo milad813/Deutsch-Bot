@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}تعیین سطح{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">اختیاری</p>
+      <h1>تعیین سطح کوتاه</h1>
+      <p class="muted">چند پرسش از درس‌های A1. نتیجه فقط «پیشنهاد شروع» است، نه گواهی CEFR و نه نمرهٔ رسمی.</p>
+    </div>
+  </header>
+
+  {% if questions %}
+    <form method="post" class="stack gap-4" novalidate>
+      {% csrf_token %}
+      {% for question in questions %}
+        <fieldset class="card">
+          <legend class="font-bold mb-2">{{ forloop.counter }}. {{ question.prompt.title_fa|default:"پرسش" }}</legend>
+          {% if question.prompt.source_de %}<p class="de mb-1" lang="de">{{ question.prompt.source_de }}</p>{% endif %}
+          {% if question.prompt.template_de %}<p class="de mb-1" lang="de">{{ question.prompt.template_de }}</p>{% endif %}
+          {% if question.prompt.question_fa %}<p class="mb-3">{{ question.prompt.question_fa }}</p>{% endif %}
+          <div class="stack gap-2">
+            {% for option in question.options %}
+              <label class="option-row">
+                <input type="radio" name="q{{ forloop.parentloop.counter0 }}" value="{{ option.id }}">
+                <span>
+                  {% if option.content.de %}<span class="de" lang="de">{{ option.content.de }}</span>{% endif %}
+                  {% if option.content.fa %}<span class="muted">{{ option.content.fa }}</span>{% endif %}
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <div class="action-bar">
+        <button type="submit" class="btn btn-primary">دیدن پیشنهاد شروع</button>
+        <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">رد کردن</a>
+      </div>
+    </form>
+  {% else %}
+    <div class="card empty-state">
+      <h2>پرسشی برای تعیین سطح آماده نیست</h2>
+      <p class="muted">از درس‌ها شروع کن؛ بعداً می‌توانی این آزمون را بدهی.</p>
+      <a class="btn btn-secondary" href="{% url 'curriculum:courses' %}">دیدن درس‌ها</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

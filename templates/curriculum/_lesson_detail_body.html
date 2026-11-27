@@ -1,0 +1,169 @@
+{% load fa_dates %}
+<div data-nav-key="courses">
+  <nav class="breadcrumb" aria-label="مسیر صفحه">
+    <a href="{% url 'curriculum:today' %}">امروز</a>
+    <span aria-hidden="true">/</span>
+    <a href="{% url 'curriculum:courses' %}">درس‌ها</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ lesson.title_fa }}</span>
+  </nav>
+
+  <header class="lesson-hero">
+    <div class="lesson-hero-copy">
+      <div class="lesson-badges">
+        <span class="badge badge-brand">سطح {{ lesson.level }}</span>
+        <span class="badge">{% include "partials/icon.html" with name="clock" size=16 %}حدود {{ lesson.estimated_minutes|fa_number }} دقیقه</span>
+        {% if lesson.topic %}<span class="badge">{{ lesson.topic }}</span>{% endif %}
+      </div>
+      <h1>{{ lesson.title_fa }}</h1>
+      <p class="lesson-title-de de" lang="de">{{ lesson.title_de }}</p>
+      {% if lesson.summary_fa %}<p class="lesson-summary">{{ lesson.summary_fa }}</p>{% endif %}
+
+      <h2 class="lesson-subheading">اهداف این درس</h2>
+      {% if objectives %}
+        <ol class="objectives-list">
+          {% for objective in objectives %}
+            <li>{{ objective.description_fa }}</li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted">برای این درس هنوز هدفی ثبت نشده است.</p>
+      {% endif %}
+    </div>
+    <aside class="lesson-start-card" aria-label="شروع درس">
+      {% if existing_session %}
+        <p class="eyebrow">جلسهٔ نیمه‌تمام</p>
+        <h2>همین‌جا که ماندی ادامه بده</h2>
+        <p class="muted">پیشرفت این درس در جلسهٔ قبلی ذخیره شده است.</p>
+        <a href="{% url 'learning:runner' existing_session.id %}" class="btn btn-primary">
+          {% include "partials/icon.html" with name="play" size=20 %}
+          ادامهٔ جلسه
+        </a>
+      {% else %}
+        <p class="eyebrow">آماده‌ای؟</p>
+        <h2>یک جلسهٔ کوتاه و متمرکز</h2>
+        <p class="muted">اول محتوا را می‌بینی، بعد تمرین می‌کنی و در پایان بازخورد می‌گیری.</p>
+        <form method="post" action="{% url 'curriculum:lesson_start' lesson.slug %}" data-ajax-form data-api="{% url 'api:session_start' %}">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="lesson">
+          <input type="hidden" name="lesson" value="{{ lesson.slug }}">
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="play" size=20 %}
+            شروع درس
+          </button>
+        </form>
+      {% endif %}
+      <p class="honest-note">تکمیل این درس به معنی تسلط بلندمدت یا اتمام سطح A1 نیست.</p>
+      {% if ai_available %}
+        <a href="{% url 'ai:roleplay' lesson.slug %}" class="btn btn-ghost btn-sm mt-3">مکالمهٔ نقش‌آفرینی با AI</a>
+      {% endif %}
+    </aside>
+  </header>
+
+  <div class="lesson-content-grid">
+    <section class="card" aria-labelledby="lesson-structure-title">
+      <p class="eyebrow">نقشهٔ جلسه</p>
+      <h2 id="lesson-structure-title">در این جلسه</h2>
+      <ul class="structure-list">
+        {% if structure.has_dialog %}
+          <li>
+            <span class="structure-icon">{% include "partials/icon.html" with name="book" size=20 %}</span>
+            <span><strong>گفت‌وگو و خواندن</strong><span class="muted">محتوای این درس را در متن می‌بینی.</span></span>
+          </li>
+        {% endif %}
+        {% if structure.vocab_count %}
+          <li>
+            <span class="structure-icon">{% include "partials/icon.html" with name="list" size=20 %}</span>
+            <span><strong>واژه‌های کلیدی</strong><span class="muted">{{ structure.vocab_count|fa_number }} مورد با معنی فارسی</span></span>
+          </li>
+        {% endif %}
+        {% if structure.practice_count %}
+          <li>
+            <span class="structure-icon">{% include "partials/icon.html" with name="target" size=20 %}</span>
+            <span><strong>تمرین هدایت‌شده</strong><span class="muted">{{ structure.practice_count|fa_number }} تمرین برای واژه‌ها و ساختارها</span></span>
+          </li>
+        {% endif %}
+        {% if structure.production_count %}
+          <li>
+            <span class="structure-icon">{% include "partials/icon.html" with name="eye" size=20 %}</span>
+            <span><strong>تولید و نوشتن</strong><span class="muted">{{ structure.production_count|fa_number }} فعالیت تولیدی</span></span>
+          </li>
+        {% endif %}
+        {% if structure.assessment_count %}
+          <li>
+            <span class="structure-icon">{% include "partials/icon.html" with name="check" size=20 %}</span>
+            <span><strong>آزمون پایان درس</strong><span class="muted">{{ structure.assessment_count|fa_number }} پرسش بدون راهنمایی</span></span>
+          </li>
+        {% endif %}
+        {% if not structure.has_dialog and not structure.vocab_count and not structure.practice_count and not structure.assessment_count %}
+          <li class="muted">ساختار این درس هنوز کامل نیست.</li>
+        {% endif %}
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="lesson-vocab-title">
+      <p class="eyebrow">پیش از شروع</p>
+      <h2 id="lesson-vocab-title">واژه‌های کلیدی</h2>
+      {% if key_vocab %}
+        <div class="vocab-grid">
+          {% for item in key_vocab %}
+            <article class="vocab-card">
+              {% if item.article %}<span class="article-chip article-{{ item.article }}" lang="de">{{ item.article }}</span>{% endif %}
+              <h3 class="de" lang="de">{{ item.base_form }}</h3>
+              {% include "partials/speak_button.html" with text=item.speak_text size=16 %}
+              <p class="muted">{{ item.meaning_fa|default:"معنی ثبت نشده" }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">برای این درس واژهٔ کلیدی‌ای ثبت نشده است.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if prerequisites %}
+    <section class="card page-section" aria-labelledby="lesson-prerequisites-title">
+      <h2 id="lesson-prerequisites-title">پیش‌نیازهای پیشنهادی</h2>
+      <p class="muted">این درس‌ها قفل نیستند؛ اگر آشنایی نداری، می‌توانی بعداً سراغشان بروی.</p>
+      <div class="prerequisite-list">
+        {% for prereq in prerequisites %}
+          <a href="{% url 'curriculum:lesson_detail' prereq.slug %}" class="prerequisite-chip">
+            {{ prereq.title_fa }}
+            <span class="de" lang="de">{{ prereq.title_de }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% with speaking_tasks=lesson.speaking_tasks.all %}
+    {% if speaking_tasks %}
+      <section class="card page-section" aria-labelledby="lesson-speaking-title">
+        <h2 id="lesson-speaking-title">تمرین گفتن</h2>
+        <p class="muted text-sm">با میکروفن پاسخ بده یا اگر ممکن نیست، همان جمله را بنویس. امتیاز تلفظ خودکار نمی‌گیری؛ خودت با نمونه مقایسه می‌کنی.</p>
+        <div class="stack gap-2 mt-2">
+          {% for task in speaking_tasks %}
+            <a class="prerequisite-chip" href="{% url 'speaking:task' task.slug %}">{{ task.title_fa }}</a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  {% endwith %}
+
+  {% with grammar_notes=lesson.grammar_notes.all %}
+    {% if grammar_notes %}
+      <section class="card page-section" aria-labelledby="lesson-grammar-title">
+        <h2 id="lesson-grammar-title">قاعده‌های این درس</h2>
+        <div class="stack gap-2 mt-2">
+          {% for note in grammar_notes %}
+            <a class="prerequisite-chip" href="{% url 'grammar:detail' note.slug %}">{{ note.title_fa }}</a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  {% endwith %}
+
+  <p class="lesson-footnote">
+    واژه‌ها و تلفظ همهٔ آن‌ها در <a class="link-brand" href="{% url 'content:vocabulary' %}">واژه‌نامه</a> در دسترس است.
+  </p>
+</div>

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}خطای سرور{% endblock %}
+{% block content %}
+<div class="card max-w-md mx-auto mt-8 text-center error-card">
+  <div class="error-icon" aria-hidden="true">{% include "partials/icon.html" with name="alert" size=24 %}</div>
+  <h1 class="text-xl font-bold mb-2">خطایی سمت سرور رخ داد.</h1>
+  <p class="text-sm muted">کارهای ذخیره‌شده از دست نرفته‌اند؛ دوباره تلاش کن.</p>
+  <a href="{% url 'curriculum:today' %}" class="btn btn-primary mt-4">بازگشت به امروز</a>
+</div>
+{% endblock %}

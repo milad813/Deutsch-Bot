@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}درخواست نامعتبر{% endblock %}
+{% block content %}
+<div class="card max-w-md mx-auto mt-8 text-center error-card">
+  <div class="error-icon" aria-hidden="true">{% include "partials/icon.html" with name="lock" size=24 %}</div>
+  <h1 class="text-xl font-bold mb-2">درخواست تأیید نشد (CSRF).</h1>
+  <p class="text-sm muted">صفحه را باز کن و دوباره تلاش کن؛ دادهٔ ارسالی قبلی پاک نشده است.</p>
+  <a href="{% url 'curriculum:today' %}" class="btn btn-primary mt-4">بازگشت به امروز</a>
+</div>
+{% endblock %}

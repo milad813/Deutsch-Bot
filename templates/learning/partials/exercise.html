@@ -1,0 +1,259 @@
+{# Curated exercise item. data = exercise snapshot (no answer keys inside). #}
+<div class="card">
+  <div class="flex items-center justify-between gap-2 mb-3">
+    {% if data.title_fa %}<h2 class="text-lg font-bold">{{ data.title_fa }}</h2>{% endif %}
+    {% if data.assessment %}
+      <span class="badge badge-brand">آزمون پایان درس — بدون راهنما</span>
+    {% endif %}
+  </div>
+  {% if data.instructions_fa %}<p class="text-sm muted mb-3">{{ data.instructions_fa }}</p>{% endif %}
+
+  {% if data.state == 'evaluated' %}
+    <details class="prompt-review">
+      <summary>نمایش سؤال</summary>
+      {% include "learning/partials/listening_prompt.html" %}
+    {% if data.prompt.source_de %}
+        <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
+      {% endif %}
+      {% if data.prompt.template_de %}
+        <div class="prompt-block">
+          <span class="text-sm muted">الگو:</span>
+          <span class="de text-lg" lang="de">{{ data.prompt.template_de }}</span>
+        </div>
+      {% endif %}
+      {% if data.prompt.item_de %}
+        <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
+      {% endif %}
+      {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
+    </details>
+    <form method="post" action="{% url 'learning:advance' session_id %}" class="action-bar"
+          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/advance/">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">
+        {% include "partials/icon.html" with name="play" size=18 %}ادامه
+      </button>
+    </form>
+  {% elif data.state == 'ready' %}
+    {% include "learning/partials/listening_prompt.html" %}
+    {% if data.prompt.source_de %}
+      <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
+    {% endif %}
+    {% if data.prompt.template_de %}
+      <div class="prompt-block">
+        <span class="text-sm muted">الگو:</span>
+        <span class="de text-lg" lang="de">{{ data.prompt.template_de }}</span>
+      </div>
+    {% endif %}
+    {% if data.prompt.item_de %}
+      <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
+    {% endif %}
+    {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
+    <form method="post" action="{% url 'learning:present' session_id order %}" class="action-bar"
+          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">
+        {% include "partials/icon.html" with name="play" size=18 %}شروع
+      </button>
+    </form>
+  {% elif data.rendered %}
+    {% include "learning/partials/listening_prompt.html" %}
+    {% if data.prompt.source_de %}
+      <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
+    {% endif %}
+    {% if data.prompt.template_de %}
+      <div class="prompt-block">
+        <span class="text-sm muted">الگو:</span>
+        <span class="de text-lg" lang="de">{{ data.prompt.template_de }}</span>
+      </div>
+    {% endif %}
+    {% if data.prompt.item_de %}
+      <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
+        {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
+    {% endif %}
+    {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
+
+    {% if data.hints %}
+      {% for hint in data.hints %}
+        <p class="hint-box">
+          {% include "partials/icon.html" with name="lightbulb" size=18 %}{{ hint }}
+        </p>
+      {% endfor %}
+    {% endif %}
+
+    {% if data.rendered.type == 'options' %}
+      {% if not data.assessment %}
+        <div class="hint-actions">
+          <form method="post" action="{% url 'learning:hint' session_id order %}"
+                data-runner-form data-api="/api/v1/sessions/{{ session_id }}/hint/{{ order }}/">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm"
+                    {% if data.hints_shown >= data.hints_total %}disabled{% endif %}>
+              {% include "partials/icon.html" with name="lightbulb" size=18 %}راهنما
+              {% if data.hints_total %}({{ data.hints_shown }}/{{ data.hints_total }}){% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="option" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+            {% csrf_token %}
+            <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+            <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+            <input type="hidden" name="answer_type" value="option">
+            <input type="hidden" name="reveal" value="1">
+            <button type="submit" class="btn btn-ghost btn-sm">
+              {% include "partials/icon.html" with name="eye" size=18 %}نمی‌دانم — نمایش پاسخ
+            </button>
+          </form>
+        </div>
+      {% endif %}
+      <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="option" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+        {% csrf_token %}
+        <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+        <input type="hidden" name="answer_type" value="option">
+        {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
+        <input type="hidden" name="used_transcript" value="0" data-transcript-flag>
+        {% for option in data.rendered.items %}
+          <label class="option-row">
+            <input type="radio" name="option_id" value="{{ option.option_id }}" required class="mt-1">
+            <span>
+              {% if option.de %}<span class="de block" lang="de">{{ option.de }}</span>
+                {% include "partials/speak_button.html" with text=option.de size=16 %}{% endif %}
+              {% if option.fa %}<span class="{% if option.de %}text-sm muted{% endif %}">{{ option.fa }}</span>{% endif %}
+            </span>
+          </label>
+        {% endfor %}
+        <div class="action-bar">
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
+          </button>
+        </div>
+      </form>
+    {% elif data.rendered.type == 'tokens' %}
+      {% if not data.assessment %}
+        <div class="hint-actions">
+          <form method="post" action="{% url 'learning:hint' session_id order %}"
+                data-runner-form data-api="/api/v1/sessions/{{ session_id }}/hint/{{ order }}/">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm"
+                    {% if data.hints_shown >= data.hints_total %}disabled{% endif %}>
+              {% include "partials/icon.html" with name="lightbulb" size=18 %}راهنما
+              {% if data.hints_total %}({{ data.hints_shown }}/{{ data.hints_total }}){% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="tokens" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+            {% csrf_token %}
+            <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+            <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+            <input type="hidden" name="answer_type" value="tokens">
+            <input type="hidden" name="reveal" value="1">
+            <button type="submit" class="btn btn-ghost btn-sm">
+              {% include "partials/icon.html" with name="eye" size=18 %}نمی‌دانم — نمایش پاسخ
+            </button>
+          </form>
+        </div>
+      {% endif %}
+      <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="tokens" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+        {% csrf_token %}
+        <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+        <input type="hidden" name="answer_type" value="tokens">
+        {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
+        <div data-token-widget hidden>
+          <p class="text-sm muted mb-1">جمله را با کلیک (یا Tab+Enter) مرتب کن:</p>
+          <div class="token-pool" data-token-pool role="list" aria-label="کلمه‌ها">
+            {% for token in data.rendered.items %}
+              <button type="button" class="token-btn" data-token-id="{{ token.token_id }}" role="listitem">{{ token.text }}</button>
+            {% endfor %}
+          </div>
+          <p class="text-sm muted mt-3 mb-1">جملهٔ تو:</p>
+          <div class="token-answer de" data-token-answer role="status" aria-live="polite" lang="de" aria-label="جملهٔ ساخته‌شده"></div>
+          <input type="hidden" name="token_order" value="">
+          <div class="flex gap-2 mt-2">
+            <button type="button" class="btn btn-ghost btn-sm" data-token-reset>از نو</button>
+          </div>
+          <p class="text-xs faint mt-2">تا ترتیب را انتخاب نکنی، ارسال غیرفعال است.</p>
+          <div class="action-bar">
+            <button type="submit" class="btn btn-primary" data-token-submit disabled>
+              {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
+            </button>
+          </div>
+        </div>
+        <noscript>
+          <div class="token-fallback">
+            <p class="text-sm muted mb-2">شمارهٔ کنار هر کلمه را به ترتیب جمله، با کاما جدا کن:</p>
+            <ol class="token-fallback-list de" lang="de" dir="ltr">
+              {% for token in data.rendered.items %}
+                <li><span>{{ token.text }}</span><span class="token-fallback-number">{{ forloop.counter }}</span></li>
+              {% endfor %}
+            </ol>
+            <label for="token-order-fallback" class="block text-sm font-semibold mb-1">ترتیب کلمه‌ها:</label>
+            <input type="text" id="token-order-fallback" name="token_order_fallback" class="field-input de"
+                   lang="de" dir="ltr" inputmode="numeric" autocomplete="off" required
+                   aria-describedby="token-order-fallback-help">
+            <p id="token-order-fallback-help" class="text-xs faint mt-1">مثلاً ۱، ۲، ۳، ۴؛ هر شماره فقط یک بار.</p>
+            <div class="action-bar">
+              <button type="submit" class="btn btn-primary">
+                {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
+              </button>
+            </div>
+          </div>
+        </noscript>
+      </form>
+    {% else %}
+      {% if not data.assessment %}
+        <div class="hint-actions">
+          <form method="post" action="{% url 'learning:hint' session_id order %}"
+                data-runner-form data-api="/api/v1/sessions/{{ session_id }}/hint/{{ order }}/">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm"
+                    {% if data.hints_shown >= data.hints_total %}disabled{% endif %}>
+              {% include "partials/icon.html" with name="lightbulb" size=18 %}راهنما
+              {% if data.hints_total %}({{ data.hints_shown }}/{{ data.hints_total }}){% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="text" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+            {% csrf_token %}
+            <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+            <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+            <input type="hidden" name="answer_type" value="text">
+            <input type="hidden" name="reveal" value="1">
+            <button type="submit" class="btn btn-ghost btn-sm">
+              {% include "partials/icon.html" with name="eye" size=18 %}نمی‌دانم — نمایش پاسخ
+            </button>
+          </form>
+        </div>
+      {% endif %}
+      <form method="post" action="{% url 'learning:submit' session_id order %}"
+            data-runner-form data-answer-type="text" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+        {% csrf_token %}
+        <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+        <input type="hidden" name="answer_type" value="text">
+        {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
+        <label for="answer-input" class="block text-sm font-semibold mb-1">پاسخ آلمانی:</label>
+        <input type="text" id="answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
+               autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+        <div class="flex gap-1.5 mt-2" role="toolbar" aria-label="کلیدهای حروف ویژه">
+          <button type="button" class="kbd-key" data-insert-char="ä" data-target="#answer-input">ä</button>
+          <button type="button" class="kbd-key" data-insert-char="ö" data-target="#answer-input">ö</button>
+          <button type="button" class="kbd-key" data-insert-char="ü" data-target="#answer-input">ü</button>
+          <button type="button" class="kbd-key" data-insert-char="ß" data-target="#answer-input">ß</button>
+        </div>
+        <div class="action-bar">
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>

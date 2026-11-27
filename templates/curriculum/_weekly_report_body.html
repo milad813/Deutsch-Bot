@@ -1,0 +1,210 @@
+{% load fa_dates %}
+<div data-nav-key="progress">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">گزارش ۷ روزه</p>
+      <h1>گزارش هفتگی</h1>
+      <p class="muted">همهٔ عددها از تلاش‌ها و رویدادهای واقعی همین هفته ساخته شده‌اند.</p>
+    </div>
+    <time class="page-date" datetime="{{ week_end|date:'Y-m-d' }}">{{ week_start|fa_date }} تا {{ week_end|fa_date }}</time>
+  </header>
+
+  <section class="kpi-grid" aria-label="شاخص‌های هفته">
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=20 %}</span>
+      <strong class="kpi-value">{{ stats.graded|fa_number }}</strong>
+      <h2 class="kpi-label">تلاش سنجیده</h2>
+      <p class="kpi-note">{{ stats.observations|fa_number }} مشاهده · {{ stats.sessions|fa_number }} جلسهٔ تمام‌شده</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='target' size=20 %}</span>
+      {% if stats.accuracy_percent is not None %}
+        <strong class="kpi-value">{{ stats.accuracy_percent|fa_number }}٪</strong>
+        <h2 class="kpi-label">دقت مستقل</h2>
+        <p class="kpi-note">{{ stats.correct_independent|fa_number }} پاسخ مستقل درست از {{ stats.graded|fa_number }} تلاش</p>
+      {% else %}
+        <strong class="kpi-value kpi-missing">دادهٔ کافی نداریم</strong>
+        <h2 class="kpi-label">دقت مستقل</h2>
+        <p class="kpi-note">پس از چند تلاش سنجیده می‌شود</p>
+      {% endif %}
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='repeat' size=20 %}</span>
+      <strong class="kpi-value">{{ due_count|fa_number }}</strong>
+      <h2 class="kpi-label">کارت موعددار</h2>
+      <p class="kpi-note">{{ cards_new|fa_number }} کارت تازه این هفته</p>
+    </article>
+    <article class="kpi-card card">
+      <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='chart' size=20 %}</span>
+      <strong class="kpi-value">{{ stats.active_days|fa_number }}</strong>
+      <h2 class="kpi-label">روزهای فعال</h2>
+      <p class="kpi-note">از ۷ روز گذشته · {{ open_mistakes|fa_number }} خطای باز</p>
+    </article>
+  </section>
+
+  <section class="card page-section" aria-labelledby="weekly-next-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="weekly-next-title">قدم بعدی</h2>
+        <p class="muted">پیشنهاد بر پایهٔ وضعیت واقعی شب‌ها و کارت‌ها؛ قفل سخت نیست.</p>
+      </div>
+      <a href="{% url 'curriculum:progress' %}" class="text-link">تصویر کامل پیشرفت</a>
+    </div>
+    {% if next_night %}
+      <p class="hero-lesson">{{ next_night.lesson.title_fa }} — شب {{ next_night.night.number|fa_number }}</p>
+      <p class="muted de" lang="de">{{ next_night.night.title_de|default:next_night.lesson.title_de }}</p>
+      <div class="progress-links-row mt-3">
+        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="play" size=20 %}
+            شروع شب {{ next_night.night.number|fa_number }}
+          </button>
+        </form>
+        <a href="{% url 'curriculum:lesson_detail' next_night.lesson.slug %}" class="btn btn-secondary">جزئیات درس</a>
+      </div>
+    {% else %}
+      <p class="muted">فعلاً شب منتشرشدهٔ ناتمامی پیدا نشد؛ می‌توانی مرور یا درس‌های موجود را ببینی.</p>
+      <div class="progress-links-row mt-3">
+        <a href="{% url 'curriculum:courses' %}" class="btn btn-secondary">درس‌ها</a>
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card page-section" aria-labelledby="weekly-suggestions-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="weekly-suggestions-title">پیشنهادهای این هفته</h2>
+        <p class="muted">قاعده‌محور و بدون ادعای علمی؛ فقط از همین اعداد.</p>
+      </div>
+    </div>
+    {% if suggestions %}
+      <ul class="check-list">
+        {% for suggestion in suggestions %}
+          <li class="check-row">
+            <span class="check-mark is-ready" aria-hidden="true">{% include "partials/icon.html" with name="check" size=18 %}</span>
+            <div class="check-copy"><p>{{ suggestion }}</p></div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">پیشنهاد ویژه‌ای نیست؛ یک شب کوتاه و یک مرور سبک کافی است.</p>
+    {% endif %}
+  </section>
+
+  {% if ai_available %}
+    <section class="card page-section" data-ai-weekly-summary aria-labelledby="weekly-ai-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="weekly-ai-title">خلاصهٔ معلم (AI)</h2>
+          <p class="muted">فقط از اعداد و پیشنهادهای همین گزارش؛ بدون عددسازی و بدون تغییر نمره/FSRS.</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-ai-weekly-summary-button>ساخت خلاصهٔ هفتگی</button>
+      <div class="mt-2 text-sm" data-ai-weekly-summary-output hidden aria-live="polite"></div>
+    </section>
+  {% endif %}
+
+  <section class="card page-section" aria-labelledby="weekly-nights-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="weekly-nights-title">شب‌های تمام‌شدهٔ این هفته</h2>
+        <p class="muted">فقط جلسه‌های درسِ تمام‌شده با شمارهٔ شب.</p>
+      </div>
+    </div>
+    {% if completed_nights %}
+      <div class="table-scroll">
+        <table class="week-table">
+          <caption class="sr-only">شب‌های تمام‌شده در هفت روز گذشته</caption>
+          <thead>
+            <tr><th scope="col">درس</th><th scope="col">شب</th><th scope="col">موضوع</th></tr>
+          </thead>
+          <tbody>
+            {% for item in completed_nights %}
+              <tr>
+                <th scope="row">{{ item.lesson.title_fa }}</th>
+                <td>{{ item.session.night_number|fa_number }}</td>
+                <td>{% if item.night %}{{ item.night.title_fa }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="inline-empty">
+        <p>این هفته شب تمام‌شده‌ای ثبت نشده</p>
+        <span class="muted">با اولین جلسهٔ کامل، این جدول پر می‌شود.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card page-section" aria-labelledby="weekly-errors-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="weekly-errors-title">خطاهای باز</h2>
+        <p class="muted">فقط الگوهای باز؛ حل‌شده‌ها در دفترچهٔ اشتباهات می‌مانند.</p>
+      </div>
+      <a href="{% url 'mistakes:list' %}" class="text-link">دفترچهٔ اشتباهات</a>
+    </div>
+    {% if top_errors %}
+      <ul class="check-list">
+        {% for error in top_errors %}
+          <li class="check-row">
+            <span class="check-mark is-ready" aria-hidden="true">{% include "partials/icon.html" with name="alert" size=18 %}</span>
+            <div class="check-copy">
+              <h3>{{ error.title_fa|default:error.error_type }}</h3>
+              <p class="muted">{{ error.times_seen|fa_number }} بار دیده‌شده · مهارت {{ error.skill }}</p>
+            </div>
+            <a href="{% url 'mistakes:list' %}" class="btn btn-secondary btn-sm">تمرین ترمیم</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="inline-empty">
+        <p>خطای باز نداری</p>
+        <span class="muted">خطاهای حل‌شده همیشه در دفترچه باقی می‌مانند.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card page-section" aria-labelledby="weekly-days-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="weekly-days-title">فعالیت روزبه‌روز</h2>
+        <p class="muted">تلاش، مشاهده و جلسهٔ تمام‌شده؛ بدون زمان‌سنج جعلی.</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="week-table">
+        <caption class="sr-only">جدول فعالیت هفت روز گذشته</caption>
+        <thead>
+          <tr><th scope="col">روز</th><th scope="col">تلاش</th><th scope="col">مشاهده</th><th scope="col">جلسه</th></tr>
+        </thead>
+        <tbody>
+          {% for day in week %}
+            <tr>
+              <th scope="row">{{ day.date|fa_date }}</th>
+              <td>{{ day.attempts|fa_number }}</td>
+              <td>{{ day.observations|fa_number }}</td>
+              <td>{{ day.sessions|fa_number }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="progress-links" aria-label="دسترسی سریع">
+    <article class="card progress-actions-card">
+      <h2>دسترسی سریع</h2>
+      <p class="muted">مرور و ترمیم را کوتاه نگه دار؛ گزارش بعدی خودش به‌روز می‌شود.</p>
+      <div class="progress-links-row">
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
+        <a href="{% url 'curriculum:monthly_report' %}" class="btn btn-secondary">ارزیابی ۳۰ روزه</a>
+        <a href="{% url 'curriculum:progress' %}" class="btn btn-ghost">پیشرفت</a>
+      </div>
+    </article>
+  </section>
+</div>

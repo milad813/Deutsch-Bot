@@ -1,0 +1,393 @@
+"""A1-L01 «خودت را معرفی کن» — معرفی و اطلاعات شخصی.
+
+Ported verbatim from the original reference-lesson seed so existing rows
+(source prefix ``seed:reference-lesson:v1``) stay stable and the seed stays
+idempotent. Authored for this project (fictional names/cities) — nothing is
+copied from a textbook.
+"""
+
+SPEC = {
+    "unit_order": 1,
+    "unit_title_fa": "معرفی و اطلاعات شخصی",
+    "unit_title_de": "Sich vorstellen",
+    "slug": "stell-dich-vor",
+    "title_fa": "خودت را معرفی کن",
+    "title_de": "Stell dich vor",
+    "topic": "معرفی و اطلاعات شخصی",
+    "minutes": 15,
+    "summary_fa": "در این درس یاد می‌گیری نام و محل زندگی‌ات را بگویی، همین را از دیگران بپرسی و فرم رسمی و دوستانه را درست انتخاب کنی.",
+    "objectives": [
+        ("a1-intro-say-name-city", "نام و محل زندگی خود را در یک جملهٔ ساده بگویم."),
+        ("a1-intro-ask-name-city", "نام و محل زندگی طرف مقابل را بپرسم."),
+        ("a1-intro-du-vs-sie", "تفاوت du و Sie را در موقعیت مشخص رعایت کنم."),
+    ],
+    "vocab": [
+        {
+            "kind": "lexeme", "pos": "noun", "base_form": "Name", "article": "der",
+            "plural": "die Namen", "meaning_fa": "نام",
+            "note_fa": "در این درس معادل «اسم کسی بودن» هم با heißen ساخته می‌شود.",
+            "example_de": "Mein Name ist Amir.", "example_fa": "نام من امیر است.",
+        },
+        {
+            "kind": "lexeme", "pos": "verb", "base_form": "heißen",
+            "meaning_fa": "نام داشتن / اسم کسی بودن",
+            "forms": [
+                {"surface": "heiße", "person": "ich"},
+                {"surface": "heißt", "person": "du/sie_sie_es"},
+                {"surface": "hieß", "tense": "praeteritum"},
+                {"surface": "geheißen", "tense": "partizip_ii", "auxiliary": "haben"},
+            ],
+            "example_de": "Ich heiße Sara.", "example_fa": "اسم من ساراست.",
+        },
+        {
+            "kind": "lexeme", "pos": "verb", "base_form": "wohnen",
+            "meaning_fa": "زندگی کردن، ساکن بودن",
+            "forms": [
+                {"surface": "wohne", "person": "ich"},
+                {"surface": "wohnt", "person": "du/sie_sie_es"},
+                {"surface": "wohnte", "tense": "praeteritum"},
+                {"surface": "gewohnt", "tense": "partizip_ii", "auxiliary": "haben"},
+            ],
+            "example_de": "Ich wohne in Berlin.", "example_fa": "من در برلین زندگی می‌کنم.",
+        },
+        {
+            "kind": "lexeme", "pos": "verb_phrase", "base_form": "kommen aus",
+            "meaning_fa": "اهل … بودن، از جایی آمادن",
+            "forms": [
+                {"surface": "komme aus", "person": "ich"},
+                {"surface": "kommt aus", "person": "du/sie_sie_es"},
+            ],
+            "example_de": "Ich komme aus Iran.", "example_fa": "من اهل ایرانم.",
+        },
+        {
+            "kind": "phrase", "surface": "sich vorstellen",
+            "meaning_fa": "خود را معرفی کردن",
+            "note_fa": "مثال: «Darf ich mich vorstellen?» — اجازه بده خودم را معرفی کنم؟",
+        },
+    ],
+    "dialog": {
+        "title_fa": "دو هم‌کلاسی در کلاس آلمانی",
+        "translation_fa": "روز بخیر! اسم شما چیست؟ — اسم من سارا است. و شما؟ — من امیر هستم. کجا زندگی می‌کنید؟ — من در برلین زندگی می‌کنم.",
+        "lines": [
+            {"speaker": "A", "de": "Guten Tag! Wie heißen Sie?"},
+            {"speaker": "B", "de": "Ich heiße Sara. Und Sie?"},
+            {"speaker": "A", "de": "Ich heiße Amir. Wo wohnen Sie?"},
+            {"speaker": "B", "de": "Ich wohne in Berlin."},
+        ],
+    },
+    "exercises": [
+        {
+            "key": "e1", "kind": "reading_question", "skill": "reading", "order": 1,
+            "prompt": {"title_fa": "فهم گفت‌وگو", "question_fa": "سارا کجا زندگی می‌کند؟"},
+            "instructions_fa": "بر اساس گفت‌وگویی که خواندی جواب بده.",
+            "policy": {
+                "answer_kind": "option",
+                "correct_note_fa": "جملهٔ آخر گفت‌وگو «Ich wohne in Berlin» است.",
+                "wrong_note_fa": "جملهٔ آخر گفت‌وگو را دوباره بخوان: «Ich wohne in Berlin.»",
+                "display_answer": "Ich wohne in Berlin.",
+            },
+            "options": [
+                ({"fa": "در برلین زندگی می‌کند"}, True),
+                ({"fa": "در هامبورگ زندگی می‌کند"}, False),
+                ({"fa": "در وین زندگی می‌کند"}, False),
+                ({"fa": "در مونیخ زندگی می‌کند"}, False),
+            ],
+            "hints": ["جملهٔ آخر گفت‌وگو را دوباره بخوان."],
+        },
+        {
+            "key": "e2", "kind": "recognition_meaning", "skill": "vocabulary", "order": 2,
+            "prompt": {"title_fa": "انتخاب فرم مناسب", "question_fa": "روز اول کلاس، به هم‌کلاسی‌ای که تازه می‌بینی چه می‌گویی؟"},
+            "instructions_fa": "یک گزینه با موقعیت رسمیِ آشناییِ جدید می‌خواند.",
+            "policy": {
+                "answer_kind": "option",
+                "correct_note_fa": "با آدمی که تازه می‌بینی، در آلمانی معمولاً فرم رسمی Sie به‌کار می‌رود.",
+                "wrong_note_fa": "در موقعیت رسمی فرم du مناسب نیست؛ درست: «Wie heißen Sie?».",
+                "display_answer": "Wie heißen Sie?",
+            },
+            "options": [
+                ({"de": "Wie heißen Sie?", "fa": "اسم شما چیست؟ (رسمی)"}, True),
+                ({"de": "Wie heißt du?", "fa": "اسم تو چیست؟ (دوستانه)"}, False),
+                ({"de": "Wo wohnen Sie?", "fa": "کجا زندگی می‌کنید؟"}, False),
+                ({"de": "Du heißt Sara.", "fa": "تو سارا هستی."}, False),
+            ],
+            "hints": ["به رسمی‌بودن موقعیت و صورت فعل دقت کن."],
+        },
+        {
+            "key": "e3", "kind": "typed_recall", "skill": "vocabulary", "order": 3,
+            "prompt": {"title_fa": "یادآوری تایپی", "question_fa": "«نام» به آلمانی، با آرتیکل:"},
+            "instructions_fa": "آرتیکل و املای درست را بنویس.",
+            "policy": {
+                "answer_kind": "text",
+                "require_article": {"article": "der", "lemma": "Name"},
+                "accepted": ["der Name"],
+                "case_insensitive": True,
+                "terminal_punctuation_ok": True,
+                "display_answer": "der Name",
+                "correct_note_fa": "جمع این اسم: die Namen.",
+                "wrong_note_fa": "پاسخ درست: «der Name».",
+            },
+            "hints": [
+                "«نام» یک اسم است؛ اسم‌ها آرتیکل دارند و بزرگ نوشته می‌شوند.",
+                "آرتیکلش der است.",
+            ],
+        },
+        {
+            "key": "e4", "kind": "reorder", "skill": "grammar", "order": 4,
+            "prompt": {"title_fa": "بازچینی جمله", "question_fa": "جملهٔ «من در برلین زندگی می‌کنم» را بساز.",
+                       "tokens": ["Ich", "wohne", "in", "Berlin."]},
+            "instructions_fa": "کلمه‌ها را به ترتیب درست بچین.",
+            "policy": {
+                "answer_kind": "token_order",
+                "correct_order": [0, 1, 2, 3],
+                "display_answer": "Ich wohne in Berlin.",
+                "correct_note_fa": "فعل صرف‌شده در جای دوم جمله است.",
+                "wrong_note_fa": "ترتیب درست: «Ich wohne in Berlin.»",
+                "variants": [
+                    {
+                        "prompt": {"tokens": ["Ich", "wohne", "in", "Wien."], "question_fa": "جملهٔ «من در وین زندگی می‌کنم» را بساز."},
+                        "policy": {
+                            "display_answer": "Ich wohne in Wien.",
+                            "wrong_note_fa": "ترتیب درست: «Ich wohne in Wien.»",
+                        },
+                    },
+                ],
+            },
+            "hints": ["اول فاعل، بعد فعل صرف‌شده، بعد بقیهٔ جمله."],
+        },
+        {
+            "key": "e5", "kind": "transform", "skill": "grammar", "order": 5,
+            "prompt": {"title_fa": "تبدیل جمله", "source_de": "Du heißt Sara.",
+                       "question_fa": "این جمله را به یک پرسش دربارهٔ نام با فرم du تبدیل کن."},
+            "instructions_fa": "پرسش W با فعل در جای دوم.",
+            "policy": {
+                "answer_kind": "text",
+                "accepted": ["Wie heißt du"],
+                "case_insensitive": True,
+                "terminal_punctuation_ok": True,
+                "register": {
+                    "wrong_register_variants": ["Wie heißen Sie"],
+                    "wrong_register_note_fa": "این صورت Sie (رسمی) است؛ صورت du می‌خواستیم: «Wie heißt du?».",
+                },
+                "display_answer": "Wie heißt du?",
+                "correct_note_fa": "الگوی پرسش W: کلمهٔ پرسشی + فعل + فاعل.",
+                "wrong_note_fa": "الگوی درست: «Wie heißt du?» — پرسش بله/خیر (مثل «Heißt du Sara?») اینجا جواب نیست.",
+                "variants": [
+                    {
+                        "prompt": {"source_de": "Du heißt Max.", "question_fa": "این جمله را به یک پرسش دربارهٔ نام با فرم du تبدیل کن."},
+                        "policy": {},
+                    },
+                ],
+            },
+            "hints": [
+                "کلمهٔ پرسشی «چگونه» در آلمانی Wie است.",
+                "فرم دوستانهٔ فعل heißen برای du می‌شود heißt.",
+            ],
+        },
+        {
+            "key": "e6", "kind": "guided_production", "skill": "writing", "order": 6,
+            "prompt": {"title_fa": "جمله بساز: نام", "template_de": "Ich heiße ___.",
+                       "question_fa": "با الگوی بالا و نام خودت یک جملهٔ تازه بنویس."},
+            "instructions_fa": "نام خودت را در جای خالی بگذار؛ نام مثال‌های درس را تکرار نکن.",
+            "policy": {
+                "answer_kind": "text",
+                "patterns": [{"segments": [["ich", "heiße"]], "slots": 1}],
+                "forbidden_slot_words": ["sara", "amir"],
+                "forbidden_note_fa": "نام مثال‌ها را تکرار نکن؛ با نام خودت بنویس.",
+                "require_slot_capitalization": True,
+                "display_answer": "Ich heiße …",
+                "correct_note_fa": "ساختار درست است؛ heißen برای ich می‌شود heiße.",
+                "wrong_note_fa": "الگو: «Ich heiße + نام».",
+                "morphology_notes": {"ich heißen": "صرف فعل برای ich «heiße» است، نه «heißen»."},
+                "variants": [
+                    {
+                        "prompt": {"template_de": "Mein Name ist ___.", "question_fa": "با الگوی بالا و نام خودت یک جملهٔ تازه بنویس."},
+                        "policy": {
+                            "patterns": [{"segments": [["mein", "name", "ist"]], "slots": 1}],
+                            "display_answer": "Mein Name ist …",
+                            "correct_note_fa": "ساختار درست است؛ این هم یک معرفی ساده است.",
+                            "wrong_note_fa": "الگو: «Mein Name ist + نام».",
+                        },
+                    },
+                ],
+            },
+            "hints": ["با ich، فعل heißen صرفشدهٔ heiße می‌گیرد."],
+        },
+        {
+            "key": "e7", "kind": "guided_production", "skill": "writing", "order": 7,
+            "prompt": {"title_fa": "جمله بساز: شهر", "template_de": "Ich wohne in ___.",
+                       "question_fa": "با نام شهر یا محل زندگی خودت جمله بساز؛ این شکل هم درست است: «In X wohne ich.»"},
+            "instructions_fa": "جای خالی را با نام شهر/محل خودت پر کن.",
+            "policy": {
+                "answer_kind": "text",
+                "patterns": [
+                    {"segments": [["ich", "wohne", "in"]], "slots": 1},
+                    {"segments": [["in"]], "slots": 1},
+                ],
+                "forbidden_slot_words": ["berlin"],
+                "forbidden_note_fa": "شهر مثال را تکرار نکن؛ جایی که واقعاً زندگی می‌کنی را بنویس.",
+                "require_slot_capitalization": True,
+                "display_answer": "Ich wohne in …",
+                "correct_note_fa": "درست است؛ wohnen برای ich می‌شود wohne.",
+                "wrong_note_fa": "الگو: «Ich wohne in + شهر» یا «In + شهر + wohne ich».",
+                "morphology_notes": {
+                    "ich wohnen": "صرف فعل برای ich «wohne» است، نه «wohnen»: «Ich wohne in …».",
+                },
+            },
+            "hints": ["با ich، فعل wohnen صرفشدهٔ wohne می‌گیرد."],
+        },
+        {
+            "key": "e8", "kind": "guided_production", "skill": "writing", "order": 8,
+            "prompt": {"title_fa": "تکلیف انتقالی", "template_de": "Ich heiße ___ und ich wohne in ___.",
+                       "question_fa": "معرفی یک نفر خیالی: با نام و شهر متفاوت از مثال‌های درس، این جمله را کامل کن."},
+            "instructions_fa": "دو جای خالی را با نام و شهر تازه پر کن.",
+            "policy": {
+                "answer_kind": "text",
+                "patterns": [{"segments": [["ich", "heiße"], ["und", "ich", "wohne", "in"]], "slots": 2}],
+                "forbidden_slot_words": ["sara", "amir", "berlin"],
+                "forbidden_note_fa": "این تکلیف نمونهٔ تازه می‌خواهد؛ نام/شهر مثال‌ها (سارا، امیر، برلین) را تکرار نکن.",
+                "require_slot_capitalization": True,
+                "display_answer": "Ich heiße … und ich wohne in …",
+                "correct_note_fa": "معرفی کامل با نام و شهر — این هدف آموزشی این درس بود.",
+                "wrong_note_fa": "الگو: «Ich heiße + نام + und ich wohne in + شهر».",
+                "morphology_notes": {
+                    "ich heißen": "صرف فعل برای ich «heiße» است.",
+                    "und ich wohnen": "صرف فعل برای ich «wohne» است.",
+                },
+                "variants": [
+                    {
+                        "prompt": {"template_de": "Ich wohne in ___ und ich heiße ___.", "question_fa": "معرفی یک نفر خیالی با ترتیب برعکس: اول شهر، بعد نام."},
+                        "policy": {
+                            "patterns": [{"segments": [["ich", "wohne", "in"], ["und", "ich", "heiße"]], "slots": 2}],
+                            "display_answer": "Ich wohne in … und ich heiße …",
+                            "wrong_note_fa": "الگو: «Ich wohne in + شهر + und ich heiße + نام».",
+                            "morphology_notes": {
+                                "ich wohnen": "صرف فعل برای ich «wohne» است.",
+                                "und ich heißen": "صرف فعل برای ich «heiße» است.",
+                            },
+                        },
+                    },
+                ],
+            },
+            "hints": ["دو جمله را با und وصل کن؛ هر فعل صرف خودش را می‌گیرد."],
+        },
+        {
+            "key": "e9", "kind": "recognition_meaning", "skill": "vocabulary", "order": 9,
+            "prompt": {"title_fa": "آرتیکل درست", "question_fa": "آرتیکل درست برای «Name» کدام است؟"},
+            "instructions_fa": "آرتیکل را با اسم حفظ کن؛ رنگ فقط کمک بصری است.",
+            "policy": {
+                "answer_kind": "option",
+                "correct_note_fa": "آرتیکل این اسم «der» است: der Name.",
+                "wrong_note_fa": "آرتیکل درست «der» است: der Name.",
+                "display_answer": "der",
+            },
+            "options": [
+                ({"de": "der", "fa": "der — نکرهٔ مذکر"}, True),
+                ({"de": "die", "fa": "die — نکرهٔ مؤنث"}, False),
+                ({"de": "das", "fa": "das — خنثی"}, False),
+            ],
+            "hints": ["در جملهٔ نمونهٔ درس یک بار دیده‌ای: «der Name»."],
+        },
+        {
+            "key": "e10", "kind": "cloze_typed", "skill": "grammar", "order": 10,
+            "prompt": {"title_fa": "صرف فعل برای سوم‌شخص", "source_de": "Sara ___ in Berlin.",
+                       "question_fa": "جای خالی را با صورت درست فعل wohnen برای سوم‌شخص مفرد (Sara) پر کن."},
+            "instructions_fa": "با er/sie/es فعل پسوند -t می‌گیرد.",
+            "policy": {
+                "answer_kind": "text",
+                "accepted": ["wohnt"],
+                "case_insensitive": True,
+                "display_answer": "wohnt",
+                "correct_note_fa": "با er/sie/es: «wohnt» — همین الگو در fahren/fährt و sein/bin هم دیده می‌شود.",
+                "wrong_note_fa": "برای er/sie/es صورت درست «wohnt» است (wohnen + t).",
+                "morphology_notes": {"sie wohnen": "برای سوم‌شخص مفرد «wohnt» می‌شود، نه «wohnen»."},
+            },
+            "hints": ["مصدر wohnen است؛ برای sie/er/es پسوند -t می‌گیرد."],
+        },
+        {
+            "key": "e11", "kind": "listening_choice", "skill": "listening", "order": 11,
+            "prompt": {
+                "title_fa": "گوش کن: سلام و معرفی",
+                "audio_de": "Guten Tag! Wie heißen Sie?",
+                "question_fa": "در این جمله چه چیزی پرسیده می‌شود؟",
+                "listen_note_fa": "صدای رایانه‌ای (Web Speech) — یک بار و با آرامش گوش کن.",
+            },
+            "instructions_fa": "فقط گوش کن؛ گزینهٔ درست را از معنی فارسی انتخاب کن.",
+            "policy": {
+                "answer_kind": "option",
+                "correct_note_fa": "درست است: پرسش نام شماست.",
+                "wrong_note_fa": "جملهٔ «Wie heißen Sie?» یعنی «نام شما چیست؟».",
+                "display_answer": "نام شما چیست؟",
+            },
+            "options": [
+                ({"de": "", "fa": "نام شما چیست؟"}, True),
+                ({"de": "", "fa": "کجا زندگی می‌کنید؟"}, False),
+                ({"de": "", "fa": "چند سال دارید؟"}, False),
+            ],
+            "hints": ["به آهنگ پرسشی جمله گوش کن؛ فعل اول آمده است."],
+        },
+        {
+            "key": "a1", "kind": "recognition_meaning", "skill": "vocabulary", "order": 101,
+            "stage": "assessment",
+            "prompt": {"title_fa": "آزمون: معنی", "question_fa": "«Ich wohne in Wien.» یعنی چه؟"},
+            "instructions_fa": "در حالت آزمون راهنما و نمایش پاسخ نیست؛ مستقل جواب بده.",
+            "policy": {
+                "answer_kind": "option",
+                "correct_note_fa": "wohnen یعنی زندگی کردن/ساکن بودن.",
+                "wrong_note_fa": "معنی wohnen «زندگی کردن/ساکن بودن» است.",
+                "display_answer": "در وین زندگی می‌کنم.",
+            },
+            "options": [
+                ({"fa": "در وین زندگی می‌کنم"}, True),
+                ({"fa": "به وین می‌روم"}, False),
+                ({"fa": "از وین می‌آیم"}, False),
+                ({"fa": "وین را دوست دارم"}, False),
+            ],
+        },
+        {
+            "key": "a2", "kind": "cloze_typed", "skill": "grammar", "order": 102,
+            "stage": "assessment",
+            "prompt": {"title_fa": "آزمون: صرف فعل", "source_de": "Ich ___ Mila.",
+                       "question_fa": "جای خالی را با صورت درست فعل heißen پر کن."},
+            "instructions_fa": "در حالت آزمون راهنما نیست.",
+            "policy": {
+                "answer_kind": "text",
+                "accepted": ["heiße"],
+                "case_insensitive": True,
+                "display_answer": "heiße",
+                "correct_note_fa": "با ich فعل heißen می‌شود heiße.",
+                "wrong_note_fa": "با ich صورت درست «heiße» است.",
+            },
+        },
+        {
+            "key": "a3", "kind": "reorder", "skill": "grammar", "order": 103,
+            "stage": "assessment",
+            "prompt": {"title_fa": "آزمون: ترتیب", "question_fa": "جملهٔ «من میلا هستم» را بساز.",
+                       "tokens": ["Ich", "heiße", "Mila."]},
+            "instructions_fa": "در حالت آزمون راهنما نیست.",
+            "policy": {
+                "answer_kind": "token_order",
+                "correct_order": [0, 1, 2],
+                "display_answer": "Ich heiße Mila.",
+                "correct_note_fa": "ترتیب فاعل + فعل + نام درست است.",
+                "wrong_note_fa": "ترتیب درست: «Ich heiße Mila.»",
+            },
+        },
+        {
+            "key": "a4", "kind": "guided_production", "skill": "writing", "order": 104,
+            "stage": "assessment",
+            "prompt": {"title_fa": "آزمون: معرفی", "template_de": "Ich komme aus ___.",
+                       "question_fa": "با الگوی بالا و کشوری یا شهری که مثال درس نبود جمله بساز."},
+            "instructions_fa": "در حالت آزمون راهنما نیست.",
+            "policy": {
+                "answer_kind": "text",
+                "patterns": [{"segments": [["ich", "komme", "aus"]], "slots": 1}],
+                "forbidden_slot_words": ["berlin"],
+                "forbidden_note_fa": "شهر مثالِ درس را تکرار نکن.",
+                "require_slot_capitalization": True,
+                "display_answer": "Ich komme aus …",
+                "correct_note_fa": "الگوی معرفیِ خاستگاه درست است.",
+                "wrong_note_fa": "الگو: «Ich komme aus + شهر/کشور».",
+            },
+        },
+    ],
+}

@@ -1,0 +1,230 @@
+{% load fa_dates %}
+<div data-nav-key="today">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">امروز</p>
+      <h1>سلام، {{ user.display_name|default:user.username }}</h1>
+      <p class="muted">یک قدم کوتاه و روشن برای ادامهٔ یادگیری آلمانی.</p>
+    </div>
+    <time class="page-date" datetime="{{ today_date|date:'Y-m-d' }}">{{ today_date|fa_date }}</time>
+  </header>
+
+  {% if ai_available %}
+    <section class="card mt-3 flex flex-wrap items-center justify-between gap-3" aria-label="تمرین تولید با هوش مصنوعی">
+      <div>
+        <p class="font-semibold">تمرین تولید با واژه‌های امروز</p>
+        <p class="text-sm muted">چند جمله/سؤال کوتاه با واژه‌های موعددار؛ برچسب AI و بدون ثبت در آمار.</p>
+      </div>
+      <a href="{% url 'ai:drill' %}" class="btn btn-secondary btn-sm">ساخت تمرین</a>
+    </section>
+  {% endif %}
+
+  <section class="hero-action" aria-labelledby="today-primary-title">
+    <div class="hero-action-copy">
+      <span class="hero-kicker">اقدام اصلی</span>
+      {% if active_session %}
+        <h2 id="today-primary-title">ادامهٔ جلسهٔ نیمه‌تمام</h2>
+        {% if active_session.lesson %}
+          <p class="hero-lesson de" lang="de">{{ active_session.lesson.title_de|default:active_session.lesson.title_fa }}</p>
+          <p class="muted">{{ active_session.lesson.title_fa }}</p>
+        {% else %}
+          <p class="hero-lesson de" lang="de">Review</p>
+          <p class="muted">جلسهٔ مرور یا ترمیم</p>
+        {% endif %}
+        <div class="hero-meta">
+          <span class="badge {% if active_session.state == 'paused' %}badge-warn{% else %}badge-brand{% endif %}">
+            {% if active_session.state == 'paused' %}متوقف‌شده{% else %}در جریان{% endif %}
+          </span>
+          {% if active_activity_number %}
+            <span>فعالیت {{ active_activity_number|fa_number }} از {{ active_activity_total|fa_number }}</span>
+          {% endif %}
+        </div>
+        <div class="hero-progress">
+          <div class="progress-track" role="progressbar" aria-label="پیشرفت جلسه" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ active_progress_percent }}">
+            <div class="progress-fill" style="width: {{ active_progress_percent }}%"></div>
+          </div>
+        </div>
+      {% elif suggested_lesson %}
+        <h2 id="today-primary-title">شروع تمرین امروز</h2>
+        <p class="hero-lesson">{{ suggested_lesson.title_fa }}</p>
+        <p class="muted de" lang="de">{{ suggested_lesson.title_de }}</p>
+        <div class="hero-meta">
+          <span class="badge badge-brand">سطح {{ suggested_lesson.level }}</span>
+          <span>حدود {{ suggested_lesson.estimated_minutes|fa_number }} دقیقه</span>
+        </div>
+        {% if suggested_objectives %}
+          <ul class="hero-objectives">
+            {% for objective in suggested_objectives %}
+              <li>{{ objective }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% else %}
+        <div class="empty-state">
+          <h2 id="today-primary-title">فعلاً درسی منتشر نشده است</h2>
+          <p class="muted">اولین مسیرها در حال آماده‌سازی‌اند. می‌توانی وضعیت مسیرهای یادگیری را ببینی.</p>
+        </div>
+      {% endif %}
+    </div>
+    <div class="hero-action-cta">
+      {% if active_session %}
+        <a href="{% url 'learning:runner' active_session.id %}" class="btn btn-primary">
+          {% include "partials/icon.html" with name="play" size=20 %}
+          ادامهٔ تمرین
+        </a>
+      {% elif suggested_lesson %}
+        <form method="post" action="{% url 'curriculum:lesson_start' suggested_lesson.slug %}" data-ajax-form data-api="{% url 'api:session_start' %}">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="lesson">
+          <input type="hidden" name="lesson" value="{{ suggested_lesson.slug }}">
+          <button type="submit" class="btn btn-primary">
+            {% include "partials/icon.html" with name="play" size=20 %}
+            شروع «{{ suggested_lesson.title_fa }}»
+          </button>
+        </form>
+        <a href="{% url 'curriculum:lesson_detail' suggested_lesson.slug %}" class="text-link">جزئیات این درس</a>
+      {% else %}
+        <a href="{% url 'curriculum:courses' %}" class="btn btn-secondary">دیدن مسیرهای یادگیری</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="page-section" aria-labelledby="today-status-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">وضعیتت</p>
+        <h2 id="today-status-title">وضعیت امروز</h2>
+      </div>
+      <a href="{% url 'settings' %}" class="text-link">ویرایش هدف روزانه</a>
+    </div>
+    <p class="goal-note">
+      هدف روزانه: حدود {{ goals.minutes|fa_number }} دقیقه تمرین و {{ goals.new_words|fa_number }} واژهٔ جدید.
+      <span class="faint">زمان فعال اندازه‌گیری نمی‌شود؛ این هدف راهنمای توست، نه زمان‌سنج.</span>
+    </p>
+    <div class="stat-strip">
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="chart" size=20 %}</div>
+        <h3>فعالیت امروز</h3>
+        <p class="stat-value">{{ today.attempts|fa_number }} <span>پاسخ</span></p>
+        <p class="muted">{{ today.observations|fa_number }} مشاهده · {{ today.sessions|fa_number }} جلسهٔ تمام‌شده</p>
+        <a href="{% url 'curriculum:progress' %}" class="text-link">دیدن پیشرفت</a>
+      </article>
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="repeat" size=20 %}</div>
+        <h3>مرور موعددار</h3>
+        <p class="stat-value">{{ due_count|fa_number }} <span>کارت</span></p>
+        <p class="muted">{% if due_count %}{{ production_count|fa_number }} کارت تولیدی در صف{% else %}کارت موعدداری برای امروز نداری{% endif %}</p>
+        <a href="{% url 'reviews:queue' %}" class="text-link">صف مرور</a>
+      </article>
+      <article class="stat-card">
+        <div class="stat-icon">{% include "partials/icon.html" with name="target" size=20 %}</div>
+        <h3>روزهای پیوسته</h3>
+        <p class="stat-value">{{ streak|fa_number }} <span>روز</span></p>
+        <p class="muted">{% if streak_active_today %}امروز فعالیت آموزشی ثبت شده{% elif streak %}امروز هنوز فعالیتی ثبت نشده{% else %}با اولین فعالیت، زنجیره شروع می‌شود{% endif %}</p>
+        <a href="{% url 'curriculum:progress' %}" class="text-link">جزئیات پیشرفت</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="card page-section" aria-labelledby="today-checklist-title">
+    <div class="section-heading">
+      <h2 id="today-checklist-title">چک‌لیست امروز</h2>
+      <span class="muted">قدم‌های کوچک، بدون عجله</span>
+    </div>
+    <ul class="check-list">
+      <li class="check-row">
+        <span class="check-mark {% if due_count %}is-ready{% endif %}" aria-hidden="true">{% include "partials/icon.html" with name="check" size=18 %}</span>
+        <div class="check-copy">
+          <h3>مرور موعددار</h3>
+          <p class="muted">{% if due_count %}{{ due_count|fa_number }} کارت آمادهٔ مرور است{% else %}امروز مرور موعدداری نداری{% endif %}</p>
+        </div>
+        <a href="{% url 'reviews:queue' %}" class="btn btn-secondary btn-sm">{% if due_count %}شروع مرور{% else %}دیدن صف{% endif %}</a>
+      </li>
+      <li class="check-row">
+        <span class="check-mark {% if open_mistakes %}is-ready{% endif %}" aria-hidden="true">{% include "partials/icon.html" with name="check" size=18 %}</span>
+        <div class="check-copy">
+          <h3>اشتباهات باز</h3>
+          <p class="muted">{% if open_mistakes %}{{ open_mistakes|fa_number }} خطا برای تمرین ترمیمی آماده است{% else %}خطای باز برای ترمیم نداری{% endif %}</p>
+        </div>
+        <a href="{% url 'mistakes:list' %}" class="btn btn-secondary btn-sm">دفترچهٔ اشتباهات</a>
+      </li>
+      <li class="check-row">
+        <span class="check-mark {% if active_session %}is-ready{% endif %}" aria-hidden="true">{% include "partials/icon.html" with name="check" size=18 %}</span>
+        <div class="check-copy">
+          <h3>{% if active_session %}ادامهٔ درس{% else %}درس پیشنهادی{% endif %}</h3>
+          <p class="muted">{% if active_session %}{{ active_session.lesson.title_fa|default:"جلسهٔ مرور یا ترمیم" }}{% elif suggested_lesson %}{{ suggested_lesson.title_fa }}{% else %}هنوز درسی منتشر نشده{% endif %}</p>
+        </div>
+        {% if active_session %}
+          <a href="{% url 'learning:runner' active_session.id %}" class="btn btn-secondary btn-sm">ادامه</a>
+        {% elif suggested_lesson %}
+          <a href="{% url 'curriculum:lesson_detail' suggested_lesson.slug %}" class="btn btn-secondary btn-sm">دیدن درس</a>
+        {% else %}
+          <a href="{% url 'curriculum:courses' %}" class="btn btn-secondary btn-sm">مسیرها</a>
+        {% endif %}
+      </li>
+    </ul>
+  </section>
+
+  {% if starten_lessons %}
+    <section class="page-section" aria-labelledby="starten-nights-title">
+      <div class="section-heading">
+        <h2 id="starten-nights-title">Starten Wir A1 — مسیر شبانه</h2>
+        <a href="{% url 'curriculum:starten_path' %}" class="text-link">نقشهٔ کامل A1</a>
+        <span class="badge badge-brand">۵ شب برای هر Lektion</span>
+      </div>
+      {% for lesson in starten_lessons %}
+        <article class="card page-section">
+          <h3>{{ lesson.title_fa }} <span class="de muted" lang="de">{{ lesson.title_de }}</span></h3>
+          {% if lesson.summary_fa %}<p class="text-sm muted">{{ lesson.summary_fa }}</p>{% endif %}
+          <div class="lesson-grid mt-3">
+            {% for night in lesson.nights.all %}
+              <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm w-full text-start">
+                  شب {{ night.number|fa_number }} · {{ night.title_fa }}
+                  <span class="text-xs faint">({{ night.estimated_minutes|fa_number }} دقیقه)</span>
+                  <span class="badge {% if night.progress_state == 'completed' %}badge-success{% elif night.progress_state == 'active' or night.progress_state == 'paused' %}badge-brand{% endif %}">{{ night.progress_label }}</span>
+                </button>
+              </form>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if lessons %}
+    <section class="page-section" aria-labelledby="today-lessons-title">
+      <div class="section-heading">
+        <h2 id="today-lessons-title">درس‌های منتشرشده</h2>
+        <a href="{% url 'curriculum:courses' %}" class="text-link">همهٔ درس‌ها</a>
+      </div>
+      <div class="lesson-grid">
+        {% for lesson in lessons|slice:":4" %}
+          <article class="lesson-card">
+            <div class="lesson-card-head">
+              <span class="badge badge-brand">{{ lesson.level }}</span>
+              {% if lesson.id in completed_lesson_ids %}
+                <span class="badge badge-success">{% include "partials/icon.html" with name="check" size=16 %}انجام‌شده</span>
+              {% else %}
+                <span class="badge">شروعنشده</span>
+              {% endif %}
+            </div>
+            <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+            <p class="de muted" lang="de">{{ lesson.title_de }}</p>
+            <p class="lesson-meta">{% include "partials/icon.html" with name="clock" size=16 %}حدود {{ lesson.estimated_minutes|fa_number }} دقیقه</p>
+            <div class="lesson-card-footer">
+              <a href="{% url 'curriculum:lesson_detail' lesson.slug %}" class="text-link">جزئیات</a>
+              <form method="post" action="{% url 'curriculum:lesson_start' lesson.slug %}" data-ajax-form data-api="{% url 'api:session_start' %}">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="lesson">
+                <input type="hidden" name="lesson" value="{{ lesson.slug }}">
+                <button type="submit" class="btn btn-secondary btn-sm" aria-label="{% if lesson.id in completed_lesson_ids %}تکرار درس{% else %}شروع درس{% endif %} {{ lesson.title_fa }}">{% if lesson.id in completed_lesson_ids %}تکرار{% else %}شروع{% endif %}</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>

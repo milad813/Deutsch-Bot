@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}دسترسی مجاز نیست{% endblock %}
+{% block content %}
+<div class="card max-w-md mx-auto mt-8 text-center error-card">
+  <div class="error-icon" aria-hidden="true">{% include "partials/icon.html" with name="lock" size=24 %}</div>
+  <h1 class="text-xl font-bold mb-2">اجازهٔ دسترسی به این بخش را نداری.</h1>
+  <a href="{% url 'curriculum:today' %}" class="btn btn-primary mt-4">بازگشت به امروز</a>
+</div>
+{% endblock %}
