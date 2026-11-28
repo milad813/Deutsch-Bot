@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}مدیریت محتوا{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">مدیریت</p>
+      <h1>ابزارهای محتوا و اتصال‌ها</h1>
+      <p class="muted">این بخش برای مدیر/ویرایشگر است و در مسیر یادگیرنده نمایش داده نمی‌شود.</p>
+    </div>
+  </header>
+
+  <section class="card mt-3">
+    <h2 class="section-title mb-3">{% include "partials/icon.html" with name="book" size=20 %}واژه‌نامه و محتوا</h2>
+    <div class="flex flex-wrap gap-3">
+      <a href="{% url 'content:manage_list' %}" class="btn btn-secondary">مدیریت واژه‌ها</a>
+      <a href="{% url 'content:import_csv' %}" class="btn btn-ghost">ورود CSV</a>
+      <a href="{% url 'content:export_csv' %}" class="btn btn-ghost">خروجی CSV</a>
+      <a href="{% url 'transcripts' %}" class="btn btn-ghost">بازبینی رونوشت‌ها</a>
+    </div>
+  </section>
+
+  {% if user.is_admin_role %}
+    <section class="card mt-4">
+      <h2 class="section-title mb-3">{% include "partials/icon.html" with name="lightbulb" size=20 %}هوش مصنوعی</h2>
+      <p class="text-sm muted mb-3">اتصال OpenAI-compatible، مدل سریع/عمیق و سهمیهٔ روزانه.</p>
+      <a href="{% url 'ai_settings' %}" class="btn btn-secondary">تنظیمات AI</a>
+    </section>
+  {% endif %}
+
+  <section class="card mt-4">
+    <h2 class="section-title mb-3">{% include "partials/icon.html" with name="list" size=20 %}دادهٔ من</h2>
+    <p class="text-sm muted mb-3">خروجی JSON شامل تلاش‌ها، اشتباهات، کارت‌های مرور و تمرین‌های گفتاری است.</p>
+    <a href="{% url 'settings_export' %}" class="btn btn-secondary" download>دریافت دادهٔ من</a>
+  </section>
+
+  <a href="{% url 'settings' %}" class="text-link mt-4 inline-flex">بازگشت به تنظیمات</a>
+</div>
+{% endblock %}

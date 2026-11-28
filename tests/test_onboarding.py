@@ -1,55 +1,34 @@
-"""First-run onboarding: goal/timezone setup before the Today page."""
+"""Onboarding was removed: a new session lands on Today and settings stay one click away."""
 import pytest
 from django.urls import reverse
 
-from apps.accounts.models import User
+from apps.accounts.models import Role
 
 pytestmark = pytest.mark.django_db
 
 
-def test_login_sends_a_new_user_to_onboarding(client, user):
+def test_login_sends_a_new_user_to_today(client, user):
     response = client.post(
         reverse("accounts:login"), {"username": user.username, "password": "test-pass-123"}
     )
     assert response.status_code == 302
-    assert response.url == reverse("accounts:onboarding")
-
-
-def test_onboarding_requires_login(client):
-    response = client.get(reverse("accounts:onboarding"))
-    assert response.status_code == 302
-    assert "/accounts/login/" in response.url
-
-
-def test_onboarding_saves_goals_and_marks_the_user(client, user):
-    client.force_login(user)
-    response = client.post(
-        reverse("accounts:onboarding"),
-        {
-            "display_name": "Learner",
-            "timezone": "Asia/Tehran",
-            "daily_goal_minutes": 20,
-            "daily_goal_new_words": 6,
-        },
-    )
-    assert response.status_code == 302
     assert response.url == reverse("curriculum:today")
-    user.refresh_from_db()
-    assert user.has_onboarded is True
-    assert user.daily_goal_new_words == 6
 
 
-def test_onboarding_can_be_skipped(client, user):
+def test_old_onboarding_route_is_gone(client):
+    assert client.get("/accounts/onboarding/").status_code == 404
+
+
+def test_manage_page_requires_content_permission(client, user):
     client.force_login(user)
-    response = client.post(reverse("accounts:onboarding"), {"skip": "1"})
-    assert response.status_code == 302
-    user.refresh_from_db()
-    assert user.has_onboarded is True
+    response = client.get(reverse("manage"))
+    assert response.status_code == 403
 
 
-def test_onboarded_user_is_sent_to_today(client, user):
-    User.objects.filter(pk=user.pk).update(has_onboarded=True)
+def test_admin_can_open_manage_page(client, user):
+    user.role = Role.ADMIN
+    user.save(update_fields=["role"])
     client.force_login(user)
-    response = client.get(reverse("accounts:onboarding"))
-    assert response.status_code == 302
-    assert response.url == reverse("curriculum:today")
+    response = client.get(reverse("manage"))
+    assert response.status_code == 200
+    assert "مدیریت محتوا" in response.content.decode("utf-8")

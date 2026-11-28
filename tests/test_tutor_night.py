@@ -6,6 +6,7 @@ import pytest
 from django.core.management import call_command
 
 from apps.curriculum.models import Lesson, LessonBeat
+from apps.curriculum.selectors import completed_lesson_ids, today_data
 from apps.learning import services
 from apps.learning.models import ActivityKind, LearningSession
 from apps.learning.tutor import start_night_session
@@ -93,16 +94,13 @@ def test_night_composition_and_resume(user, starten_lesson):
     assert session.time_budget_minutes == 60
     kinds = [activity.kind for activity in session.activities.order_by("order")]
     assert kinds == [
-        ActivityKind.OBJECTIVES_INTRO,
         ActivityKind.TEACH_CARD,
         ActivityKind.DIALOG_READING,
         ActivityKind.EXERCISE,
-        ActivityKind.TEACH_CARD,
         ActivityKind.SUMMARY,
     ]
-    resumed, created_again = start_night_session(user=user, lesson=starten_lesson, night_number=2)
-    assert created_again is False
-    assert resumed.id == session.id
+    with pytest.raises(services.ConflictError):
+        start_night_session(user=user, lesson=starten_lesson, night_number=2)
 
 
 @pytest.mark.django_db
@@ -124,18 +122,17 @@ def test_teach_card_observation_advances(user, starten_lesson):
     session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
     services.observe_activity(user=user, session_id=session.id, order=0)
     session.refresh_from_db()
-    assert session.current_activity.kind == ActivityKind.TEACH_CARD
+    assert session.current_activity.kind == ActivityKind.DIALOG_READING
     services.observe_activity(user=user, session_id=session.id, order=1)
     session.refresh_from_db()
-    assert session.current_activity.kind == ActivityKind.DIALOG_READING
+    assert session.current_activity.kind == ActivityKind.EXERCISE
 
 
 @pytest.mark.django_db
 def test_session_is_one_open_session_per_lesson(user, starten_lesson):
     first, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
-    second, created = start_night_session(user=user, lesson=starten_lesson, night_number=5)
-    assert created is False
-    assert second.id == first.id
+    with pytest.raises(services.ConflictError):
+        start_night_session(user=user, lesson=starten_lesson, night_number=5)
     assert LearningSession.objects.filter(user=user, lesson=starten_lesson).count() == 1
 
 
@@ -154,8 +151,9 @@ def test_start_night_view_redirects_to_runner(client, user, starten_lesson):
 def test_today_lists_starten_nights(client, user, starten_lesson):
     client.force_login(user)
     body = client.get("/today/").content.decode("utf-8")
-    assert "Starten Wir A1 — مسیر شبانه" in body
-    assert "شب ۱" in body
+    assert "امشب" in body
+    assert "شروع شب" in body
+    assert "نقشهٔ کامل A1" in body
 
 
 @pytest.mark.django_db
@@ -168,17 +166,100 @@ def test_lesson_start_delegates_to_the_next_night(user, starten_lesson):
 
 
 @pytest.mark.django_db
+def test_snapshot_exposes_night_time_and_position(user, starten_lesson):
+    session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
+    snapshot = services.get_snapshot(user=user, session_id=session.id)
+    data = snapshot["session"]
+    assert data["night_number"] == 1
+    assert data["night_title_fa"]
+    assert data["activity_index"] == 1
+    assert data["activity_total"] == 4
+    assert data["estimated_remaining_minutes"] > 0
+    assert data["stage_label_fa"] == "آموزش"
+
+
+@pytest.mark.django_db
+def test_runner_marks_ready_exercise_for_autopresent(client, user, starten_lesson):
+    session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
+    services.observe_activity(user=user, session_id=session.id, order=0)
+    services.observe_activity(user=user, session_id=session.id, order=1)
+    client.force_login(user)
+    html = client.get(f"/learn/sessions/{session.id}/").content.decode()
+    assert "data-autopresent" in html
+    assert "شب ۱ از ۵" in html
+
+
+@pytest.mark.django_db
+def test_feedback_uses_one_advance_action(client, user, starten_lesson):
+    session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
+    services.observe_activity(user=user, session_id=session.id, order=0)
+    services.observe_activity(user=user, session_id=session.id, order=1)
+    presentation = services.present_activity(user=user, session_id=session.id, order=2)
+    services.submit_attempt(
+        user=user,
+        session_id=session.id,
+        order=2,
+        presentation_id=str(presentation.id),
+        idempotency_key=uuid.uuid4().hex,
+        answer={"type": "text", "value": "bin"},
+    )
+    client.force_login(user)
+    html = client.get(f"/learn/sessions/{session.id}/").content.decode()
+    assert "درست" in html
+    assert "بعدی" in html
+    assert html.count(f'action="/learn/sessions/{session.id}/advance/"') == 1
+
+
+@pytest.mark.django_db
+def test_summary_offers_the_next_night(client, user, starten_lesson):
+    session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
+    services.finish(user=user, session_id=session.id, force=True)
+    client.force_login(user)
+    html = client.get(f"/learn/sessions/{session.id}/").content.decode()
+    assert "شب ۱ از ۵ تمام شد" in html
+    assert "ادامه به شب ۲" in html
+    assert "امشب یاد گرفتی" in html
+
+
+@pytest.mark.django_db
+def test_four_nights_do_not_complete_the_lesson(user, starten_lesson):
+    for night_number in range(1, 5):
+        LearningSession.objects.create(
+            user=user,
+            lesson=starten_lesson,
+            mode="lesson",
+            state="completed",
+            night_number=night_number,
+        )
+    assert starten_lesson.id not in completed_lesson_ids(user)
+    data = today_data(user)
+    assert data["next_night"]["night_number"] == 5
+    assert data["next_night"]["completed_nights"] == 4
+
+    LearningSession.objects.create(
+        user=user,
+        lesson=starten_lesson,
+        mode="lesson",
+        state="completed",
+        night_number=5,
+    )
+    assert starten_lesson.id in completed_lesson_ids(user)
+    with pytest.raises(services.InvalidError):
+        services.start_lesson_session(user=user, lesson=starten_lesson)
+
+
+@pytest.mark.django_db
 def test_finishing_night_schedules_review_cards(user, starten_lesson):
     from apps.reviews.models import ReviewCard
 
     session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
-    for order in (0, 1, 2):
+    for order in (0, 1):
         services.observe_activity(user=user, session_id=session.id, order=order)
-    presentation = services.present_activity(user=user, session_id=session.id, order=3)
+    presentation = services.present_activity(user=user, session_id=session.id, order=2)
     services.submit_attempt(
         user=user,
         session_id=session.id,
-        order=3,
+        order=2,
         presentation_id=str(presentation.id),
         idempotency_key=uuid.uuid4().hex,
         answer={"type": "text", "value": "bin"},

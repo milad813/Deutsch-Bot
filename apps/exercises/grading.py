@@ -27,6 +27,7 @@ CORRECT_ASSISTED = "correct_assisted"
 PARTIALLY_CORRECT = "partially_correct"
 INCORRECT = "incorrect"
 REVEALED = "revealed"
+PENDING_EVALUATION = "pending_evaluation"
 
 ARTICLES = {"der", "die", "das"}
 
@@ -89,7 +90,9 @@ def grade_with_policy(answer: dict, policy: dict, help_flags: dict | None = None
     if flags.get("revealed") and _answer_is_empty(answer):
         # «نمی‌دانم — نمایش پاسخ»: no empty-answer error, recorded as revealed.
         return _revealed_outcome(policy)
-    if kind == "text":
+    if kind == "text" and policy.get("free_text"):
+        outcome = _grade_free_writing(answer, policy)
+    elif kind == "text":
         outcome = _grade_text(answer, policy)
     elif kind == "option":
         outcome = _grade_inline_option(answer, policy)
@@ -156,6 +159,8 @@ def grade(revision, answer: dict, help_flags: dict | None = None, variant_index:
         outcome = _grade_option(revision, answer, policy)
     elif kind == "token_order":
         outcome = _grade_token_order(answer, policy)
+    elif kind == "text" and policy.get("free_text"):
+        outcome = _grade_free_writing(answer, policy)
     elif kind == "text":
         outcome = _grade_text(answer, policy)
     else:
@@ -222,6 +227,39 @@ def _grade_token_order(answer: dict, policy: dict) -> GradingOutcome:
 
 
 # -------------------------------------------------------------------- text
+
+
+def _grade_free_writing(answer: dict, policy: dict) -> GradingOutcome:
+    """Record an open writing attempt without pretending it is auto-graded.
+
+    The learner gets deterministic word-count/checklist feedback and a model
+    answer after submitting; a human or optional AI review can happen later.
+    This result must not feed FSRS or the mistakes notebook.
+    """
+    text = str(answer.get("value", "")).strip()
+    if not text:
+        raise ValueError("نوشته خالی است.")
+    words = len(text.split())
+    min_words = int(policy.get("min_words") or 0)
+    checklist = [str(item) for item in (policy.get("checklist_fa") or []) if str(item).strip()]
+    if min_words and words < min_words:
+        body = f"نوشته ثبت شد، اما کوتاه‌تر از حداقل {min_words} واژه است ({words} واژه)."
+    else:
+        body = "نوشته ثبت شد. آن را با چک‌لیست و نمونهٔ پاسخ مقایسه کن."
+    if checklist:
+        body += " چک‌لیست: " + "؛ ".join(checklist)
+    return GradingOutcome(
+        PENDING_EVALUATION,
+        (Dimension("writing", NOT_ASSESSED, "ارزیابی آزاد؛ نمرهٔ خودکار ندارد."),),
+        {
+            "title_fa": "نوشته ثبت شد.",
+            "body_fa": body,
+            "model_de": policy.get("model_de", ""),
+            "checklist_fa": checklist,
+            "word_count": words,
+            "min_words": min_words,
+        },
+    )
 
 
 def _text_key(value: str, policy: dict) -> str:

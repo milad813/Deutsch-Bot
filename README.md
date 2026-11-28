@@ -102,6 +102,26 @@ copy .env.example .env    # مقادیر پیش‌فرض برای محلی کا�
 `seed_reference_lesson --with-demo-user` گذرواژهٔ تصادفی می‌سازد و در همان اجرا چاپ می‌کند.
 این حساب فقط برای محیط توسعه است.
 
+## مسیر خصوصی Starten Wir A1
+
+برای انتشار نسخهٔ ۶۰شبه، ۱۲ بستهٔ اصلی، رسانه‌های خصوصی و رونوشت‌های
+مربوط به نسخهٔ ۲۰۲۲ کتاب را آماده کن. فایل‌های کتاب و رونوشت بیرون از Git
+می‌مانند. [رونوشت رسمی Kursbuch](https://www.hueber.de/media/36/Starten_wir_A1_Transkriptionen_KB.pdf)
+
+```powershell
+# ساخت JSON خصوصی یک بار، با پایتونی که pdfplumber دارد
+# اگر صوت‌های شخصی هنوز در media نیستند، SOURCE را در اسکریپت با پوشهٔ کتاب هماهنگ کن
+.venv/Scripts/python scripts/import_starten_a1_media.py
+python scripts/import_starten_a1_self_study_transcripts.py path/to/course-transcripts.pdf content_packs/starten_a1/self_study_transcripts.json
+.venv/Scripts/python manage.py migrate
+.venv/Scripts/python manage.py content_coverage --self-study --strict
+.venv/Scripts/python manage.py seed_tutor_pack --self-study-root content_packs/starten_a1 --dry-run --strict-media
+.venv/Scripts/python manage.py seed_tutor_pack --self-study-root content_packs/starten_a1 --strict-media
+```
+
+دستور آخر ۱۲ درس را با هم منتشر و واژه‌های کتاب را به شب‌ها وصل می‌کند.
+برای مسیر بازطراحی‌شده همین دستور گروهی را هنگام به‌روزرسانی بسته‌ها اجرا کن.
+
 ## تست‌ها
 
 تست‌ها روی PostgreSQL واقعی اجرا می‌شوند (pytest-django دیتابیس `test_deutsch` می‌سازد):

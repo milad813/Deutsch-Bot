@@ -3,6 +3,7 @@ import pytest
 from django.urls import reverse
 
 from apps.curriculum.models import Course, LessonBeat, LessonNight, Unit
+from apps.exercises.models import LessonExercise
 from apps.learning import services
 from apps.learning.tutor import start_a1_exam
 from apps.reviews.models import ReviewCard
@@ -20,6 +21,9 @@ def test_a1_exam_uses_assessment_and_schedules_no_cards(user, lesson):
         lesson=lesson, number=5, title_fa="آزمون", estimated_minutes=60
     )
     exercise = lesson.exercises.first().exercise
+    LessonExercise.objects.filter(lesson=lesson, exercise=exercise).update(
+        stage=LessonExercise.Stage.ASSESSMENT
+    )
     LessonBeat.objects.create(
         night=night,
         order=1,
@@ -32,7 +36,10 @@ def test_a1_exam_uses_assessment_and_schedules_no_cards(user, lesson):
     session, created = start_a1_exam(user=user)
     assert created is True
     kinds = list(session.activities.order_by("order").values_list("kind", flat=True))
-    assert kinds == ["teach_card", "assessment_item", "summary"]
+    assert kinds[0] == "teach_card"
+    assert kinds[-1] == "summary"
+    assert "assessment_item" in kinds
+    assert set(kinds[1:-1]) == {"assessment_item"}
 
     services.finish(user=user, session_id=session.id, force=True)
     assert ReviewCard.objects.filter(user=user).count() == 0

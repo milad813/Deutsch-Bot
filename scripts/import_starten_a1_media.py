@@ -5,6 +5,7 @@ Personal use only: book audio is never committed. Run from the repo root:
 """
 import os
 import shutil
+import sys
 from pathlib import Path
 
 SOURCE = Path(r"D:\Deutsch\Starten wir\A1\Bücher")
@@ -93,7 +94,14 @@ TRACKS = [
 
 def main() -> int:
     copied, skipped = 0, 0
-    for book, relative, target in TRACKS:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from apps.curriculum.content.a1_audio import WORKBOOK_TRACKS
+
+    workbook_tracks = [
+        ("Arbeitsbuch", f"Lek {lesson}/{original}", f"starten_a1/ab/l{lesson:02d}/{output}")
+        for (lesson, _), (_, original, output) in WORKBOOK_TRACKS.items()
+    ]
+    for book, relative, target in [*TRACKS, *workbook_tracks]:
         source = SOURCE / book / "Audio" / relative
         destination = DEST / target
         if not source.exists():

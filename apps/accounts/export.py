@@ -1,7 +1,7 @@
 """Personal data export (spec 21.1) — only the requesting user's rows."""
 from django.utils import timezone
 
-from apps.learning.models import ActivityEvent, Attempt, LearningSession
+from apps.learning.models import ActivityEvent, Attempt, GoetheSampleResult, LearningSession
 from apps.mistakes.models import ErrorCluster, ErrorInstance
 from apps.reviews.models import ReviewCard, ReviewEvent
 from apps.speaking.models import SpeakingAttempt
@@ -82,6 +82,9 @@ def build_export(user) -> dict:
         .order_by("created_at")
         .values("id", "task__slug", "task__title_fa", "asset_id", "note", "self_rating", "checklist", "created_at")
     )
+    goethe_sample = GoetheSampleResult.objects.filter(user=user).values(
+        "listening", "reading", "writing", "speaking", "everyday_tasks", "updated_at",
+    ).first()
     consents = list(
         user.consents.values("kind", "granted", "source", "created_at", "revoked_at")
     )
@@ -108,5 +111,6 @@ def build_export(user) -> dict:
         "review_events": events,
         "activity_events": activity_events,
         "speaking_attempts": speaking,
+        "goethe_sample": goethe_sample,
         "consents": consents,
     }

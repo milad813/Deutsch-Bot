@@ -51,11 +51,42 @@ def _first_sense(lexeme):
     return senses[0] if senses else None
 
 
-def completed_lesson_ids(user):
-    return set(
-        LearningSession.objects.filter(user=user, mode=SessionMode.LESSON, state=SessionState.COMPLETED)
-        .values_list("lesson_id", flat=True).distinct()
+def completed_nights(user) -> dict:
+    rows = (
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+        )
+        .values_list("lesson_id", "night_number")
+        .distinct()
     )
+    result: dict = {}
+    for lesson_id, night_number in rows:
+        result.setdefault(lesson_id, set()).add(night_number)
+    return result
+
+
+def completed_lesson_ids(user):
+    nights = completed_nights(user)
+    totals = dict(
+        LessonNight.objects.values_list("lesson_id").annotate(total=Count("id"))
+    )
+    completed = {
+        lesson_id
+        for lesson_id, done in nights.items()
+        if totals.get(lesson_id) and len(done) >= totals[lesson_id]
+    }
+    completed.update(
+        LearningSession.objects.filter(
+            user=user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=True,
+        ).values_list("lesson_id", flat=True)
+    )
+    return completed
 
 
 def today_data(user):
@@ -93,6 +124,38 @@ def today_data(user):
                 state = night_states.get((lesson.id, night.number), "")
                 night.progress_state = state
                 night.progress_label = _NIGHT_STATE_LABELS.get(state, "شروع‌نشده")
+    night_map = completed_nights(user)
+    path_total = sum(len(lesson.nights.all()) for lesson in starten_lessons)
+    path_done = sum(
+        night.number in night_map.get(lesson.id, ())
+        for lesson in starten_lessons for night in lesson.nights.all()
+    )
+    next_lesson = None
+    next_night = None
+    for lesson in starten_lessons:
+        done = night_map.get(lesson.id, set())
+        for night in sorted(lesson.nights.all(), key=lambda row: row.number):
+            if night.number not in done:
+                next_lesson, next_night = lesson, night
+                break
+        if next_night is not None:
+            break
+    next_night_payload = None
+    if next_lesson is not None and next_night is not None:
+        nights = list(next_lesson.nights.all())
+        next_night_payload = {
+            "lesson": next_lesson,
+            "night": next_night,
+            "lesson_number": next_lesson.unit.order,
+            "night_number": next_night.number,
+            "title_fa": next_night.title_fa,
+            "title_de": next_night.title_de,
+            "focus_fa": next_night.focus_fa,
+            "goal_fa": next_night.summary_fa,
+            "minutes": next_night.estimated_minutes,
+            "completed_nights": len(night_map.get(next_lesson.id, set())),
+            "total_nights": len(nights),
+        }
     completed = completed_lesson_ids(user)
     suggested_lesson = next((lesson for lesson in lessons if lesson.id not in completed), lessons[0] if lessons else None)
     suggested_objectives = []
@@ -109,8 +172,17 @@ def today_data(user):
     )
     activity_number = active_session.current_activity.order + 1 if active_session and active_session.current_activity else 0
     activity_total = active_session.activity_count if active_session else 0
+    active_night = None
+    if active_session and active_session.night_number:
+        active_lesson = next((lesson for lesson in starten_lessons if lesson.id == active_session.lesson_id), None)
+        if active_lesson:
+            active_night = next(
+                (night for night in active_lesson.nights.all() if night.number == active_session.night_number),
+                None,
+            )
     return {
         "active_session": active_session,
+        "active_night": active_night,
         "active_activity_number": activity_number,
         "active_activity_total": activity_total,
         "active_progress_percent": round(100 * (activity_number - 1) / activity_total) if activity_total and activity_number else 0,
@@ -118,8 +190,12 @@ def today_data(user):
         "production_count": due_counts["production"],
         "lessons": lessons,
         "starten_lessons": starten_lessons,
+        "path_total": path_total,
+        "path_done": path_done,
+        "path_percent": round(100 * path_done / path_total) if path_total else 0,
         "suggested_lesson": suggested_lesson,
         "suggested_objectives": suggested_objectives,
+        "next_night": next_night_payload,
         "completed_lesson_ids": completed,
         "open_mistakes": mistake_services.active_errors(user).count(),
         "streak": streak(user, dates=dates),
@@ -251,8 +327,11 @@ def starten_path_data(user):
         .values_list("lesson_id", "night_number", "state")
     )
     states: dict[tuple, str] = {}
+    finished = set()
     for lesson_id, number, state in rows:
         states[(lesson_id, number)] = state
+        if state == SessionState.COMPLETED:
+            finished.add((lesson_id, number))
 
     total_nights = 0
     completed_nights = 0
@@ -264,8 +343,10 @@ def starten_path_data(user):
             state = states.get((lesson.id, night.number), "")
             night.progress_state = state
             night.progress_label = _NIGHT_STATE_LABELS.get(state, "شروع‌نشده")
-            night.is_done = state == SessionState.COMPLETED
+            night.is_done = (lesson.id, night.number) in finished
             night.is_active = state in {SessionState.ACTIVE, SessionState.PAUSED}
+            if night.is_done and not night.is_active:
+                night.progress_label = _NIGHT_STATE_LABELS[SessionState.COMPLETED]
             lesson.night_rows.append(night)
             total_nights += 1
             if night.is_done:
@@ -462,8 +543,15 @@ def lesson_detail_data(user, slug):
     existing_session = LearningSession.objects.filter(
         user=user, lesson=lesson, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
     ).first()
+    nights = list(lesson.nights.all())
+    done = completed_nights(user).get(lesson.id, ()) if nights else ()
+    for night in nights:
+        night.is_done = night.number in done
+        night.is_active = bool(existing_session and existing_session.night_number == night.number)
     return {
         "lesson": lesson,
+        "nights": nights,
+        "next_night": next((night for night in nights if not night.is_done), None),
         "objectives": objectives,
         "prerequisites": [p.required for p in lesson.prerequisites.select_related("required")],
         "key_vocab": vocab_items,

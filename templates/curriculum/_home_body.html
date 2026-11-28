@@ -1,39 +1,37 @@
-<section class="mt-6 mb-8">
-  <h1 class="text-2xl font-bold mb-3">تمرین روزانهٔ آلمانی، با توضیح فارسی</h1>
-  <p class="muted">
-    این وب‌اپ تو را از شناختن واژه به یادآوری مستقل، جمله‌سازی و انجام کارهای ارتباطی کوچک می‌رساند.
-    همراه کلاس یا کتاب طراحی شده است — ادعای جایگزینی مدرس یا گرفتن مدرک رسمی ندارد.
-  </p>
-  <ul class="mt-4 list-disc ps-6 muted">
-    <li>هر جلسه حدود ۱۵ دقیقه: مرور، ورودی، تمرین، تولید و بازخورد.</li>
-    <li>پاسخ‌های مستقل از پاسخ‌های با کمک جدا ثبت می‌شوند؛ آمار واقعی، نه نمایشی.</li>
-    <li>بدون نیاز به هیچ سرویس بیرونی، درس پایه کامل کار می‌کند.</li>
-  </ul>
-
-  <section class="mt-6" aria-labelledby="how-it-works">
-    <h2 id="how-it-works" class="font-bold mb-2">چطور کار می‌کند</h2>
-    <ol class="list-decimal ps-6 muted stack gap-2">
-      <li><strong>اول تمرین روز:</strong> یک درس کوتاه با واژه، گفت‌وگو و تمرین‌های هدایت‌شده.</li>
-      <li><strong>بعد مرور:</strong> واژه‌هایی که یاد گرفتی در روزهای بعد با فاصله برمی‌گردند تا فراموش نشوند.</li>
-      <li><strong>در آخر پیشرفت:</strong> پاسخ مستقل، خطاهای باز و زنجیرهٔ روزها را در «پیشرفت» می‌بینی؛ عدد ساختگی نداری.</li>
-    </ol>
-  </section>
-  {% if not user.is_authenticated %}
-    <div class="mt-5 flex gap-3">
-      <a href="{% url 'accounts:login' %}" class="btn btn-primary">ورود</a>
+<div class="public-home">
+  <section class="hero-action study-hero" aria-labelledby="public-title">
+    <div class="study-hero-copy">
+      <div class="study-hero-meta"><span lang="de" dir="ltr">DEUTSCH · A1</span></div>
+      <h1 id="public-title">آلمانی، شب‌به‌شب</h1>
+      <p class="study-hero-description">۶۰ جلسه با توضیح فارسی، فایل شنیداری، جمله‌سازی و مرور واژه‌ها.</p>
+      <p class="study-hero-detail">برای خودآموزی یا تمرین همراه کلاس.</p>
+      <div class="study-hero-actions">
+        {% if user.is_authenticated %}
+          <a href="{% url 'curriculum:today' %}" class="btn btn-primary">{% include "partials/icon.html" with name="arrow-left" size=20 %}رفتن به تمرین امروز</a>
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="btn btn-primary">{% include "partials/icon.html" with name="arrow-left" size=20 %}ورود و شروع تمرین</a>
+        {% endif %}
+        <button type="button" class="btn btn-secondary" data-open-install hidden>{% include "partials/icon.html" with name="download" size=19 %}نصب برنامه</button>
+      </div>
     </div>
+  </section>
+  <section class="dashboard-section" aria-labelledby="public-steps">
+    <h2 id="public-steps">چطور کار می‌کند؟</h2>
+    <ul class="public-steps">
+      <li class="card">{% include "partials/icon.html" with name="book" size=22 %}<strong>یادگیری در متن</strong><p class="muted">قاعده و واژه‌ها را در مثال، داستان و گفت‌وگو می‌بینی.</p></li>
+      <li class="card">{% include "partials/icon.html" with name="target" size=22 %}<strong>تمرین و بازخورد</strong><p class="muted">جواب خودت را می‌نویسی یا می‌گویی و دلیل پاسخ را می‌بینی.</p></li>
+      <li class="card">{% include "partials/icon.html" with name="repeat" size=22 %}<strong>مرور با فاصله</strong><p class="muted">واژه‌ها و خطاهای قبلی را در نوبت‌های بعد دوباره تمرین می‌کنی.</p></li>
+    </ul>
+  </section>
+  {% if sample_lesson %}
+    <section class="card page-section">
+      <h2 class="font-bold">نمونهٔ درس</h2>
+      <p>{{ sample_lesson.title_fa }} <bdi lang="de" class="muted">{{ sample_lesson.title_de }}</bdi></p>
+      {% if user.is_authenticated %}
+        <a href="{% url 'curriculum:lesson_detail' sample_lesson.slug %}" class="btn btn-secondary mt-3">دیدن نمونهٔ درس</a>
+      {% else %}
+        <p class="muted">با ورود به حساب، محتوای درس در دسترس است.</p>
+      {% endif %}
+    </section>
   {% endif %}
-</section>
-
-{% if sample_lesson %}
-<section class="card">
-  <h2 class="font-bold mb-2">نمونهٔ درس</h2>
-  <p class="mb-1">{{ sample_lesson.title_fa }} <span class="de muted" lang="de">{{ sample_lesson.title_de }}</span></p>
-  <p class="text-sm muted mb-4">سطح {{ sample_lesson.level }} · حدود {{ sample_lesson.estimated_minutes }} دقیقه</p>
-  {% if user.is_authenticated %}
-    <a href="{% url 'curriculum:lesson_detail' sample_lesson.slug %}" class="btn btn-secondary">دیدن درس</a>
-  {% else %}
-    <p class="text-sm muted">برای شروع، وارد شو.</p>
-  {% endif %}
-</section>
-{% endif %}
+</div>

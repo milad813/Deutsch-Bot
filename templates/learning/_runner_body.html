@@ -3,20 +3,25 @@
   {% with s=snapshot.session %}
   <header class="session-header">
     <div class="session-heading">
-      <a href="{% url 'curriculum:today' %}" class="session-exit" aria-label="بازگشت به امروز">
-        {% include "partials/icon.html" with name="home" size=18 %}
+      <a href="{% url 'curriculum:today' %}" class="session-exit" aria-label="بازگشت به امروز" title="بازگشت به امروز">
+        {% include "partials/icon.html" with name="home" size=20 %}
       </a>
       <div class="session-title-box">
-        <h1 class="session-title">{{ s.lesson_title_fa }}</h1>
+        <h1 class="session-title">{{ s.night_title_fa|default:s.lesson_title_fa }}</h1>
         <p class="session-meta">
-          <span>{{ s.stage_label_fa }}</span>
-          <span aria-hidden="true">·</span>
-          <span>مرحلهٔ {{ s.stage_position|fa_number }} از {{ s.stage_count|fa_number }}</span>
-          <span aria-hidden="true">·</span>
-          <span>{% widthratio s.progress_done s.progress_total 100 as progress_percent %}{{ progress_percent|fa_number }}٪</span>
+          <span>
+            {% if s.lesson_number %}Lektion {{ s.lesson_number|fa_number }} · {% endif %}
+            {% if s.night_number %}شب {{ s.night_number|fa_number }} از ۵{% elif not s.lesson_number %}{{ s.lesson_title_fa }}{% endif %}
+          </span>
+          <span class="badge badge-brand">{{ s.stage_label_fa }}</span>
+          <span>فعالیت {{ s.activity_index|fa_number }} از {{ s.activity_total|fa_number }} · ≈ {{ s.estimated_remaining_minutes|fa_number }} دقیقه</span>
         </p>
       </div>
-      <div class="session-controls" aria-label="کنترل‌های جلسه">
+      <details class="session-controls session-menu">
+        <summary class="btn btn-ghost btn-sm session-menu-toggle" aria-label="کنترل‌های جلسه">
+          {% include "partials/icon.html" with name="menu" size=18 %}<span class="control-label">کنترل</span>
+        </summary>
+        <div class="session-menu-body">
         {% if s.state == 'active' %}
           <form method="post" action="{% url 'learning:pause' s.id %}"
                 data-runner-form data-api="/api/v1/sessions/{{ s.id }}/pause/">
@@ -44,7 +49,8 @@
             </button>
           </form>
         {% endif %}
-      </div>
+        </div>
+      </details>
     </div>
     <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="{{ s.progress_total }}"
          aria-valuenow="{{ s.progress_done }}" aria-label="پیشرفت جلسه">
@@ -55,60 +61,86 @@
 
   <div class="session-layout">
     <div class="session-main">
-      {% if snapshot.summary %}
-        {% include "learning/partials/summary.html" with summary=snapshot.summary session_id=snapshot.session.id mode=snapshot.session.mode ai_available=ai_available %}
-      {% else %}
-        {% if snapshot.feedback %}
-          <div id="session-feedback" tabindex="-1" class="focus:outline-none">
-            {% if snapshot.current.exercise %}
-              {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id=snapshot.current.exercise.activity_id ai_available=ai_available skill=snapshot.current.exercise.skill assessment=snapshot.current.exercise.assessment %}
-            {% else %}
-              {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id="" ai_available=False skill="" assessment=False %}
-            {% endif %}
-          </div>
-        {% endif %}
-
-        {% if snapshot.current %}
-          {% if snapshot.current.kind == 'exercise' or snapshot.current.kind == 'assessment_item' %}
-            {% include "learning/partials/exercise.html" with data=snapshot.current.exercise order=snapshot.current.order session_id=snapshot.session.id idempotency_key=idempotency_key s_state=snapshot.session.state %}
-          {% elif snapshot.current.kind == 'review_warmup_item' %}
-            {% if snapshot.current.review_item %}
-              {% include "learning/partials/review_item.html" with session_id=snapshot.session.id data=snapshot.current.review_item order=snapshot.current.order idempotency_key=idempotency_key %}
-            {% else %}
-              <div class="card">
-                <p class="text-sm muted">این آیتم مرور در دسترس نیست و در پیشرفت جلسه ثبت شده است.</p>
-              </div>
-            {% endif %}
-          {% elif snapshot.current.kind == 'summary' %}
-            {% if snapshot.session.state == 'active' or snapshot.session.state == 'paused' %}
-              <div class="card text-center">
-                <span class="session-stage-mark mx-auto mb-3" aria-hidden="true">
-                  {% include "partials/icon.html" with name="check" size=22 %}
-                </span>
-                <p class="mb-4 text-lg font-semibold">به انتهای جلسه رسیدی</p>
-                <form method="post" action="{% url 'learning:finish' snapshot.session.id %}" class="action-bar"
-                      data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/finish/">
-                  {% csrf_token %}
-                  <input type="hidden" name="force" value="1">
-                  <button type="submit" class="btn btn-primary">پایان و جمع‌بندی</button>
-                </form>
-                <p class="text-xs faint mt-2">آیتم‌های بی‌پاسخ «بدون پاسخ» ثبت می‌شوند، نه غلط.</p>
-              </div>
-            {% endif %}
-          {% else %}
-            {% include "learning/partials/observation.html" with session_id=snapshot.session.id data=snapshot.current order=snapshot.current.order idempotency_key=idempotency_key %}
-          {% endif %}
-        {% else %}
-          <div class="card">
-            <p class="text-sm muted">فعالیتی برای نمایش نیست. برای جمع‌بندی، جلسه را پایان بده.</p>
-            <form method="post" action="{% url 'learning:finish' snapshot.session.id %}" class="action-bar mt-3"
-                  data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/finish/">
+      {% if snapshot.session.state == 'paused' %}
+        <div class="card text-center">
+          <span class="session-stage-mark mx-auto mb-3" aria-hidden="true">
+            {% include "partials/icon.html" with name="pause" size=22 %}
+          </span>
+          <p class="mb-1 text-lg font-semibold">جلسه متوقف است</p>
+          <p class="text-sm muted mb-4">برای ادامه، جلسه را بازیابی کن. پاسخ‌ها و پیشرفت حفظ شده‌اند.</p>
+          <div class="flex gap-2 justify-center flex-wrap">
+            <form method="post" action="{% url 'learning:resume' snapshot.session.id %}"
+                  data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/resume/">
               {% csrf_token %}
-              <input type="hidden" name="force" value="1">
-              <button type="submit" class="btn btn-primary">پایان و جمع‌بندی</button>
+              <button type="submit" class="btn btn-primary">
+                {% include "partials/icon.html" with name="play" size=18 %}بازیابی جلسه
+              </button>
+            </form>
+            <form method="post" action="{% url 'learning:cancel' snapshot.session.id %}"
+                  data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/cancel/">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost" data-confirm-two-step data-confirm-label="تأیید لغو">لغو جلسه</button>
             </form>
           </div>
+        </div>
+      {% elif snapshot.summary %}
+        {% include "learning/partials/summary.html" with summary=snapshot.summary session_id=snapshot.session.id mode=snapshot.session.mode ai_available=ai_available %}
+      {% elif snapshot.feedback %}
+        <div id="session-feedback" tabindex="-1" class="focus:outline-none">
+          {% if snapshot.current.exercise %}
+            {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id=snapshot.current.exercise.activity_id ai_available=ai_available skill=snapshot.current.exercise.skill assessment=snapshot.current.exercise.assessment %}
+          {% else %}
+            {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id="" ai_available=False skill="" assessment=False %}
+          {% endif %}
+        </div>
+        {% if snapshot.feedback.user_answer_text %}
+          <p class="text-sm mt-3">پاسخ تو <bdi>{{ snapshot.feedback.user_answer_text }}</bdi></p>
         {% endif %}
+        {% if snapshot.current.exercise %}
+          {% include "learning/partials/exercise.html" with data=snapshot.current.exercise order=snapshot.current.order session_id=snapshot.session.id %}
+        {% elif snapshot.current.review_item %}
+          {% include "learning/partials/review_item.html" with data=snapshot.current.review_item order=snapshot.current.order session_id=snapshot.session.id %}
+        {% endif %}
+      {% elif snapshot.current %}
+        {% if snapshot.current.kind == 'exercise' or snapshot.current.kind == 'assessment_item' %}
+          {% include "learning/partials/exercise.html" with data=snapshot.current.exercise order=snapshot.current.order session_id=snapshot.session.id idempotency_key=idempotency_key s_state=snapshot.session.state %}
+        {% elif snapshot.current.kind == 'review_warmup_item' %}
+          {% if snapshot.current.review_item %}
+            {% include "learning/partials/review_item.html" with session_id=snapshot.session.id data=snapshot.current.review_item order=snapshot.current.order idempotency_key=idempotency_key %}
+          {% else %}
+            <div class="card">
+              <p class="text-sm muted">این آیتم مرور در دسترس نیست و در پیشرفت جلسه ثبت شده است.</p>
+            </div>
+          {% endif %}
+        {% elif snapshot.current.kind == 'summary' %}
+          {% if snapshot.session.state == 'active' %}
+            <div class="card text-center">
+              <span class="session-stage-mark mx-auto mb-3" aria-hidden="true">
+                {% include "partials/icon.html" with name="check" size=22 %}
+              </span>
+              <p class="mb-4 text-lg font-semibold">به انتهای جلسه رسیدی</p>
+              <form method="post" action="{% url 'learning:finish' snapshot.session.id %}" class="action-bar"
+                    data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/finish/">
+                {% csrf_token %}
+                <input type="hidden" name="force" value="1">
+                <button type="submit" class="btn btn-primary">پایان و جمع‌بندی</button>
+              </form>
+              <p class="text-xs faint mt-2">آیتم‌های بی‌پاسخ «بدون پاسخ» ثبت می‌شوند، نه غلط.</p>
+            </div>
+          {% endif %}
+        {% else %}
+          {% include "learning/partials/observation.html" with session_id=snapshot.session.id data=snapshot.current order=snapshot.current.order idempotency_key=idempotency_key %}
+        {% endif %}
+      {% else %}
+        <div class="card">
+          <p class="text-sm muted">فعالیتی برای نمایش نیست. برای جمع‌بندی، جلسه را پایان بده.</p>
+          <form method="post" action="{% url 'learning:finish' snapshot.session.id %}" class="action-bar mt-3"
+                data-runner-form data-api="/api/v1/sessions/{{ snapshot.session.id }}/finish/">
+            {% csrf_token %}
+            <input type="hidden" name="force" value="1">
+            <button type="submit" class="btn btn-primary">پایان و جمع‌بندی</button>
+          </form>
+        </div>
       {% endif %}
     </div>
 
@@ -118,10 +150,10 @@
         {% if snapshot.session.stages %}
           <ol class="stage-timeline">
             {% for stage in snapshot.session.stages %}
-              <li class="stage-item{% if forloop.counter < snapshot.session.stage_position %} is-complete{% elif forloop.counter == snapshot.session.stage_position %} is-current{% endif %}"
+              <li class="stage-item{% if stage.key == snapshot.session.stage_key %} is-current{% elif stage.complete or not snapshot.session.night_number and forloop.counter < snapshot.session.stage_position %} is-complete{% endif %}"
                   {% if stage.key == snapshot.session.stage_key %}aria-current="step"{% endif %}>
                 <span class="stage-marker" aria-hidden="true">
-                  {% if forloop.counter < snapshot.session.stage_position %}
+                  {% if stage.complete or not snapshot.session.night_number and forloop.counter < snapshot.session.stage_position %}
                     {% include "partials/icon.html" with name="check" size=16 %}
                   {% elif stage.key == snapshot.session.stage_key %}
                     {% include "partials/icon.html" with name="target" size=16 %}
@@ -136,7 +168,6 @@
         {% else %}
           <p class="text-sm muted">هنوز مرحله‌ای برای این جلسه ثبت نشده است.</p>
         {% endif %}
-        <p class="text-xs faint mt-4">مراحل بر اساس فعالیت‌های همین جلسه ساخته می‌شوند.</p>
       </section>
     </aside>
   </div>

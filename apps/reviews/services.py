@@ -18,6 +18,7 @@ from .models import ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent, R
 from apps.learning.models import ResultCategory  # noqa: F401  (re-exported for callers)
 
 _POLICY = settings.REVIEW_SCHEDULER_POLICY
+NEW_CARDS_PER_NIGHT = 12
 
 
 def policy_label() -> str:
@@ -29,7 +30,9 @@ def _create_cards(user, targets, *, now, limit: int | None, start_now: bool) -> 
     created = 0
     new_items = 0
     seen: set[tuple[str, object]] = set()
-    for target_type, target_id in targets:
+    for target in targets:
+        target_type, target_id = target[0], target[1]
+        role = target[2] if len(target) > 2 else "target"
         if target_id is None or (target_type, target_id) in seen:
             continue
         seen.add((target_type, target_id))
@@ -37,7 +40,12 @@ def _create_cards(user, targets, *, now, limit: int | None, start_now: bool) -> 
             break
         due_at = now if start_now else fsrs_adapter.new_card_due(now=now)
         created_for_item = 0
-        for direction in (ReviewDirection.RECOGNITION, ReviewDirection.PRODUCTION):
+        directions = (
+            (ReviewDirection.RECOGNITION,)
+            if role == "recognition"
+            else (ReviewDirection.RECOGNITION, ReviewDirection.PRODUCTION)
+        )
+        for direction in directions:
             _, was_created = ReviewCard.objects.get_or_create(
                 user=user,
                 target_type=target_type,
@@ -76,9 +84,44 @@ def ensure_cards_for_lesson(user, lesson: Lesson, *, now=None, limit: int | None
             )
             if sense is None:
                 continue
-            targets.append((ReviewTargetType.SENSE, sense.id))
+            targets.append((ReviewTargetType.SENSE, sense.id, item.role))
         else:
-            targets.append((ReviewTargetType.PHRASE, item.phrase_id))
+            targets.append((ReviewTargetType.PHRASE, item.phrase_id, item.role))
+    return _create_cards(user, targets, now=now, limit=limit, start_now=False)
+
+
+def ensure_cards_for_night(
+    user, lesson: Lesson, night_number: int, *, now=None, limit: int | None = None
+) -> int:
+    """Create cards for the words taught in one Starten-Wir night.
+
+    Night-scoped links are the source of truth: a lesson may contain far more
+    words than one night can teach. Target words are created first so a tight
+    budget never hides the productive vocabulary behind recognition-only
+    words. Existing cards and due dates are preserved.
+    """
+    if not night_number:
+        return 0
+    now = now or timezone.now()
+    scoped = lesson.vocabulary.filter(night_number=night_number)
+    if not scoped.exists():
+        # Older/demo lessons predate night-scoped vocabulary links. Keep them
+        # usable without pretending unrelated words belong to this night.
+        scoped = lesson.vocabulary.filter(night_number__isnull=True)
+    items = scoped.select_related("lexeme", "phrase").order_by("order")
+    targets = []
+    for item in items:
+        if item.lexeme_id:
+            sense = (
+                item.lexeme.senses.filter(status="published").order_by("created_at").first()
+                or item.lexeme.senses.first()
+            )
+            if sense is None:
+                continue
+            targets.append((ReviewTargetType.SENSE, sense.id, item.role))
+        elif item.phrase_id:
+            targets.append((ReviewTargetType.PHRASE, item.phrase_id, item.role))
+    targets.sort(key=lambda target: target[2] == "recognition")
     return _create_cards(user, targets, now=now, limit=limit, start_now=False)
 
 

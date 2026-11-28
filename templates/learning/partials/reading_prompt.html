@@ -1,0 +1,37 @@
+{# Reading passage: visible beside the question so the learner never has to
+   navigate back to a previous activity to answer. #}
+{% if data.prompt.text_de %}
+  <section class="reading-passage soft rounded-lg p-3 mb-3" data-reading-passage>
+    <p class="text-xs muted mb-2">متن خواندنی</p>
+    <div class="reading-text de" lang="de" dir="ltr">{{ data.prompt.text_de|linebreaks }}</div>
+    {% if data.prompt.floor_plan %}
+      <figure class="mt-3">
+        <figcaption class="text-sm muted mb-2">پلان خانه</figcaption>
+        <dl class="grid grid-cols-2 gap-2 de" lang="de" dir="ltr">
+          {% for room in data.prompt.floor_plan %}
+            <div class="soft rounded-lg p-2">
+              <dt class="font-semibold">{{ room.label }}</dt>
+              <dd class="text-sm">{{ room.contents }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </figure>
+    {% endif %}
+    {% if data.prompt.glossary %}
+      <details class="mt-2">
+        <summary class="cursor-pointer text-sm link-brand">واژه‌نامهٔ متن</summary>
+        <ul class="mt-2 space-y-1 text-sm">
+          {% for item in data.prompt.glossary %}
+            <li><span class="de" lang="de">{{ item.de }}</span>{% if item.fa %} — <span class="muted">{{ item.fa }}</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+    {% if data.prompt.text_fa %}
+      <details class="mt-2">
+        <summary class="cursor-pointer text-sm link-brand">ترجمه (کمک)</summary>
+        <p class="text-sm muted mt-2">{{ data.prompt.text_fa|linebreaks }}</p>
+      </details>
+    {% endif %}
+  </section>
+{% endif %}

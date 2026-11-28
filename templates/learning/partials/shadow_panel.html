@@ -1,0 +1,11 @@
+<div class="shadow-panel soft rounded-lg p-3 mt-3" data-shadow-panel>
+  <p class="text-xs muted mb-2">گوش کن و تکرار کن — یک بار عادی، یک بار آهسته. بدون ضبط و بدون نمره.</p>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" class="btn btn-secondary btn-sm" data-speak="{{ text }}" data-speak-rate="1">
+      {% include "partials/icon.html" with name="volume" size=16 %}عادی
+    </button>
+    <button type="button" class="btn btn-ghost btn-sm" data-speak="{{ text }}" data-speak-rate="0.7">
+      {% include "partials/icon.html" with name="volume" size=16 %}آهسته
+    </button>
+  </div>
+</div>

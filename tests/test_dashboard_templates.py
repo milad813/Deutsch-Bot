@@ -20,16 +20,14 @@ def test_today_has_primary_action_and_status_strip(client, user, lesson, partial
     html = response.json()["data"]["html"] if partial else response.content.decode()
 
     assert "سلام، Learner" in html
-    assert "اقدام اصلی" in html or "شروع تمرین امروز" in html
-    assert "فعالیت امروز" in html
-    assert "مرور موعددار" in html
-    assert "چک‌لیست امروز" in html
+    assert "امشب" in html or "اقدام اصلی" in html
+    assert "کارت مرور" in html
+    assert "خطای باز" in html
+    assert "روز پیوسته" in html
+    assert "چک‌لیست امروز" not in html
     assert 'class="page-header"' in html
     assert 'class="hero-action' in html
-    assert 'class="stat-strip"' in html
-    assert 'class="check-list"' in html
-    assert 'class="lesson-grid"' in html
-    assert f'aria-label="شروع درس {lesson.title_fa}"' in html
+    assert 'class="stat-strip' in html
     assert 'data-nav-key="today"' in html
     assert f"datetime=\"{date.today().isoformat()}\"" in html or "<time" in html
 
@@ -43,7 +41,8 @@ def test_today_active_session_shows_activity_progress(client, user, lesson):
     assert response.status_code == 200
     html = response.content.decode()
     assert reverse("learning:runner", args=[session.id]) in html
-    assert "ادامهٔ جلسهٔ نیمه‌تمام" in html
+    assert "نیمه‌تمام" in html
+    assert "ادامهٔ جلسه" in html
     assert "فعالیت ۱ از" in html
     assert "progress-track" in html
     assert session.activities.count() > 0
@@ -59,8 +58,8 @@ def test_today_renders_active_flow_session_without_lesson(client, user, mode, pa
 
     assert response.status_code == 200
     html = response.json()["data"]["html"] if partial else response.content.decode()
-    assert "Review" in html
     assert "جلسهٔ مرور یا ترمیم" in html
+    assert "ادامهٔ جلسه" in html
 
 
 def test_today_empty_state_has_next_action(client, user):
@@ -138,7 +137,7 @@ def test_primary_partials_keep_page_structure(client, user, lesson, page):
     assert body["ok"] is True
     assert body["data"]["html"]
     if page == "today":
-        assert "فعالیت امروز" in body["data"]["html"]
+        assert "کارت مرور" in body["data"]["html"]
     elif page == "courses":
         assert "<details" in body["data"]["html"]
     else:

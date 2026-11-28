@@ -39,15 +39,17 @@ from apps.reviews.models import ReviewCard, ReviewDirection, ReviewTargetType
 MAX_WARMUP_ITEMS = 3
 
 _STAGE_LABELS = {
-    "warmup": "مرور",
+    "warmup": "مرور گرم",
     "review": "مرور",
+    "teach": "آموزش",
     "input": "ورودی",
+    "listening": "شنیدن",
     "practice": "تمرین",
     "production": "تولید",
     "assessment": "آزمون",
     "summary": "جمع‌بندی",
 }
-_PRODUCTION_KINDS = {"transform", "guided_production"}
+_PRODUCTION_KINDS = {"transform", "guided_production", "free_writing"}
 
 
 class ServiceError(Exception):
@@ -343,7 +345,9 @@ def start_lesson_session(*, user, lesson: Lesson, time_budget_minutes: int | Non
                 night_number__isnull=False,
             ).values_list("night_number", flat=True)
         )
-        next_night = next((number for number in range(1, 6) if number not in completed), 1)
+        next_night = next((number for number in range(1, 6) if number not in completed), None)
+        if next_night is None:
+            raise InvalidError("این درس کامل شده؛ از نقشهٔ A1 یک شب انتخاب کن.")
         return tutor_services.start_night_session(user=user, lesson=lesson, night_number=next_night)
     existing = existing_open_session(user, lesson=lesson)
     if existing is not None:
@@ -637,14 +641,17 @@ def _card_distractor_pool(card, *, detail=None) -> list:
 # ---------------------------------------------------------------- snapshot
 
 
-def _stage_for_activity(activity, mode):
+def _stage_for_activity(activity, mode, *, tutor_night=False):
     if activity.kind == ActivityKind.SUMMARY:
         return "summary"
     if activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
         return "review" if mode in {SessionMode.REVIEW, SessionMode.REMEDIATION} else "warmup"
+    if activity.kind == ActivityKind.TEACH_CARD:
+        return "teach"
+    if activity.kind == ActivityKind.DIALOG_READING and activity.payload.get("speaking"):
+        return "production"
     if activity.kind in {
         ActivityKind.OBJECTIVES_INTRO,
-        ActivityKind.TEACH_CARD,
         ActivityKind.DIALOG_READING,
         ActivityKind.VOCAB_INTRO,
     }:
@@ -652,20 +659,32 @@ def _stage_for_activity(activity, mode):
     if activity.kind == ActivityKind.ASSESSMENT_ITEM:
         return "assessment"
     if activity.kind == ActivityKind.EXERCISE:
+        if tutor_night and activity.exercise.skill == "listening":
+            return "listening"
         if activity.exercise.skill == "writing" or activity.exercise.kind in _PRODUCTION_KINDS:
             return "production"
         return "practice"
     return "practice"
 
 
-def _stage_payload(activities, current, mode):
+def _stage_payload(activities, current, mode, *, tutor_night=False):
     seen = []
     for activity in activities:
-        key = _stage_for_activity(activity, mode)
+        key = _stage_for_activity(activity, mode, tutor_night=tutor_night)
         if key not in seen:
             seen.append(key)
-    current_key = _stage_for_activity(current, mode) if current else (seen[0] if seen else "none")
+    current_key = (
+        _stage_for_activity(current, mode, tutor_night=tutor_night) if current else (seen[0] if seen else "none")
+    )
     stages = [{"key": key, "label_fa": _STAGE_LABELS[key]} for key in seen]
+    if tutor_night:
+        open_stages = {
+            _stage_for_activity(activity, mode, tutor_night=True)
+            for activity in activities
+            if activity.state not in {ActivityState.COMPLETED, ActivityState.SKIPPED, ActivityState.UNAVAILABLE}
+        }
+        for stage in stages:
+            stage["complete"] = stage["key"] not in open_stages
     position = next((i + 1 for i, stage in enumerate(stages) if stage["key"] == current_key), 0)
     return {
         "stage_key": current_key,
@@ -704,10 +723,23 @@ def get_snapshot(*, user, session_id) -> dict:
         current_payload = _activity_snapshot(session, current)
 
     last_feedback = None
-    if current is not None and current.state == ActivityState.EVALUATED:
-        last_feedback = _feedback_snapshot(current)
+    if current is not None and current.state in {ActivityState.EVALUATED, ActivityState.FEEDBACK_SHOWN}:
+        item = current_payload.get("exercise") or current_payload.get("review_item") or {}
+        last_feedback = item.get("feedback")
 
-    stage = _stage_payload(activities, current, session.mode)
+    stage = _stage_payload(activities, current, session.mode, tutor_night=session.night_number is not None)
+    lesson = session.lesson
+    lesson_number = lesson.unit.order if lesson is not None and lesson.unit_id else None
+    night = lesson.nights.filter(number=session.night_number).first() if lesson is not None and session.night_number else None
+    current_index = next(
+        (index + 1 for index, activity in enumerate(activities) if current is not None and activity.id == current.id),
+        0,
+    )
+    remaining_minutes = sum(
+        int((activity.payload or {}).get("minutes") or 1)
+        for activity in activities
+        if activity.state not in {ActivityState.COMPLETED, ActivityState.SKIPPED, ActivityState.UNAVAILABLE}
+    )
     data = {
         "session": {
             "id": str(session.id),
@@ -715,6 +747,14 @@ def get_snapshot(*, user, session_id) -> dict:
             "state": session.state,
             "lesson_id": str(session.lesson_id) if session.lesson_id else "",
             "lesson_title_fa": lesson_title,
+            "lesson_number": lesson_number,
+            "night_number": session.night_number,
+            "night_title_fa": night.title_fa if night is not None else "",
+            "night_title_de": night.title_de if night is not None else "",
+            "time_budget_minutes": session.time_budget_minutes,
+            "activity_index": current_index,
+            "activity_total": len(activities),
+            "estimated_remaining_minutes": remaining_minutes,
             "state_version": session.state_version,
             "progress_done": done,
             "progress_total": len(activities),
@@ -737,15 +777,34 @@ def get_snapshot(*, user, session_id) -> dict:
 
 
 def _feedback_snapshot(activity: SessionActivity) -> dict | None:
-    attempt_row = activity.attempts.order_by("-received_at").first()
+    attempt_row = activity.attempts.select_related("evaluation", "presentation").order_by("-received_at").first()
     if attempt_row is None or attempt_row.evaluation is None:
         return None
     evaluation = attempt_row.evaluation
+    if (activity.payload or {}).get("independent_check"):
+        return {
+            "result": "pending_evaluation" if evaluation.result == ResultCategory.PENDING_EVALUATION else "recorded",
+            "feedback": {"title_fa": "پاسخ ثبت شد."},
+            "dimensions": [],
+            "user_answer": attempt_row.answer,
+            "user_answer_text": attempt_row.answer.get("value", ""),
+        }
+    answer = attempt_row.answer
+    items = attempt_row.presentation.rendered.get("items", [])
+    if answer.get("type") == "option":
+        chosen = next((item for item in items if item.get("option_id") == answer.get("option_id")), {})
+        answer_text = chosen.get("de") or chosen.get("fa") or chosen.get("meaning_fa", "")
+    elif answer.get("type") == "tokens":
+        tokens = {item["token_id"]: item["text"] for item in items}
+        answer_text = " ".join(tokens[token] for token in answer.get("order", []) if token in tokens)
+    else:
+        answer_text = answer.get("value", "")
     return {
         "result": evaluation.result,
         "feedback": evaluation.feedback,
         "dimensions": evaluation.dimensions,
-        "user_answer": attempt_row.answer,
+        "user_answer": answer,
+        "user_answer_text": answer_text,
     }
 
 
@@ -778,6 +837,7 @@ def _open_presentation(activity: SessionActivity) -> Presentation | None:
 # answer-key material and must never reach any client payload.
 _PROMPT_DISPLAY_KEYS = {
     "source_de", "template_de", "item_de", "question_fa", "audio_de", "listen_note_fa",
+    "text_de", "text_fa", "glossary", "task_fa", "situation_fa", "points_fa", "genre", "floor_plan",
 }
 
 
@@ -790,14 +850,41 @@ def _exercise_snapshot(activity: SessionActivity) -> dict:
         prompt = {**prompt, **(variants[variant_index - 1].get("prompt") or {})}
     hints = list(revision.hints.all())
     shown = (activity.payload or {}).get("hints_shown", 0)
+    assessment = activity.kind == ActivityKind.ASSESSMENT_ITEM
+    answered = activity.state in {ActivityState.EVALUATED, ActivityState.FEEDBACK_SHOWN}
+    prompt_display = {k: v for k, v in prompt.items() if k in _PROMPT_DISPLAY_KEYS}
+    show_help = answered and not assessment
+    if assessment or not prompt.get("reveal_translation", True) or (prompt.get("help_after_answer") and not answered):
+        prompt_display.pop("text_fa", None)
+        prompt_display.pop("glossary", None)
+    media_ref = str(prompt.get("media_ref") or "").strip()
+    if media_ref:
+        from apps.content.models import MediaAsset
+
+        asset = MediaAsset.objects.filter(source_ref=media_ref, kind=MediaAsset.Kind.AUDIO).first()
+        transcript = ""
+        if asset is not None and not assessment and prompt.get("reveal_transcript", True):
+            if show_help or not prompt.get("help_after_answer"):
+                transcript = asset.transcript_de.strip()
+        available = (
+            asset is not None and asset.file and asset.status == MediaAsset.AssetStatus.READY
+            and (not asset.owner_id or asset.owner_id == activity.session.user_id)
+        )
+        prompt_display["media"] = {
+            "url": asset.file.url if available else "",
+            "book_ref": asset.book_ref if asset is not None else "",
+            "missing": not available,
+            "has_transcript": bool(transcript),
+            "transcript_de": transcript,
+        }
     data = {
         "exercise_kind": revision.exercise.kind,
         "skill": revision.exercise.skill,
         "activity_id": str(activity.id),
         "state": activity.state,
-        "assessment": activity.kind == ActivityKind.ASSESSMENT_ITEM,
+        "assessment": assessment,
         "title_fa": prompt.get("title_fa", ""),
-        "prompt": {k: v for k, v in prompt.items() if k in _PROMPT_DISPLAY_KEYS},
+        "prompt": prompt_display,
         "instructions_fa": revision.instructions_fa,
         "revision_number": revision.revision_number,
         "hints_total": len(hints),
@@ -940,6 +1027,15 @@ def _render_exercise(activity: SessionActivity) -> tuple[dict, dict | None]:
             token_order_map[token_id] = index
             items.append({"token_id": token_id, "text": text})
         return {"type": "tokens", "items": _shuffled(items), "variant_index": variant_index}, token_order_map
+    if kind == ExerciseKind.FREE_WRITING:
+        policy = revision.answer_policy.payload
+        return {
+            "type": "text",
+            "long_text": True,
+            "min_words": int(policy.get("min_words") or 0),
+            "checklist_fa": [str(item) for item in (policy.get("checklist_fa") or [])],
+            "variant_index": variant_index,
+        }, None
     return {"type": "text", "variant_index": variant_index}, None
 
 
@@ -1093,7 +1189,9 @@ def submit_attempt(
         raise ConflictError("نسخهٔ محتوای سؤال با بازنمایش نمی‌خواند؛ پاسخ رد شد.")
 
     flags = _effective_help_flags(activity, help_flags)
-    if activity.kind == ActivityKind.ASSESSMENT_ITEM and (flags.get("revealed") or flags.get("hint")):
+    if activity.kind == ActivityKind.ASSESSMENT_ITEM and any(
+        flags.get(key) for key in ("revealed", "hint", "transcript_shown")
+    ):
         # Assessment mode (spec 15): no help, no answer display.
         raise InvalidError("در حالت آزمون، راهنما و نمایش پاسخ وجود ندارد.")
     if not flags.get("revealed"):
@@ -1205,6 +1303,8 @@ def _mistake_source(activity: SessionActivity):
 def _record_mistake_outcome(session, activity, attempt, evaluation, help_flags, now) -> None:
     from apps.mistakes import services as mistakes_services
 
+    if (activity.payload or {}).get("independent_check"):
+        return
     source_key, skill, extra = _mistake_source(activity)
     if source_key is None:
         return
@@ -1324,7 +1424,6 @@ def observe_activity(*, user, session_id, order: int, payload: dict | None = Non
 
 
 @transaction.atomic
-@transaction.atomic
 def mark_unavailable(*, user, session_id, order: int, reason: str = "audio_unavailable") -> SessionActivity:
     """AC16: an audio item whose playback is missing is skipped honestly.
 
@@ -1342,8 +1441,8 @@ def mark_unavailable(*, user, session_id, order: int, reason: str = "audio_unava
         raise ConflictError("این فعالیت دیگر فعالیت جاری نیست.")
     if activity.kind not in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM}:
         raise InvalidError("این فعالیت با «صدا موجود نیست» رد نمی‌شود.")
-    kind = activity.revision.exercise.kind if activity.revision_id else ""
-    if kind != ExerciseKind.LISTENING_CHOICE:
+    skill = activity.exercise.skill if activity.exercise_id else ""
+    if skill != "listening":
         raise InvalidError("این آیتم به صدا وابسته نیست.")
     if activity.state == ActivityState.UNAVAILABLE:
         return activity
@@ -1504,7 +1603,9 @@ def finish(*, user, session_id, force: bool = False) -> dict:
     results = [a.result for a in activities if a.kind in {ActivityKind.EXERCISE, ActivityKind.REVIEW_WARMUP_ITEM} and a.result]
     skills_tested = {}
     for activity in activities:
-        if activity.kind == ActivityKind.EXERCISE and activity.result:
+        if activity.kind == ActivityKind.EXERCISE and activity.result not in {
+            "", None, ResultCategory.UNAVAILABLE, ResultCategory.PENDING_EVALUATION, ResultCategory.SKIPPED,
+        }:
             skill = activity.exercise.skill
             skills_tested.setdefault(skill, {"tested": 0, "correct_independent": 0})
             skills_tested[skill]["tested"] += 1
@@ -1520,6 +1621,7 @@ def finish(*, user, session_id, force: bool = False) -> dict:
             "partially_correct": results.count(ResultCategory.PARTIALLY_CORRECT),
             "incorrect": results.count(ResultCategory.INCORRECT),
             "revealed": results.count(ResultCategory.REVEALED),
+            "pending_evaluation": results.count(ResultCategory.PENDING_EVALUATION),
             "skipped": results.count(ResultCategory.SKIPPED),
             "unavailable": results.count(ResultCategory.UNAVAILABLE),
         },
@@ -1528,13 +1630,36 @@ def finish(*, user, session_id, force: bool = False) -> dict:
         "skipped_titles": [t for t in skipped_titles if t],
         "finished_at": now.isoformat(),
     }
+    answered_total = sum(
+        summary["counts"][key]
+        for key in ("correct_independent", "correct_assisted", "partially_correct", "incorrect", "revealed")
+    )
+    summary["answered_total"] = answered_total
+    summary["accuracy_percent"] = (
+        round(100 * summary["counts"]["correct_independent"] / answered_total) if answered_total else 0
+    )
 
     cards_created = 0
     answered = [r for r in results if r and r not in {ResultCategory.SKIPPED, ResultCategory.UNAVAILABLE}]
     if session.mode == SessionMode.LESSON and session.lesson_id and answered:
-        cards_created = review_services.ensure_cards_for_lesson(
-            user, session.lesson, now=now, limit=getattr(user, "daily_goal_new_words", None)
-        )
+        if session.night_number:
+            cards_created = review_services.ensure_cards_for_night(
+                user,
+                session.lesson,
+                session.night_number,
+                now=now,
+                limit=review_services.NEW_CARDS_PER_NIGHT,
+            )
+            if session.night_number == session.lesson.nights.count():
+                # Final night: sweep every remaining word so the whole
+                # Lektion ends with at least one card per CSV word.
+                cards_created += review_services.ensure_cards_for_lesson(
+                    user, session.lesson, now=now, limit=None
+                )
+        else:
+            cards_created = review_services.ensure_cards_for_lesson(
+                user, session.lesson, now=now, limit=getattr(user, "daily_goal_new_words", None)
+            )
 
     # End-of-lesson assessment (spec 15): per-skill score from fresh items,
     # kept separate from practice counts — a repeated in-session question is
@@ -1544,12 +1669,24 @@ def finish(*, user, session_id, force: bool = False) -> dict:
         if activity.kind == ActivityKind.ASSESSMENT_ITEM and activity.result:
             skill = activity.exercise.skill
             entry = assessment.setdefault(skill, {"tested": 0, "correct_independent": 0, "results": {}})
-            entry["tested"] += 1
             entry["results"][activity.result] = entry["results"].get(activity.result, 0) + 1
+            if activity.result in {ResultCategory.UNAVAILABLE, ResultCategory.PENDING_EVALUATION, ResultCategory.SKIPPED}:
+                continue
+            entry["tested"] += 1
             if activity.result == ResultCategory.CORRECT_INDEPENDENT:
                 entry["correct_independent"] += 1
 
     summary["assessment"] = assessment
+    spoken_tasks = [
+        activity.payload["task_slug"] for activity in activities
+        if activity.kind == ActivityKind.DIALOG_READING and activity.payload.get("task_slug")
+    ]
+    if spoken_tasks:
+        from apps.speaking.models import SpeakingAttempt
+
+        summary["spoken_recordings"] = SpeakingAttempt.objects.filter(
+            user=user, task__slug__in=spoken_tasks, asset__isnull=False, created_at__gte=session.started_at,
+        ).values("task_id").distinct().count()
     # Versioned threshold (policy, not science): a tested skill under 50%
     # independent success gets a *recommendation*, never a failure label.
     summary["assessment_recommendations"] = [
@@ -1557,6 +1694,54 @@ def finish(*, user, session_id, force: bool = False) -> dict:
         for skill, entry in assessment.items()
         if entry["tested"] and entry["correct_independent"] / entry["tested"] < 0.5
     ]
+    if session.mode == SessionMode.LESSON and session.lesson_id and session.night_number:
+        done_nights = set(
+            LearningSession.objects.filter(
+                user=user,
+                lesson=session.lesson,
+                mode=SessionMode.LESSON,
+                state=SessionState.COMPLETED,
+                night_number__isnull=False,
+            ).values_list("night_number", flat=True)
+        )
+        done_nights.add(session.night_number)
+        next_night = session.lesson.nights.exclude(number__in=done_nights).order_by("number").first()
+        summary["lesson_number"] = session.lesson.unit.order if session.lesson.unit_id else None
+        summary["lesson_slug"] = session.lesson.slug
+        summary["night_number"] = session.night_number
+        summary["night_total"] = session.lesson.nights.count()
+        summary["lesson_complete"] = next_night is None
+        summary["next_night"] = (
+            {
+                "number": next_night.number,
+                "title_fa": next_night.title_fa,
+                "title_de": next_night.title_de,
+                "focus_fa": next_night.focus_fa,
+                "minutes": next_night.estimated_minutes,
+                "lesson_slug": session.lesson.slug,
+                "lesson_number": session.lesson.unit.order if session.lesson.unit_id else None,
+            }
+            if next_night is not None
+            else None
+        )
+
+        current_night = session.lesson.nights.filter(number=session.night_number).first()
+        if current_night is not None:
+            teach = current_night.beats.filter(beat_type="teach").first()
+            words = []
+            if teach is not None:
+                words = [
+                    {"de": word.get("de", ""), "fa": word.get("fa", "")}
+                    for word in (teach.payload or {}).get("words") or []
+                    if isinstance(word, dict)
+                    and word.get("role") != "recognition"
+                    and word.get("de")
+                ][:6]
+            summary["recap"] = {
+                "grammar_fa": (teach.payload or {}).get("title_fa", "") if teach is not None else "",
+                "words": words,
+            }
+
     summary["review_cards_new"] = cards_created
     summary_activity = next((a for a in activities if a.kind == ActivityKind.SUMMARY), None)
     if summary_activity is None:  # defensive: complete without a summary card

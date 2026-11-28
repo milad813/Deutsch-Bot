@@ -22,6 +22,7 @@ class ExerciseKind(models.TextChoices):
     READING_QUESTION = "reading_question", "سؤال خواندن"
     LISTENING_CHOICE = "listening_choice", "شنیدن و انتخاب معنی"
     ERROR_CORRECTION = "error_correction", "تشخیص و اصلاح خطا"
+    FREE_WRITING = "free_writing", "نوشتن آزاد"
 
 
 class Skill(models.TextChoices):

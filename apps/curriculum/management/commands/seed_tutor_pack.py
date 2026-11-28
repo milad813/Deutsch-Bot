@@ -1,11 +1,19 @@
 """Seed a Starten-Wir TutorPack into the database (idempotent)."""
+import csv
 import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.db.models import Max
 
 from apps.content.models import MediaAsset
+from apps.curriculum.content.a1_self_study import build_self_study_pack, self_study_gaps
 from apps.curriculum.content.builder import build_lesson
 from apps.curriculum.content.tutorpack import (
     COURSE_SLUG,
@@ -15,8 +23,9 @@ from apps.curriculum.content.tutorpack import (
     spec_from_pack,
     validate_pack,
 )
-from apps.curriculum.models import Lesson, LessonBeat, LessonNight
+from apps.curriculum.models import LearningObjective, Lesson, LessonBeat, LessonNight, LessonObjective
 from apps.exercises.models import Exercise
+from apps.speaking.models import SpeakingTask
 
 ORDER_OFFSET = 1000
 
@@ -25,17 +34,44 @@ class Command(BaseCommand):
     help = "ساخت/به‌روزرسانی Lektion از TutorPack — idempotent"
 
     def add_arguments(self, parser):
-        parser.add_argument("--path", required=True, help="مسیر pack.json")
+        source = parser.add_mutually_exclusive_group(required=True)
+        source.add_argument("--path", help="مسیر pack.json")
+        source.add_argument("--self-study-root", help="مسیر ۱۲ بسته و رونوشت‌های خصوصی")
         parser.add_argument("--dry-run", action="store_true", help="فقط اعتبارسنجی و گزارش")
         parser.add_argument("--owner", help="نام کاربری مالک رسانه‌ها (اختیاری)")
         parser.add_argument("--strict-media", action="store_true", help="خطا اگر فایل رسانه موجود نباشد")
 
     def handle(self, *args, **options):
+        root = options["self_study_root"]
         try:
-            pack = load_pack(options["path"])
-        except PackError as exc:
+            if not root:
+                self._seed_pack(load_pack(options["path"]), options)
+                return
+            root = Path(root)
+            transcripts = json.loads((root / "self_study_transcripts.json").read_text(encoding="utf-8"))
+            vocabulary = defaultdict(list)
+            with Path("data/startenA1Final.csv").open(encoding="utf-8-sig", newline="") as handle:
+                for row in csv.DictReader(handle):
+                    vocabulary[int(row["lesson_number"])].append(row)
+            packs = [
+                build_self_study_pack(load_pack(root / f"lek{number:02d}" / "pack.json"), transcripts, vocabulary[number])
+                for number in range(1, 13)
+            ]
+        except (OSError, PackError, ValueError, KeyError) as exc:
             raise CommandError(str(exc)) from None
+        if [pack["lektion"]["number"] for pack in packs] != list(range(1, 13)):
+            raise CommandError("ترتیب ۱۲ درس در بسته‌ها درست نیست.")
+        with transaction.atomic():
+            for pack in packs:
+                self._seed_pack(pack, options)
+            if not options["dry_run"]:
+                call_command("assign_night_vocabulary", stdout=self.stdout)
+
+    @transaction.atomic
+    def _seed_pack(self, pack, options):
         errors = validate_pack(pack)
+        if not errors and pack.get("self_study_goal"):
+            errors = self_study_gaps(pack)
         if errors:
             for error in errors:
                 self.stderr.write(self.style.ERROR(f"✗ {error}"))
@@ -65,9 +101,23 @@ class Command(BaseCommand):
 
         result = build_lesson(spec_from_pack(pack), course_slug=COURSE_SLUG, source_prefix=SOURCE_PREFIX)
         lesson = result.lesson
+        if goal := pack.get("self_study_goal"):
+            objective, _ = LearningObjective.objects.update_or_create(
+                code=f"a1-study-{pack['lektion']['number']:02d}", defaults={"description_fa": goal}
+            )
+            last_order = lesson.lesson_objectives.aggregate(last=Max("order"))["last"] or 0
+            LessonObjective.objects.get_or_create(lesson=lesson, objective=objective, defaults={"order": last_order + 1})
         media_report = self._seed_media(pack, owner)
         beat_report = self._seed_nights(lesson, pack)
         self._verify_exercise_sources(pack)
+        for night in pack["nights"]:
+            for beat in night["beats"]:
+                payload = beat.get("payload", {})
+                if payload.get("speaking"):
+                    SpeakingTask.objects.update_or_create(slug=payload["task_slug"], defaults={
+                        "lesson": lesson, "title_fa": payload["title_fa"], "prompt_fa": payload["task_fa"],
+                        "prompt_de": payload["model_de"], "checklist": payload["checklist_fa"],
+                    })
         self.stdout.write(self.style.SUCCESS(
             f"Lektion {pack['lektion']['number']} seed شد: "
             f"درس {'جدید' if result.created else 'موجود'}، {result.created_exercises} تمرین جدید، "
@@ -113,6 +163,8 @@ class Command(BaseCommand):
                 report["created"] += 1
             else:
                 for field, value in defaults.items():
+                    if field in {"transcript_de", "transcript_source"} and not value:
+                        continue
                     setattr(asset, field, value)
                 asset.file = item["file"]
                 asset.save()
@@ -134,6 +186,7 @@ class Command(BaseCommand):
                     "focus_fa": night_pack.get("focus_fa", ""),
                     "summary_fa": night_pack.get("summary_fa", ""),
                     "estimated_minutes": night_pack.get("estimated_minutes", 60),
+                    "homework": night_pack.get("homework") or [],
                     "source_refs": night_pack.get("source_refs") or [],
                 },
             )

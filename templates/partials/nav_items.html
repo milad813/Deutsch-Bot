@@ -1,25 +1,34 @@
 {% with current=nav_key|default:"none" %}
-<a href="{% url 'curriculum:today' %}" data-nav data-nav-key="today" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'today' %}aria-current="page"{% endif %}>
+{% if variant == 'sidebar' %}<p class="nav-group-label">یادگیری</p>{% endif %}
+<a href="{% url 'curriculum:today' %}" data-nav data-nav-key="today" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'today' %} aria-current="page"{% endif %}>
   {% include "partials/icon.html" with name="home" size=20 %}<span>امروز</span>
 </a>
-<a href="{% url 'curriculum:courses' %}" data-nav data-nav-key="courses" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'courses' %}aria-current="page"{% endif %}>
-  {% include "partials/icon.html" with name="book" size=20 %}<span>درس‌ها</span>
+<a href="{% url 'curriculum:starten_path' %}" data-nav data-nav-key="courses" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'courses' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="route" size=20 %}<span>مسیر A1</span>
 </a>
-{% if variant != 'bottom' %}
-<a href="{% url 'grammar:index' %}" data-nav data-nav-key="grammar" class="nav-link" {% if current == 'grammar' %}aria-current="page"{% endif %}>
-  {% include "partials/icon.html" with name="lightbulb" size=20 %}<span>گرامر</span>
-</a>
-{% endif %}
-<a href="{% url 'content:vocabulary' %}" data-nav data-nav-key="vocabulary" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'vocabulary' %}aria-current="page"{% endif %}>
-  {% include "partials/icon.html" with name="list" size=20 %}<span>{% if variant == 'bottom' %}واژه‌ها{% else %}واژه‌نامه{% endif %}</span>
-</a>
-<a href="{% url 'reviews:queue' %}" data-nav data-nav-key="reviews" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'reviews' %}aria-current="page"{% endif %}>
+<a href="{% url 'reviews:queue' %}" data-nav data-nav-key="reviews" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'reviews' %} aria-current="page"{% endif %}>
   {% include "partials/icon.html" with name="repeat" size=20 %}<span>مرور</span>
 </a>
-<a href="{% url 'mistakes:list' %}" data-nav data-nav-key="mistakes" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'mistakes' %}aria-current="page"{% endif %}>
+{% if variant == 'sidebar' %}
+<a href="{% url 'mistakes:list' %}" data-nav data-nav-key="mistakes" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'mistakes' %} aria-current="page"{% endif %}>
   {% include "partials/icon.html" with name="alert" size=20 %}<span>اشتباهات</span>
 </a>
-<a href="{% url 'curriculum:progress' %}" data-nav data-nav-key="progress" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}" {% if current == 'progress' %}aria-current="page"{% endif %}>
+{% endif %}
+<a href="{% url 'curriculum:progress' %}" data-nav data-nav-key="progress" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'progress' %} aria-current="page"{% endif %}>
   {% include "partials/icon.html" with name="chart" size=20 %}<span>پیشرفت</span>
 </a>
+{% if variant == 'sidebar' %}<p class="nav-group-label">منابع</p>{% endif %}
+<a href="{% url 'content:vocabulary' %}" data-nav data-nav-key="vocabulary" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'vocabulary' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="list" size=20 %}<span>{% if variant == 'bottom' %}واژه‌ها{% else %}واژه‌نامه{% endif %}</span>
+</a>
+{% if variant == 'sidebar' %}
+<a href="{% url 'grammar:index' %}" data-nav data-nav-key="grammar" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'grammar' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="book" size=20 %}<span>مرجع گرامر</span>
+</a>
+{% endif %}
+{% if variant == 'sidebar' %}
+<a href="{% url 'learning:goethe_sample' %}" data-nav data-nav-key="sample" class="nav-link{% if variant == 'bottom' %} bottom-link{% endif %}"{% if current == 'sample' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="target" size=20 %}<span>نمونه‌آزمون گوته</span>
+</a>
+{% endif %}
 {% endwith %}

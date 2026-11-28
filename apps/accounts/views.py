@@ -12,6 +12,7 @@ from django.contrib.auth import login as auth_login
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -21,8 +22,6 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from apps.api.partials import partial_json, wants_partial
-from apps.ai import services as ai_services
-from apps.ai.forms import AIConfigurationForm
 
 from . import throttle
 from .export import build_export
@@ -45,8 +44,6 @@ def _safe_next_redirect(request):
 @never_cache
 def login_view(request):
     if request.user.is_authenticated:
-        if not request.user.has_onboarded:
-            return redirect("accounts:onboarding")
         return redirect("curriculum:today")
     login_failed = False
     if request.method == "POST":
@@ -64,8 +61,6 @@ def login_view(request):
             user = form.get_user()
             throttle.clear("login", identifier)
             auth_login(request, user)
-            if not user.has_onboarded:
-                return redirect("accounts:onboarding")
             return redirect(_safe_next_redirect(request) or "curriculum:today")
         throttle.record("login", identifier, window=policy["window"])
         login_failed = True
@@ -111,13 +106,7 @@ def settings_view(request):
             form.save()
             messages.success(request, "تنظیمات ذخیره شد.")
             return redirect("settings")
-    context = {
-        "form": form,
-        "can_manage_ai": request.user.is_admin_role,
-        "ai_status": ai_services.status_payload(request.user),
-    }
-    if request.user.is_admin_role:
-        context["ai_form"] = AIConfigurationForm(config=ai_services.config())
+    context = {"form": form}
     if wants_partial(request):
         return partial_json(
             request,
@@ -127,6 +116,13 @@ def settings_view(request):
             nav_key="settings",
         )
     return render(request, "accounts/settings.html", context)
+
+
+@login_required
+def manage_view(request):
+    if not request.user.can_edit_content:
+        raise PermissionDenied
+    return render(request, "manage/index.html", {"nav_key": "manage"})
 
 
 class PasswordChangeView(auth_views.PasswordChangeView):

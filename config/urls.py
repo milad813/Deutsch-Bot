@@ -7,13 +7,17 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from .pwa import service_worker
+
 urlpatterns = [
+    path("sw.js", service_worker, name="service_worker"),
     path("media/<path:path>", content_views.serve_media, name="media"),
     path("admin/", admin.site.urls),
     path("healthz/", accounts_views.healthz),
     path("api/v1/", include("apps.api.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("settings/", accounts_views.settings_view, name="settings"),
+    path("manage/", accounts_views.manage_view, name="manage"),
     path("settings/ai/", ai_views.settings_page, name="ai_settings"),
     path("settings/transcripts/", content_views.transcripts, name="transcripts"),
     path("settings/export/", accounts_views.export_data, name="settings_export"),

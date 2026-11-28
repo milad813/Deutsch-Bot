@@ -69,7 +69,7 @@
         </div>
       </form>
     {% endif %}
-  {% elif data.state == 'evaluated' %}
+  {% elif data.state == 'evaluated' or data.state == 'feedback_shown' %}
     <details class="prompt-review">
       <summary>نمایش سؤال</summary>
       {% if data.direction == 'recognition' %}
@@ -94,7 +94,7 @@
           data-runner-form data-api="/api/v1/sessions/{{ session_id }}/advance/">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
-        {% include "partials/icon.html" with name="play" size=18 %}ادامه
+        {% include "partials/icon.html" with name="play" size=18 %}بعدی
       </button>
     </form>
   {% endif %}

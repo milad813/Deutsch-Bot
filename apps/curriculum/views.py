@@ -164,6 +164,8 @@ def lesson_detail(request, slug):
         "key_vocab": data["key_vocab"],
         "structure": data["structure"],
         "existing_session": data["existing_session"],
+        "nights": data["nights"],
+        "next_night": data["next_night"],
         "ai_available": ai_services.available(),
     }
     if wants_partial(request):

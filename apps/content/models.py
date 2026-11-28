@@ -169,12 +169,14 @@ class LessonVocabulary(models.Model):
 
     ROLE_TARGET = "target"
     ROLE_REVIEW = "review"
+    ROLE_RECOGNITION = "recognition"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="vocabulary")
     lexeme = models.ForeignKey(Lexeme, on_delete=models.CASCADE, related_name="lesson_links", null=True, blank=True)
     phrase = models.ForeignKey(Phrase, on_delete=models.CASCADE, related_name="lesson_links", null=True, blank=True)
     role = models.CharField(max_length=16, default=ROLE_TARGET)
+    night_number = models.PositiveSmallIntegerField(null=True, blank=True)
     order = models.PositiveIntegerField()
 
     class Meta:

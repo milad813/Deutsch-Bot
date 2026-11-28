@@ -8,6 +8,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from apps.content.models import Lexeme, Phrase, ReadingPassage
 from apps.curriculum.models import Lesson
@@ -120,6 +121,29 @@ class LearningSession(models.Model):
     def clean(self) -> None:
         if self.mode == SessionMode.LESSON and self.lesson_id is None:
             raise ValidationError("جلسهٔ درس باید به یک درس متصل باشد.")
+
+
+class HomeworkCompletion(models.Model):
+    """A lightweight completion record for the separate 20-minute workbook task."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="homework_completions")
+    lesson = models.ForeignKey("curriculum.Lesson", on_delete=models.CASCADE, related_name="homework_completions")
+    night_number = models.PositiveSmallIntegerField()
+    completed_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-completed_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "lesson", "night_number"],
+                name="unique_homework_completion_per_user_night",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.lesson} · night {self.night_number}"
 
 
 class SessionActivity(models.Model):
@@ -243,3 +267,15 @@ class ActivityEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id} · {self.event_type}"
+
+
+class GoetheSampleResult(models.Model):
+    """The learner's results from the external adult practice set 1."""
+
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="goethe_sample_result")
+    listening = models.PositiveSmallIntegerField(null=True, blank=True)
+    reading = models.PositiveSmallIntegerField(null=True, blank=True)
+    writing = models.PositiveSmallIntegerField(null=True, blank=True)
+    speaking = models.PositiveSmallIntegerField(null=True, blank=True)
+    everyday_tasks = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)

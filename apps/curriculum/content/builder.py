@@ -128,7 +128,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
                     note_fa=entry.get("note_fa", ""),
                 ),
             )
-            vocab_rows.append(("phrase", phrase))
+            vocab_rows.append(("phrase", phrase, entry))
             continue
         pos = {
             "noun": PartOfSpeech.NOUN,
@@ -170,12 +170,14 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
                 sense=sense, text_de=entry["example_de"],
                 defaults={"text_fa": entry.get("example_fa", ""), "is_canonical": True, "source": source_prefix},
             )
-        vocab_rows.append(("lexeme", lexeme))
+        vocab_rows.append(("lexeme", lexeme, entry))
 
     from apps.content.models import LessonVocabulary
 
-    for order, (kind, item) in enumerate(vocab_rows, start=1):
-        defaults = {"role": "target"}
+    for order, (kind, item, entry) in enumerate(vocab_rows, start=1):
+        role = entry.get("role") or LessonVocabulary.ROLE_TARGET
+        night_number = entry.get("night_number") or entry.get("night")
+        defaults = {"role": role, "night_number": night_number}
         if kind == "phrase":
             defaults.update({"phrase": item, "lexeme": None})
         else:
@@ -183,13 +185,13 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
         link, created = LessonVocabulary.objects.get_or_create(
             lesson=lesson, order=order, defaults=defaults
         )
-        # keep role/link target consistent without touching the stable order
-        link.role = "target"
+        link.role = role
+        link.night_number = night_number
         if kind == "phrase":
             link.phrase, link.lexeme = item, None
         else:
             link.lexeme, link.phrase = item, None
-        link.save(update_fields=["role", "lexeme", "phrase"])
+        link.save(update_fields=["role", "night_number", "lexeme", "phrase"])
 
     # --- dialog -------------------------------------------------------------
     dialog = spec.get("dialog")

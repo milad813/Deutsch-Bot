@@ -3,7 +3,7 @@
   <nav class="breadcrumb" aria-label="مسیر صفحه">
     <a href="{% url 'curriculum:today' %}">امروز</a>
     <span aria-hidden="true">/</span>
-    <a href="{% url 'curriculum:courses' %}">درس‌ها</a>
+    <a href="{% if nights %}{% url 'curriculum:starten_path' %}{% else %}{% url 'curriculum:courses' %}{% endif %}">درس‌ها</a>
     <span aria-hidden="true">/</span>
     <span aria-current="page">{{ lesson.title_fa }}</span>
   </nav>
@@ -39,6 +39,16 @@
           {% include "partials/icon.html" with name="play" size=20 %}
           ادامهٔ جلسه
         </a>
+      {% elif next_night %}
+        <h2>شب {{ next_night.number|fa_number }} · {{ next_night.title_fa }}</h2>
+        <p class="muted">حدود {{ next_night.estimated_minutes|fa_number }} دقیقه</p>
+        <form method="post" action="{% url 'learning:start_night' lesson.slug next_night.number %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">{% include "partials/icon.html" with name="play" size=20 %}شروع شب {{ next_night.number|fa_number }}</button>
+        </form>
+      {% elif nights %}
+        <h2>این درس را تمام کردی</h2>
+        <a href="{% url 'curriculum:today' %}" class="btn btn-primary">رفتن به تمرین امروز</a>
       {% else %}
         <p class="eyebrow">آماده‌ای؟</p>
         <h2>یک جلسهٔ کوتاه و متمرکز</h2>
@@ -53,12 +63,38 @@
           </button>
         </form>
       {% endif %}
-      <p class="honest-note">تکمیل این درس به معنی تسلط بلندمدت یا اتمام سطح A1 نیست.</p>
       {% if ai_available %}
         <a href="{% url 'ai:roleplay' lesson.slug %}" class="btn btn-ghost btn-sm mt-3">مکالمهٔ نقش‌آفرینی با AI</a>
       {% endif %}
     </aside>
   </header>
+
+  {% if nights %}
+    <section class="card lesson-nights" aria-labelledby="lesson-nights-title">
+      <h2 id="lesson-nights-title">شب‌های این درس</h2>
+      <ul>
+        {% for night in nights %}
+          <li>
+            <div>
+              <strong>شب {{ night.number|fa_number }} · {{ night.title_fa }}</strong>
+              <p class="muted">حدود {{ night.estimated_minutes|fa_number }} دقیقه{% if night.is_active %} · نیمه‌تمام{% elif night.is_done %} · انجام‌شده{% endif %}</p>
+            </div>
+            <div class="lesson-night-actions">
+              {% if night.is_done and night.homework %}
+                <a class="btn btn-ghost btn-sm" href="{% url 'learning:homework' lesson.slug night.number %}">تکلیف</a>
+              {% endif %}
+              <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">
+                  {% if night.is_active %}ادامهٔ{% elif night.is_done %}تکرار{% else %}شروع{% endif %} شب {{ night.number|fa_number }}
+                </button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   <div class="lesson-content-grid">
     <section class="card" aria-labelledby="lesson-structure-title">

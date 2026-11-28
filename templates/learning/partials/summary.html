@@ -1,91 +1,167 @@
+{% load fa_dates %}
 {# End-of-session summary — real recorded results only (spec 16.2). #}
-<div class="card">
-  <h2 class="text-xl font-bold mb-1">جمع‌بندی جلسه</h2>
-  <p class="text-sm muted mb-4">
-    {% if mode == 'review' %}جلسهٔ مرور{% elif mode == 'remediation' %}جلسهٔ ترمیم خطا{% else %}جلسهٔ درس{% endif %} ثبت شد؛ این اعداد فقط همین جلسه را نشان می‌دهند.
-  </p>
-
-  <h3 class="section-title mb-2">نتیجهٔ پاسخ‌ها</h3>
-  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
-    <div class="metric"><div class="metric-value">{{ summary.counts.correct_independent }}</div><div class="metric-label">درست — مستقل</div></div>
-    <div class="metric"><div class="metric-value">{{ summary.counts.correct_assisted }}</div><div class="metric-label">درست — با کمک</div></div>
-    <div class="metric"><div class="metric-value">{{ summary.counts.partially_correct }}</div><div class="metric-label">تا حدی درست</div></div>
-    <div class="metric"><div class="metric-value">{{ summary.counts.incorrect }}</div><div class="metric-label">نادرست</div></div>
-    <div class="metric"><div class="metric-value">{{ summary.counts.revealed }}</div><div class="metric-label">با نمایش پاسخ</div></div>
-    <div class="metric"><div class="metric-value">{{ summary.counts.skipped }}</div><div class="metric-label">بدون پاسخ</div></div>
+<div class="card summary-card" data-celebrate>
+  <div class="summary-hero">
+    <span class="summary-mark" aria-hidden="true">{% include "partials/icon.html" with name="check" size=28 %}</span>
+    <div>
+      {% if mode == 'review' %}
+        <h2 class="text-xl font-bold">جلسهٔ مرور تمام شد</h2>
+        <p class="text-sm muted">کارت‌های امروز را مرور کردی.</p>
+      {% elif summary.night_number and summary.night_total %}
+        <h2 class="text-xl font-bold">شب {{ summary.night_number|fa_number }} از {{ summary.night_total|fa_number }} تمام شد</h2>
+        <p class="text-sm muted">
+          {% if summary.lesson_complete %}
+            Lektion {{ summary.lesson_number|fa_number }} کامل شد؛ وقت جمع‌بندی و مرور.
+          {% else %}
+            یک قدم نزدیک‌تر به شب بعد؛ همین پیوستگی مهم است.
+          {% endif %}
+        </p>
+      {% else %}
+        <h2 class="text-xl font-bold">جلسه تمام شد</h2>
+        <p class="text-sm muted">این اعداد فقط همین جلسه را نشان می‌دهند.</p>
+      {% endif %}
+    </div>
   </div>
-  {% if summary.counts.unavailable > 0 %}
-    <p class="text-sm muted mb-2">آیتم‌های دردسترس‌نیست: {{ summary.counts.unavailable }} (در آمار آموزشی شمرده نشد).</p>
-  {% endif %}
-  <p class="text-sm muted mb-4">مشاهده‌ها (مثل «آماده‌ام»): {{ summary.observations_count }} — این‌ها پاسخ حساب نمی‌شوند.</p>
 
-  {% if summary.assessment %}
-    <h3 class="section-title mb-2">آزمون پایان درس (آیتم‌های تازه، بدون راهنما)</h3>
-    <ul class="text-sm space-y-1 mb-2">
-      {% for skill, data in summary.assessment.items %}
-        <li>
-          {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
-          <strong>{{ data.correct_independent }}</strong> پاسخ مستقل درست از <strong>{{ data.tested }}</strong> آیتم
-        </li>
-      {% endfor %}
-    </ul>
-    <p class="text-xs faint mb-2">این نمره از آیتم‌های تازهٔ آزمون می‌آید و با تمرین‌های همین جلسه قاطی نشده؛ آزمون گزینه‌ای واژگان «آزمون جامع زبان» نیست.</p>
-    {% if summary.assessment_recommendations %}
-      <div class="mb-4 flex gap-2 flex-wrap">
-        {% for skill in summary.assessment_recommendations %}
-          <a href="{% url 'reviews:queue' %}" class="badge badge-warn">
-            پیشنهاد: مرور بیشترِ
-            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}
-          </a>
-        {% endfor %}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-4">
+    <div class="metric">
+      <div class="metric-value">{{ summary.counts.correct_independent|fa_number }}</div>
+      <div class="metric-label">پاسخ مستقل درست{% if summary.answered_total %} از {{ summary.answered_total|fa_number }}{% endif %}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">{{ summary.accuracy_percent|fa_number }}٪</div>
+      <div class="metric-label">دقت پاسخ‌های مستقل</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">{{ summary.review_cards_new|fa_number }}</div>
+      <div class="metric-label">کارت مرور جدید</div>
+    </div>
+  </div>
+
+  {% if summary.recap %}
+    <div class="summary-recap soft rounded-lg p-3 my-4">
+      <p class="text-xs muted mb-1">امشب یاد گرفتی</p>
+      {% if summary.recap.grammar_fa %}<p class="font-semibold">{{ summary.recap.grammar_fa }}</p>{% endif %}
+      {% if summary.recap.words %}
+        <div class="word-chips mt-2">
+          {% for word in summary.recap.words %}
+            <span class="word-chip"><span class="de" lang="de">{{ word.de }}</span>{% if word.fa %}<span class="muted">{{ word.fa }}</span>{% endif %}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if summary.next_night %}
+    <div class="next-night-card">
+      <div>
+        <p class="text-xs muted mb-1">شب بعد</p>
+        <p class="font-semibold">شب {{ summary.next_night.number|fa_number }} — {{ summary.next_night.title_fa }}</p>
+        <p class="text-sm muted de" lang="de">{{ summary.next_night.title_de }}</p>
+        <p class="text-xs faint mt-1">حدود {{ summary.next_night.minutes|fa_number }} دقیقه</p>
       </div>
+      <form method="post" action="{% url 'learning:start_night' summary.next_night.lesson_slug summary.next_night.number %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">
+          {% include "partials/icon.html" with name="play" size=18 %}ادامه به شب {{ summary.next_night.number|fa_number }}
+        </button>
+      </form>
+    </div>
+  {% elif summary.lesson_complete %}
+    <div class="next-night-card">
+      <div>
+        <p class="font-semibold">این Lektion کامل شد.</p>
+        <p class="text-sm muted">از نقشهٔ A1 Lektion بعد را انتخاب کن یا یک مرور کوتاه انجام بده.</p>
+      </div>
+      <a href="{% url 'curriculum:starten_path' %}" class="btn btn-primary">نقشهٔ A1</a>
+    </div>
+  {% endif %}
+
+  <details class="summary-details">
+    <summary class="cursor-pointer text-sm link-brand">جزئیات پاسخ‌ها</summary>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+      <div class="metric"><div class="metric-value">{{ summary.counts.correct_assisted|fa_number }}</div><div class="metric-label">درست — با کمک</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.counts.partially_correct|fa_number }}</div><div class="metric-label">تا حدی درست</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.counts.incorrect|fa_number }}</div><div class="metric-label">نادرست</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.counts.revealed|fa_number }}</div><div class="metric-label">با نمایش پاسخ</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.counts.pending_evaluation|fa_number }}</div><div class="metric-label">نوشتهٔ در انتظار بازبینی</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.counts.skipped|fa_number }}</div><div class="metric-label">بدون پاسخ</div></div>
+      <div class="metric"><div class="metric-value">{{ summary.observations_count|fa_number }}</div><div class="metric-label">مشاهده</div></div>
+    </div>
+    {% if summary.counts.unavailable > 0 %}
+      <p class="text-xs muted mt-2">{{ summary.counts.unavailable|fa_number }} آیتم در دسترس نبود و در آمار آموزشی شمرده نشد.</p>
     {% endif %}
-  {% endif %}
 
-  {% if summary.skills_tested %}
-    <h3 class="section-title mb-2">مهارت‌هایی که در تمرین آزموده شدند</h3>
-    <ul class="text-sm space-y-1 mb-4">
-      {% for skill, data in summary.skills_tested.items %}
-        <li>
-          {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
-          {{ data.correct_independent }} پاسخ مستقل درست از {{ data.tested }} تمرین
-        </li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+    {% if summary.assessment %}
+      <h3 class="section-title mt-4 mb-2">آزمون پایان درس (بدون راهنما)</h3>
+      <ul class="text-sm space-y-1">
+        {% for skill, data in summary.assessment.items %}
+          <li>
+            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
+            {% if data.tested %}
+              <strong>{{ data.correct_independent|fa_number }}</strong> پاسخ مستقل درست از <strong>{{ data.tested|fa_number }}</strong> آیتم
+            {% elif data.results.pending_evaluation %}در انتظار بازبینی
+            {% else %}سنجیده نشده{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if summary.assessment_recommendations %}
+        <div class="mt-2 flex gap-2 flex-wrap">
+          {% for skill in summary.assessment_recommendations %}
+            <a href="{% url 'reviews:queue' %}" class="badge badge-warn">پیشنهاد مرور بیشترِ {{ skill }}</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endif %}
 
-  {% if summary.skipped_titles %}
-    <h3 class="section-title mb-2">موارد بی‌پاسخ</h3>
-    <ul class="list-disc ps-6 text-sm muted mb-2">
-      {% for title in summary.skipped_titles %}<li>{{ title }}</li>{% endfor %}
-    </ul>
-    <p class="text-xs faint mb-4">این موارد غلط حساب نشدند؛ بعداً در برنامهٔ مرور به آن‌ها برمی‌گردیم.</p>
-  {% endif %}
+    {% if summary.spoken_recordings %}
+      <p class="text-sm mt-4">{{ summary.spoken_recordings|fa_number }} تمرین گفتاری با ضبط ثبت شد · در انتظار بازبینی</p>
+    {% endif %}
 
-  {% if summary.review_cards_new > 0 %}
-    <p class="badge badge-success mb-4">{% include "partials/icon.html" with name="check" size=16 %} {{ summary.review_cards_new }} کارت مرور جدید ساخته شد؛ موعد اول از فردا است.</p>
-  {% endif %}
+    {% if summary.skills_tested %}
+      <h3 class="section-title mt-4 mb-2">مهارت‌های تمرین‌شده</h3>
+      <ul class="text-sm space-y-1">
+        {% for skill, data in summary.skills_tested.items %}
+          <li>
+            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
+            {{ data.correct_independent|fa_number }} از {{ data.tested|fa_number }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
 
-  <p class="text-xs faint mb-4">
-    تکمیل این جلسه معیار تسلط بلندمدت نیست؛ یادآوری مستقل با فاصلهٔ چند روز شواهد ماندگاری می‌سازد.
-  </p>
+    {% if summary.skipped_titles %}
+      <h3 class="section-title mt-4 mb-2">موارد بی‌پاسخ</h3>
+      <ul class="list-disc ps-6 text-sm muted">
+        {% for title in summary.skipped_titles %}<li>{{ title }}</li>{% endfor %}
+      </ul>
+      <p class="text-xs faint mt-1">این موارد غلط حساب نشدند؛ در مرور بعدی به آن‌ها برمی‌گردیم.</p>
+    {% endif %}
+  </details>
 
   {% if ai_available %}
-    <div class="mb-4" data-ai-night-summary data-session-id="{{ session_id }}">
-      <button type="button" class="btn btn-secondary btn-sm" data-ai-night-summary-button>خلاصهٔ معلم (AI)</button>
-      <div class="mt-2 text-sm" data-ai-night-summary-output hidden aria-live="polite"></div>
-      <p class="text-xs faint mt-1">خلاصه فقط از اعداد همین جلسه ساخته می‌شود و نمره/FSRS را تغییر نمی‌دهد.</p>
-    </div>
-    <div class="mb-4" data-ai-error-summary data-session-id="{{ session_id }}">
-      <button type="button" class="btn btn-secondary btn-sm" data-ai-error-summary-button>الگوهای خطا (AI)</button>
-      <div class="mt-2 text-sm" data-ai-error-summary-output hidden aria-live="polite"></div>
-      <p class="text-xs faint mt-1">فقط ۲–۳ الگوی خطای همین جلسه؛ بدون کلید پاسخ و بدون تغییر دفترچهٔ اشتباهات.</p>
-    </div>
+    <details class="summary-details">
+      <summary class="cursor-pointer text-sm link-brand">کمک هوش مصنوعی (اختیاری)</summary>
+      <div class="mt-3" data-ai-night-summary data-session-id="{{ session_id }}">
+        <button type="button" class="btn btn-secondary btn-sm" data-ai-night-summary-button>خلاصهٔ معلم (AI)</button>
+        <div class="mt-2 text-sm" data-ai-night-summary-output hidden aria-live="polite"></div>
+      </div>
+      <div class="mt-3" data-ai-error-summary data-session-id="{{ session_id }}">
+        <button type="button" class="btn btn-secondary btn-sm" data-ai-error-summary-button>الگوهای خطا (AI)</button>
+        <div class="mt-2 text-sm" data-ai-error-summary-output hidden aria-live="polite"></div>
+      </div>
+      <p class="text-xs faint mt-2">AI فقط از اعداد همین جلسه خلاصه می‌سازد و نمره/FSRS/دفترچهٔ اشتباهات را تغییر نمی‌دهد.</p>
+    </details>
   {% endif %}
 
-  <div class="flex gap-3 flex-wrap">
+  <p class="text-xs faint mt-3">تکمیل جلسه معیار تسلط بلندمدت نیست؛ یادآوری مستقل با فاصله، شاهد ماندگاری است.</p>
+
+  <div class="flex gap-3 flex-wrap mt-4">
     <a href="{% url 'curriculum:today' %}" class="btn btn-primary">بازگشت به امروز</a>
-    <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
+    {% if summary.lesson_slug and summary.night_number %}
+      <a href="{% url 'learning:homework' summary.lesson_slug summary.night_number %}" class="btn btn-secondary">تمرین بیشتر و Arbeitsbuch</a>
+    {% endif %}
     <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
+    <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
   </div>
 </div>

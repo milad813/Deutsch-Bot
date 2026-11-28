@@ -418,7 +418,7 @@
   var main = document.getElementById("main");
   var progress = document.getElementById("ajax-progress");
   var navigationSequence = 0;
-  var loadingTimer = null;
+  var navigationRequest = null;
 
   function csrfToken() {
     var input = document.querySelector("input[name='csrfmiddlewaretoken']");
@@ -438,17 +438,6 @@
   function showLoading(on) {
     if (progress) progress.hidden = !on;
     if (main) main.setAttribute("aria-busy", on ? "true" : "false");
-    if (on) {
-      if (loadingTimer === null) {
-        loadingTimer = window.setTimeout(function () {
-          if (main) main.classList.add("is-loading");
-        }, 150);
-      }
-    } else {
-      if (loadingTimer !== null) window.clearTimeout(loadingTimer);
-      loadingTimer = null;
-      if (main) main.classList.remove("is-loading");
-    }
   }
 
   function toast(text, level) {
@@ -489,16 +478,19 @@
   function swapMain(payload, url) {
     if (!main || !payload || typeof payload.html !== "string" || !payload.html) return false;
     main.innerHTML = payload.html;
-    main.classList.remove("is-loading");
     if (payload.title) document.title = payload.title;
     if (payload.nav_key) setNav(payload.nav_key);
     if (url) window.history.pushState({ url: url }, "", url);
-    window.scrollTo({
-      top: 0,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
+    var hash = window.location.hash.slice(1);
+    var fragment = hash ? document.getElementById(hash) : null;
+    if (fragment) {
+      var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      fragment.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+    }
+    else window.scrollTo({ top: 0, behavior: "instant" });
     main.focus({ preventScroll: true });
     window.deutschApp.initAll(main);
+    main.dispatchEvent(new Event("deutsch:pagechange", { bubbles: true }));
     return true;
   }
 
@@ -506,6 +498,9 @@
     options = options || {};
     var target = new URL(url, window.location.origin);
     var requestId = ++navigationSequence;
+    if (navigationRequest) navigationRequest.abort();
+    var request = new AbortController();
+    navigationRequest = request;
     target.searchParams.set("partial", "1");
     showLoading(true);
     return fetch(target.toString(), {
@@ -514,6 +509,7 @@
         "X-Requested-With": "XMLHttpRequest",
       },
       credentials: "same-origin",
+      signal: request.signal,
     })
       .then(function (response) {
         if (!response.ok) throw new Error("partial failed");
@@ -527,11 +523,15 @@
       })
       .catch(function () {
         if (requestId !== navigationSequence) return;
+        if (!navigator.onLine) return;
         toast("بارگذاری بخش صفحه انجام نشد؛ صفحه به‌صورت کامل باز می‌شود.", "error");
         window.location.assign(url);
       })
       .finally(function () {
-        if (requestId === navigationSequence) showLoading(false);
+        if (requestId === navigationSequence) {
+          navigationRequest = null;
+          showLoading(false);
+        }
       });
   }
 
@@ -546,12 +546,26 @@
   }
 
   document.addEventListener("click", function (event) {
+    if (event.target && typeof event.target.closest === "function") {
+      var clickedMenu = event.target.closest(".user-menu");
+      document.querySelectorAll(".user-menu[open]").forEach(function (menu) {
+        if (menu !== clickedMenu || event.target.closest(".menu-panel a")) menu.open = false;
+      });
+    }
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!event.target || typeof event.target.closest !== "function") return;
     var anchor = event.target.closest("a[href]");
     if (!anchor || !isInternalLink(anchor)) return;
     event.preventDefault();
     navigateTo(anchor.href);
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || !event.target.closest) return;
+    var menu = event.target.closest("details.user-menu[open], details.session-menu[open]");
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector("summary").focus();
   });
 
   window.addEventListener("popstate", function () {
@@ -648,14 +662,16 @@
     speakGerman(element.getAttribute("data-speak-auto") || element.textContent.trim(), null);
   }
 
-  function speakGerman(text, button) {
+  function speakGerman(text, button, requestedRate) {
     if (!ttsSupported() || !text) return;
     window.speechSynthesis.cancel();
     if (activeSpeakButton) activeSpeakButton.setAttribute("aria-pressed", "false");
     var utterance = new window.SpeechSynthesisUtterance(text);
     utterance.lang = "de-DE";
     if (germanVoice) utterance.voice = germanVoice;
-    utterance.rate = ttsPrefs.rate || (text.trim().split(/\s+/).length > 5 ? 0.92 : 0.82);
+    var rate = requestedRate;
+    if (!rate && button) rate = parseFloat(button.getAttribute("data-speak-rate") || "");
+    utterance.rate = rate || ttsPrefs.rate || (text.trim().split(/\s+/).length > 5 ? 0.92 : 0.82);
     utterance.pitch = 1;
     activeSpeakButton = button || null;
     if (button) button.setAttribute("aria-pressed", "true");
@@ -720,7 +736,8 @@
 
   function initOfflineBanner() {
     var banner = document.getElementById("offline-banner");
-    if (!banner) return;
+    if (!banner || banner.dataset.bound) return;
+    banner.dataset.bound = "1";
     function sync() {
       banner.hidden = navigator.onLine;
     }
@@ -963,15 +980,21 @@
       var tools = document.createElement("div");
       tools.className = "flex gap-2 mt-1 flex-wrap";
       var speedButtons = [];
-      [["۰٫۸×", 0.8], ["۱×", 1], ["۱٫۲×", 1.2]].forEach(function (pair) {
+      [["۰٫۷×", 0.7], ["۱×", 1]].forEach(function (pair) {
         var button = document.createElement("button");
         button.type = "button";
         button.className = "btn btn-ghost btn-sm";
         button.textContent = pair[0];
+        button.setAttribute("aria-pressed", pair[1] === 1 ? "true" : "false");
         button.addEventListener("click", function () {
+          audio.preservesPitch = true;
           audio.playbackRate = pair[1];
-          speedButtons.forEach(function (item) { item.classList.remove("is-active"); });
+          speedButtons.forEach(function (item) {
+            item.classList.remove("is-active");
+            item.setAttribute("aria-pressed", "false");
+          });
           button.classList.add("is-active");
+          button.setAttribute("aria-pressed", "true");
         });
         tools.appendChild(button);
         speedButtons.push(button);
@@ -1142,8 +1165,25 @@
     }
   }
 
+  function initAutopresent(root) {
+    var form = root.querySelector("form[data-autopresent]");
+    if (!form) return;
+    var key = "autopresent:" + (form.getAttribute("action") || "");
+    try {
+      if (window.sessionStorage.getItem(key) === "1") return;
+      window.sessionStorage.setItem(key, "1");
+    } catch (error) {
+      return;
+    }
+    window.setTimeout(function () {
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    }, 60);
+  }
+
   function initAll(root) {
     root = root || document;
+    initAutopresent(root);
     initReorderWidgets(root);
     initUmlautKeys(root);
     initThemeToggle(root);

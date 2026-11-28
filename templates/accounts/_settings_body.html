@@ -93,87 +93,14 @@
   </form>
 
   <section class="card mt-5">
-    <h2 class="section-title mb-1">{% include "partials/icon.html" with name="list" size=20 %}داده‌ها و واژه‌نامه</h2>
+    <h2 class="section-title mb-1">{% include "partials/icon.html" with name="list" size=20 %}داده‌های من</h2>
     <p class="text-sm muted mb-3">خروجی دادهٔ شخصی شامل تلاش‌ها، اشتباهات، کارت‌های مرور و تمرین‌های گفتاری است؛ فایل صوتی داخل آن نیست.</p>
     <div class="flex flex-wrap gap-3">
       <a href="{% url 'settings_export' %}" class="btn btn-secondary" download>دریافت دادهٔ من (JSON)</a>
       {% if user.can_edit_content %}
-        <a href="{% url 'content:manage_list' %}" class="btn btn-secondary">مدیریت واژه‌ها</a>
-        <a href="{% url 'content:import_csv' %}" class="btn btn-ghost">ورود CSV</a>
-        <a href="{% url 'content:export_csv' %}" class="btn btn-ghost">خروجی CSV</a>
+        <a href="{% url 'manage' %}" class="btn btn-secondary">مدیریت محتوا و AI</a>
       {% endif %}
     </div>
-  </section>
-
-  <section class="card mt-5">
-    <h2 class="section-title mb-1">{% include "partials/icon.html" with name="lightbulb" size=20 %}هوش مصنوعی</h2>
-    {% if ai_status.enabled and ai_status.has_key %}
-      <p class="text-sm mb-2"><span class="badge badge-brand">فعال</span> مدل <span class="de" lang="de">{{ ai_status.model }}</span>{% if ai_status.base_host %} — {{ ai_status.base_host }}{% endif %}</p>
-      <p class="text-xs muted mb-3">امروز {{ ai_status.remaining_today|fa_number }} درخواست باقی مانده است. خروجی AI برچسب دارد و در نمره/مرور ثبت نمی‌شود.</p>
-    {% else %}
-      <p class="text-sm muted mb-3">هوش مصنوعی هنوز فعال نیست؛ همهٔ درس‌ها و مرورها بدون آن کار می‌کنند.</p>
-    {% endif %}
-
-    {% if can_manage_ai and ai_form %}
-      <form method="post" action="{% url 'ai_settings' %}" class="stack gap-3" data-ajax-form data-api="{% url 'api:ai_connection' %}">
-        {% csrf_token %}
-        {% if ai_form.non_field_errors %}
-          <div class="toast toast-error" role="alert">{{ ai_form.non_field_errors.0 }}</div>
-        {% endif %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="{{ ai_form.base_url.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.base_url.label }}</label>
-            {{ ai_form.base_url }}
-            {% if ai_form.base_url.errors %}<p class="text-xs toast toast-error mt-1">{{ ai_form.base_url.errors.0 }}</p>{% endif %}
-            <p class="text-xs muted mt-1">مثال: <span class="de" lang="de">https://api.openai.com/v1</span> یا آدرس محلی سازگار.</p>
-          </div>
-          <div>
-            <label for="{{ ai_form.model.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.model.label }}</label>
-            {{ ai_form.model }}
-            {% if ai_form.model.errors %}<p class="text-xs toast toast-error mt-1">{{ ai_form.model.errors.0 }}</p>{% endif %}
-          </div>
-          <div>
-            <label for="{{ ai_form.fast_model.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.fast_model.label }}</label>
-            {{ ai_form.fast_model }}
-            {% if ai_form.fast_model.help_text %}<p class="text-xs muted mt-1">{{ ai_form.fast_model.help_text }}</p>{% endif %}
-            {% if ai_form.fast_model.errors %}<p class="text-xs toast toast-error mt-1">{{ ai_form.fast_model.errors.0 }}</p>{% endif %}
-          </div>
-          <div>
-            <label for="{{ ai_form.deep_model.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.deep_model.label }}</label>
-            {{ ai_form.deep_model }}
-            {% if ai_form.deep_model.help_text %}<p class="text-xs muted mt-1">{{ ai_form.deep_model.help_text }}</p>{% endif %}
-            {% if ai_form.deep_model.errors %}<p class="text-xs toast toast-error mt-1">{{ ai_form.deep_model.errors.0 }}</p>{% endif %}
-          </div>
-          <div class="sm:col-span-2">
-            <label for="{{ ai_form.api_key.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.api_key.label }}</label>
-            {{ ai_form.api_key }}
-            {% if ai_form.api_key.errors %}<p class="text-xs toast toast-error mt-1">{{ ai_form.api_key.errors.0 }}</p>{% endif %}
-            <p class="text-xs muted mt-1">
-              {% if ai_status.has_key %}کلید ذخیره شده است (••••{{ ai_status.key_last4|default:'' }}).{% endif %}
-              {{ ai_form.api_key.help_text }}
-            </p>
-          </div>
-          <div>
-            <label for="{{ ai_form.daily_limit.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.daily_limit.label }}</label>
-            {{ ai_form.daily_limit }}
-          </div>
-          <div>
-            <label for="{{ ai_form.timeout_seconds.id_for_label }}" class="block text-sm font-semibold mb-1">{{ ai_form.timeout_seconds.label }}</label>
-            {{ ai_form.timeout_seconds }}
-          </div>
-        </div>
-        <label class="flex items-center gap-2 text-sm font-semibold">{{ ai_form.enabled }} {{ ai_form.enabled.label }}</label>
-        <label class="flex items-center gap-2 text-sm">{{ ai_form.clear_key }} {{ ai_form.clear_key.label }}</label>
-        <div class="flex flex-wrap gap-3 items-center">
-          <button type="submit" class="btn btn-secondary">ذخیرهٔ اتصال</button>
-          <button type="button" class="btn btn-ghost" data-ai-test>تست اتصال</button>
-          <span class="text-xs muted" data-ai-test-result role="status" aria-live="polite"></span>
-        </div>
-        {% if ai_status.last_check_at %}
-          <p class="text-xs muted">آخرین تست: {% if ai_status.last_check_ok %}موفق{% else %}ناموفق{% endif %} — {{ ai_status.last_check_message_fa }}</p>
-        {% endif %}
-      </form>
-    {% endif %}
   </section>
 
   <section class="card mt-5">

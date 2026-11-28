@@ -9,6 +9,8 @@
     </ol>
     {% if data.content.summary_fa %}<p class="text-sm muted mt-3">{{ data.content.summary_fa }}</p>{% endif %}
     <p class="text-xs faint mt-2">برای شنیدن تلفظ واژه‌ها و جمله‌های آلمانی، از دکمهٔ بلندگو کنار متن استفاده کن.</p>
+  {% elif data.kind == 'dialog_reading' and data.content.speaking %}
+    {% include "learning/partials/spoken_practice.html" with task=data.content %}
   {% elif data.kind == 'dialog_reading' %}
     <h2 class="text-lg font-bold">{{ data.content.title_fa }}</h2>
     <p class="text-sm muted mb-3">گفت‌وگو را بخوان یا بشنو؛ بعد از آن سؤالی دربارهٔ آن می‌آید.</p>
@@ -28,6 +30,9 @@
         <p class="text-xs faint mt-1">صوت کتاب — می‌توانی چند بار گوش کنی.</p>
       </div>
     {% endif %}
+    {% if data.content.lines %}
+      {% include "learning/partials/shadow_panel.html" with text=data.content.lines.0.de %}
+    {% endif %}
     {% if data.content.gist_question_fa or data.content.detail_question_fa %}
       <div class="soft rounded-lg p-3 mb-3 space-y-1">
         {% if data.content.gist_question_fa %}<p class="text-sm"><span class="text-xs muted">سؤال کلی:</span> {{ data.content.gist_question_fa }}</p>{% endif %}
@@ -44,7 +49,6 @@
           <span class="text-xs muted">{{ line.speaker }}:</span>
           <span class="de" lang="de">{{ line.de }}</span>
           {% include "partials/speak_button.html" with text=line.de %}
-          {% if line.fa %}<span class="text-sm muted block">— {{ line.fa }}</span>{% endif %}
         </div>
       {% endfor %}
     </div>
@@ -64,36 +68,134 @@
     <div>
       <h2 class="text-lg font-bold">{{ data.content.title_fa }}</h2>
       {% if data.content.title_de %}<p class="de muted" lang="de">{{ data.content.title_de }}</p>{% endif %}
+      {% if data.content.why_fa %}
+        <p class="why-box text-sm mt-2">{% include "partials/icon.html" with name="lightbulb" size=16 %}{{ data.content.why_fa }}</p>
+      {% endif %}
       <div class="text-sm mt-2">{{ data.content.body_fa|linebreaks }}</div>
-      {% if data.content.pattern %}
-        <div class="soft rounded-lg p-3 mt-3">
-          <p class="text-xs muted mb-1">الگو</p>
-          {% for row in data.content.pattern %}
-            <p class="de" lang="de">{{ row.de }}{% if row.fa %} <span class="text-sm muted" lang="fa">— {{ row.fa }}</span>{% endif %}</p>
-          {% endfor %}
-        </div>
-      {% endif %}
-      {% if data.content.words %}
-        <div class="mt-3">
-          <p class="text-xs muted mb-1">واژه‌های امشب</p>
-          <div class="space-y-1">
-            {% for word in data.content.words %}
-              <p><span class="de" lang="de">{{ word.de }}</span>{% include "partials/speak_button.html" with text=word.de size=16 %}{% if word.fa %}<span class="text-sm muted"> — {{ word.fa }}</span>{% endif %}</p>
-            {% endfor %}
-          </div>
-        </div>
-      {% endif %}
       {% if data.content.examples %}
         <div class="mt-3 space-y-1">
           {% for row in data.content.examples %}
-            <p><span class="de" lang="de">{{ row.de }}</span>{% include "partials/speak_button.html" with text=row.de %}{% if row.fa %}<span class="text-sm muted block">— {{ row.fa }}</span>{% endif %}</p>
+            <p><bdi class="de" lang="de">{{ row.de }}</bdi>{% include "partials/speak_button.html" with text=row.de %}{% if row.fa %}<span class="text-sm muted block">— {{ row.fa }}</span>{% endif %}</p>
           {% endfor %}
         </div>
       {% endif %}
       {% if data.content.common_error_fa %}
-        <p class="text-sm mt-3 rounded-lg p-3" style="background: var(--warn-soft, #fff7e6)">⚠ {{ data.content.common_error_fa }}</p>
+        <p class="text-sm mt-3 rounded-lg p-3 warn-box">{% include "partials/icon.html" with name="alert" size=16 %}{{ data.content.common_error_fa }}</p>
       {% endif %}
-      {% if data.content.tip_fa %}<p class="text-sm muted mt-2">{{ data.content.tip_fa }}</p>{% endif %}
+      {% if data.content.sample_url %}
+        <a href="{{ data.content.sample_url }}#part-{{ data.content.sample_part }}" class="btn btn-primary" target="_blank" rel="noopener">بازکردن نمونه و ثبت نتیجه</a>
+      {% endif %}
+      {% if data.content.workbook %}
+        <p class="text-sm muted"><bdi>{{ data.content.workbook.source_ref }}</bdi></p>
+        <a href="{{ data.content.workbook.answer_url }}" target="_blank" rel="noopener" class="text-link">کلید پاسخ Hueber</a>
+      {% endif %}
+      {% if data.content.vocab_examples %}
+        <div class="prompt-block mt-3">
+          <p class="font-semibold">واژه در جمله</p>
+          <p class="text-sm muted">یکی از مثال‌ها را بلند بگو. سپس با همان عبارت یک جملهٔ شخصی بساز.</p>
+          {% for example in data.content.vocab_examples %}
+            <div class="mt-3">
+              <p><bdi class="de font-semibold" lang="de">{{ example.word }}</bdi>
+                {% include "partials/speak_button.html" with text=example.word size=16 %}
+                {% if example.plural %}
+                  <span class="text-sm muted">جمع</span> <bdi class="de" lang="de">{{ example.plural }}</bdi>
+                  {% include "partials/speak_button.html" with text=example.plural size=16 %}
+                {% endif %}
+              </p>
+              <p class="de" lang="de" dir="ltr">{{ example.de }}
+                {% include "partials/speak_button.html" with text=example.de %}
+              </p>
+              <p>{{ example.fa }}</p>
+              {% if example.collocation_de %}
+                <p class="text-sm"><bdi lang="de">{{ example.collocation_de }}</bdi> · {{ example.collocation_fa }}</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if data.content.table %}
+        <div class="grammar-table-wrap mt-3">
+          <table class="grammar-table">
+            <thead>
+              <tr>{% for header in data.content.table.headers %}<th>{{ header }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+              {% for row in data.content.table.rows %}
+                <tr>{% for cell in row %}<td dir="auto">{{ cell }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if data.content.table.note_fa %}<p class="text-xs muted mt-2">{{ data.content.table.note_fa }}</p>{% endif %}
+        </div>
+      {% endif %}
+      {% if data.content.audios %}
+        <div class="soft rounded-lg p-3 mt-3">
+          {% for track in data.content.audios %}
+            <div class="{% if not forloop.last %}mb-2{% endif %}">
+              <audio controls preload="none" class="w-full" data-study-audio src="{{ track.url }}"></audio>
+              {% if track.book_ref %}<p class="text-xs faint mt-1">{{ track.book_ref }}</p>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if data.content.images %}
+        <details class="teach-media mt-3">
+          <summary class="cursor-pointer text-sm link-brand">تصویر کتاب</summary>
+          {% for image in data.content.images %}
+            <img src="{{ image.url }}" alt="{{ image.book_ref }}" class="teach-image rounded-lg mt-2" loading="lazy">
+          {% endfor %}
+        </details>
+      {% endif %}
+      {% if data.content.words %}
+        <div class="mt-3">
+          <p class="text-xs muted mb-1">واژه‌های هستهٔ امشب</p>
+          <div class="word-chips">
+            {% for word in data.content.words %}
+              {% if word.role != 'recognition' %}
+                <span class="word-chip"><span class="de" lang="de">{{ word.de }}</span>{% include "partials/speak_button.html" with text=word.de size=16 %}{% if word.fa %}<span class="muted">{{ word.fa }}</span>{% endif %}</span>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <details class="mt-2">
+            <summary class="cursor-pointer text-sm link-brand">واژه‌های تشخیصی این شب</summary>
+            <div class="word-chips mt-2">
+              {% for word in data.content.words %}
+                {% if word.role == 'recognition' %}
+                  <span class="word-chip"><span class="de" lang="de">{{ word.de }}</span>{% include "partials/speak_button.html" with text=word.de size=16 %}{% if word.fa %}<span class="muted">{{ word.fa }}</span>{% endif %}</span>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </details>
+        </div>
+      {% endif %}
+      {% if data.content.detail_fa %}
+        <details class="mt-3">
+          <summary class="cursor-pointer text-sm link-brand">جزئیات بیشتر قاعده</summary>
+          <div class="text-sm mt-2">{{ data.content.detail_fa|linebreaks }}</div>
+          {% if data.content.reference_fa %}<p class="text-xs muted"><bdi>{{ data.content.reference_fa }}</bdi></p>{% endif %}
+        </details>
+      {% endif %}
+      {% if data.content.tip_fa %}
+        <details class="teach-tip mt-2">
+          <summary class="cursor-pointer text-sm link-brand">نکتهٔ بیشتر</summary>
+          <p class="text-sm muted mt-2">{{ data.content.tip_fa }}</p>
+        </details>
+      {% endif %}
+      {% if data.content.sound_practice %}
+        <details class="mt-3">
+          <summary class="cursor-pointer text-sm link-brand">تلفظ · {{ data.content.sound_practice.title }}</summary>
+          <p class="text-sm muted mt-2">{{ data.content.sound_practice.task }}</p>
+          <ul class="mt-2 space-y-1">
+            {% for example in data.content.sound_practice.examples %}
+              <li><bdi class="de" lang="de">{{ example }}</bdi>
+                {% include "partials/speak_button.html" with text=example size=16 %}
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% elif data.content.examples %}
+        {% include "learning/partials/shadow_panel.html" with text=data.content.examples.0.de %}
+      {% endif %}
     </div>
   {% elif data.kind == 'vocab_intro' %}
     <div>

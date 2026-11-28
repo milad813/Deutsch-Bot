@@ -6,25 +6,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="دویچ‌بات؛ تمرین روزانهٔ آلمانی با مسیر یادگیری، مرور هوشمند و دفترچهٔ اشتباهات">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f8f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111a18" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="دویچ‌بات">
   <meta name="format-detection" content="telephone=no">
   <title>{% block title %}دویچ‌بات{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'icons/apple-touch-icon.png' %}">
   <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
   <link rel="stylesheet" href="{% static 'css/app.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
+  <link rel="stylesheet" href="{% static 'css/learning-v2.css' %}">
+  <link rel="stylesheet" href="{% static 'css/study-ui.css' %}">
   <script>
     (function () {
-      var t = localStorage.getItem("theme");
+      var t;
+      try { t = localStorage.getItem("theme"); } catch (_) { return; }
       if (t === "dark") document.documentElement.classList.add("dark");
       if (t === "light") document.documentElement.classList.add("light");
     })();
   </script>
 </head>
 <body class="{% if user.is_authenticated %}has-sidebar {% endif %}{% block body_class %}{% endblock %}"
+      data-service-worker="{% url 'service_worker' %}"
       data-tts-autoplay="{{ user.tts_autoplay|yesno:'1,0' }}"
       data-tts-rate="{{ user.tts_rate|default:'0.9' }}"
       data-tts-voice="{{ user.tts_voice_name|default:'' }}">
@@ -74,7 +80,7 @@
               <span class="hide-sm user-summary-name">{{ user.display_name|default:user.username }}</span>
               {% include "partials/icon.html" with name="chevron-down" size=16 %}
             </summary>
-            {% include "partials/user_menu.html" %}
+            {% include "partials/user_menu.html" with mobile=True %}
           </details>
         </div>
       {% else %}
@@ -104,6 +110,7 @@
   </div>
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+  {% include "partials/install_dialog.html" %}
 
   {% if user.is_authenticated %}
     <nav class="bottom-nav" aria-label="ناوبری موبایل">
@@ -112,14 +119,6 @@
   {% endif %}
 
   <script src="{% static 'js/app.js' %}" defer></script>
-  {% if not debug %}
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("{% static 'js/sw.js' %}", {scope: "/"});
-      });
-    }
-  </script>
-  {% endif %}
+  <script src="{% static 'js/install.js' %}" defer></script>
 </body>
 </html>

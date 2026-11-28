@@ -1,0 +1,27 @@
+<h2 class="text-lg font-bold">{{ task.title_fa }}</h2>
+<p class="my-3">{{ task.task_fa }}</p>
+{% if task.speaking_mode == 'dialog' %}
+  <ol class="list-decimal ps-6 space-y-2">
+    {% for line in task.lines %}
+      <li>
+        <details{% if forloop.first %} open{% endif %}>
+          <summary>نوبت {{ forloop.counter }} · بعد از پاسخ به نوبت بعد برو</summary>
+          <p dir="ltr" lang="de" class="de">{{ line.de }}</p>
+          {% include "partials/speak_button.html" with text=line.de %}
+        </details>
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}
+{% if task.model_de %}
+  <details class="mt-3">
+    <summary>نمونهٔ پاسخ بعد از تلاش</summary>
+    <p dir="ltr" lang="de" class="de">{{ task.model_de }}
+      {% include "partials/speak_button.html" with text=task.model_de %}
+    </p>
+  </details>
+{% endif %}
+<ul class="list-disc ps-6 my-3 text-sm">
+  {% for item in task.checklist_fa %}<li>{{ item }}</li>{% endfor %}
+</ul>
+<a href="{% url 'speaking:task' task.task_slug %}" class="btn btn-secondary" target="_blank" rel="noopener">ضبط اختیاری و بازشنوی</a>

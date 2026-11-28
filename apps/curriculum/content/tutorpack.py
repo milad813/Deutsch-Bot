@@ -83,6 +83,8 @@ def _validate_exercises(pack: dict, errors: list[str]) -> dict[str, dict]:
             by_key[key] = item
         _require(item.get("kind") in kinds, f"{where}: kind نامعتبر «{item.get('kind')}».", errors)
         _require(item.get("skill") in skills, f"{where}: skill نامعتبر «{item.get('skill')}».", errors)
+        if item.get("kind") == "free_writing":
+            _require(item.get("skill") == "writing", f"{where}: نوشتن آزاد باید skill=writing داشته باشد.", errors)
         prompt = item.get("prompt")
         _require(isinstance(prompt, dict) and bool(prompt), f"{where}: prompt لازم است.", errors)
         policy = item.get("policy")
@@ -97,16 +99,29 @@ def _validate_exercises(pack: dict, errors: list[str]) -> dict[str, dict]:
             _require(len(correct) == 1, f"{where}: گزینه‌ای باید دقیقاً یک پاسخ درست داشته باشد.", errors)
             _require(len(options) >= 2, f"{where}: حداقل دو گزینه لازم است.", errors)
         elif answer_kind == "text":
-            accepted = policy.get("accepted") or []
-            patterns = policy.get("patterns") or []
-            require_article = policy.get("require_article")
-            _require(
-                (isinstance(accepted, list) and bool(accepted))
-                or (isinstance(patterns, list) and bool(patterns))
-                or isinstance(require_article, dict),
-                f"{where}: policy متنی به accepted یا patterns یا require_article نیاز دارد.",
-                errors,
-            )
+            if policy.get("free_text"):
+                _require(
+                    isinstance(policy.get("min_words"), int) and policy["min_words"] >= 1,
+                    f"{where}: نوشتن آزاد به min_words مثبت نیاز دارد.",
+                    errors,
+                )
+                _require(
+                    isinstance(policy.get("checklist_fa"), list) and bool(policy["checklist_fa"]),
+                    f"{where}: نوشتن آزاد به checklist_fa نیاز دارد.",
+                    errors,
+                )
+                _require(_text(policy.get("model_de")), f"{where}: نوشتن آزاد به model_de نیاز دارد.", errors)
+            else:
+                accepted = policy.get("accepted") or []
+                patterns = policy.get("patterns") or []
+                require_article = policy.get("require_article")
+                _require(
+                    (isinstance(accepted, list) and bool(accepted))
+                    or (isinstance(patterns, list) and bool(patterns))
+                    or isinstance(require_article, dict),
+                    f"{where}: policy متنی به accepted یا patterns یا require_article نیاز دارد.",
+                    errors,
+                )
         elif answer_kind == "token_order":
             correct_order = policy.get("correct_order") or []
             _require(isinstance(correct_order, list) and bool(correct_order), f"{where}: correct_order خالی است.", errors)
@@ -147,6 +162,95 @@ def _validate_media(pack: dict, errors: list[str]) -> dict[str, dict]:
         _require(item.get("kind") in {"audio", "image"}, f"{where}: kind باید audio یا image باشد.", errors)
         _require(_text(item.get("file")), f"{where}: file لازم است.", errors)
     return by_ref
+
+
+def _validate_teach_payload(payload: dict, media_by_ref: dict[str, dict], where: str, errors: list[str]) -> None:
+    table = payload.get("table")
+    if table is not None:
+        if not isinstance(table, dict):
+            errors.append(f"{where}: table باید شیء باشد.")
+        else:
+            headers = table.get("headers")
+            rows = table.get("rows")
+            if not isinstance(headers, list) or not headers:
+                errors.append(f"{where}: table.headers باید فهرست غیرخالی باشد.")
+            elif len(headers) > 7:
+                errors.append(f"{where}: table بیش از ۷ ستون دارد.")
+            if not isinstance(rows, list) or not rows:
+                errors.append(f"{where}: table.rows باید فهرست غیرخالی باشد.")
+            elif isinstance(headers, list):
+                for index, row in enumerate(rows):
+                    if not isinstance(row, list) or len(row) != len(headers):
+                        errors.append(f"{where}: table.rows[{index}] باید هم‌طول headers باشد.")
+    words = payload.get("words")
+    if words is not None:
+        if not isinstance(words, list) or len(words) < 2:
+            errors.append(f"{where}: words باید فهرست حداقل دو واژه باشد.")
+        else:
+            for index, word in enumerate(words):
+                if isinstance(word, str):
+                    errors.append(f"{where}: words[{index}] باید شیء با de و fa باشد.")
+                    continue
+                if not isinstance(word, dict) or not _text(word.get("de")):
+                    errors.append(f"{where}: words[{index}].de لازم است.")
+                    continue
+                role = word.get("role")
+                if role is not None and role not in {"core", "recognition"}:
+                    errors.append(f"{where}: words[{index}].role باید core یا recognition باشد.")
+    for ref in payload.get("media_refs") or []:
+        if ref not in media_by_ref:
+            errors.append(f"{where}: media_ref «{ref}» در media نیست.")
+
+
+def _validate_listening_media(exercise_by_key: dict[str, dict], media_by_ref: dict[str, dict], errors: list[str]) -> None:
+    for key, item in exercise_by_key.items():
+        if item.get("skill") != "listening" and item.get("kind") != "listening_choice":
+            continue
+        prompt = item.get("prompt") or {}
+        if prompt.get("source_de") or prompt.get("template_de") or prompt.get("item_de"):
+            errors.append(f"exercises[{key}]: listening نباید متن آلمانی سؤال را قبل از پاسخ لو بدهد.")
+        if not _text(prompt.get("question_fa")):
+            errors.append(f"exercises[{key}]: listening به question_fa نیاز دارد.")
+        media_ref = prompt.get("media_ref")
+        if not media_ref and not _text(prompt.get("audio_de")):
+            errors.append(f"exercises[{key}]: listening به media_ref یا audio_de نیاز دارد.")
+        if media_ref:
+            asset = media_by_ref.get(media_ref)
+            if asset is None:
+                errors.append(f"exercises[{key}]: media_ref «{media_ref}» در media نیست.")
+            elif asset.get("kind") != "audio":
+                errors.append(f"exercises[{key}]: media_ref باید به audio اشاره کند.")
+        for option_index, option in enumerate(item.get("options") or []):
+            if not isinstance(option, (list, tuple)) or len(option) != 2 or not isinstance(option[0], dict):
+                errors.append(f"exercises[{key}]: options[{option_index}] نامعتبر است.")
+                continue
+            content = option[0]
+            if not _text(content.get("fa")):
+                errors.append(f"exercises[{key}]: هر گزینهٔ listening به fa نیاز دارد.")
+            if content.get("de"):
+                errors.append(f"exercises[{key}]: گزینهٔ listening نباید de داشته باشد.")
+
+
+def _validate_pedagogy(pack: dict, exercise_by_key: dict[str, dict], errors: list[str]) -> None:
+    available: set[str] = set()
+    for night in sorted(pack.get("nights") or [], key=lambda row: row.get("number", 0)):
+        for beat in night.get("beats") or []:
+            beat_type = beat.get("type")
+            if beat_type in {"teach", "wrap"}:
+                tags = {str(tag) for tag in (beat.get("introduces") or []) if str(tag).strip()}
+                if night.get("number") == 5 and tags:
+                    errors.append(f"nights[{night.get('number')}] beat {beat.get('stable_key')}: شب ۵ نباید گرامر تازه معرفی کند.")
+                available.update(tags)
+            elif beat_type in {"drill", "production", "assessment"}:
+                exercise = exercise_by_key.get(str(beat.get("exercise_key") or ""))
+                if exercise is None:
+                    continue
+                tags = {str(tag) for tag in (exercise.get("grammar_tags") or []) if str(tag).strip()}
+                missing = sorted(tags - available)
+                if missing:
+                    errors.append(
+                        f"nights[{night.get('number')}] beat {beat.get('stable_key')}: گرامر {', '.join(missing)} قبل از آموزش پرسیده شده."
+                    )
 
 
 def _validate_nights(
@@ -203,6 +307,8 @@ def _validate_nights(
                 _scan_forbidden(payload, f"{bwhere}.payload", errors)
             if beat_type == "teach":
                 _require(_text(payload.get("title_fa")) and _text(payload.get("body_fa")), f"{bwhere}: teach به title_fa و body_fa نیاز دارد.", errors)
+                if isinstance(payload, dict):
+                    _validate_teach_payload(payload, media_by_ref, bwhere, errors)
             elif beat_type == "input":
                 lines = payload.get("lines")
                 if isinstance(payload.get("dialog"), dict):
@@ -273,6 +379,8 @@ def validate_pack(pack: dict) -> list[str]:
     exercise_by_key = _validate_exercises(pack, errors)
     media_by_ref = _validate_media(pack, errors)
     _validate_nights(pack, exercise_by_key, media_by_ref, errors)
+    _validate_listening_media(exercise_by_key, media_by_ref, errors)
+    _validate_pedagogy(pack, exercise_by_key, errors)
     return errors
 
 

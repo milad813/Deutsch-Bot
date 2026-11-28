@@ -156,6 +156,7 @@ class LessonNight(models.Model):
     focus_fa = models.CharField(max_length=200, blank=True)
     summary_fa = models.TextField(blank=True)
     estimated_minutes = models.PositiveIntegerField(default=60)
+    homework = models.JSONField(default=list, blank=True, help_text="تکلیف ۲۰ دقیقه‌ای: مرور واژه + تمرین Workbook")
     source_refs = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

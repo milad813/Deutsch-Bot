@@ -6,19 +6,23 @@ Ownership is enforced inside the services (AC24).
 import json
 import uuid
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.api.partials import partial_json, wants_partial
 from apps.ai import services as ai_services
-from apps.curriculum.models import ContentStatus, Lesson
+from apps.curriculum.content.a1_self_study import GOETHE_SAMPLE
+from apps.curriculum.models import ContentStatus, Lesson, LessonNight
 
 from . import services as learning_services
 from . import tutor as tutor_services
-from .services import NotFoundError, ServiceError, get_snapshot
+from .models import GoetheSampleResult, HomeworkCompletion, LearningSession, SessionMode, SessionState
+from .services import ConflictError, NotFoundError, ServiceError, get_snapshot
 
 
 @login_required
@@ -214,10 +218,84 @@ def finish(request, session_id):
 
 
 @login_required
+def homework(request, slug, night_number):
+    lesson = get_object_or_404(Lesson, slug=slug, status=ContentStatus.PUBLISHED)
+    night = get_object_or_404(LessonNight, lesson=lesson, number=night_number)
+    completion = HomeworkCompletion.objects.filter(
+        user=request.user, lesson=lesson, night_number=night_number
+    ).first()
+    if request.method == "POST":
+        HomeworkCompletion.objects.update_or_create(
+            user=request.user,
+            lesson=lesson,
+            night_number=night_number,
+            defaults={"completed_at": timezone.now()},
+        )
+        messages.success(request, "تکلیف این شب ثبت شد؛ مرور فردا از همین‌جا ادامه پیدا می‌کند.")
+        return redirect("learning:homework", slug=slug, night_number=night_number)
+
+    context = {
+        "lesson": lesson,
+        "night": night,
+        "tasks": night.homework or [],
+        "completion": completion,
+    }
+    if wants_partial(request):
+        return partial_json(
+            request, template="learning/_homework_body.html", context=context,
+            title="تکلیف شب", nav_key="courses",
+        )
+    return render(request, "learning/homework.html", context)
+
+
+@login_required
 @require_POST
 def a1_exam_start(request):
+    completed_nights = (
+        LearningSession.objects.filter(
+            user=request.user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+        )
+        .values("lesson_id", "night_number")
+        .distinct()
+        .count()
+    )
+    if completed_nights < 60:
+        messages.warning(request, "آزمون جامع بعد از تکمیل ۶۰ شب A1 باز می‌شود.")
+        return redirect("curriculum:starten_path")
     try:
         session, created = tutor_services.start_a1_exam(user=request.user)
+    except ServiceError as exc:
+        messages.error(request, exc.message_fa)
+        return redirect("curriculum:starten_path")
+    if not created:
+        messages.info(request, "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
+    return _runner_redirect(session.id)
+
+
+@login_required
+@require_POST
+def l1_l4_check_start(request):
+    completed_nights = (
+        LearningSession.objects.filter(
+            user=request.user,
+            mode=SessionMode.LESSON,
+            state=SessionState.COMPLETED,
+            night_number__isnull=False,
+            lesson__unit__course__slug="starten-wir-a1",
+            lesson__unit__order__lte=4,
+        )
+        .values("lesson_id", "night_number")
+        .distinct()
+        .count()
+    )
+    if completed_nights < 20:
+        messages.warning(request, "ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب باز می‌شود.")
+        return redirect("curriculum:starten_path")
+    try:
+        session, created = tutor_services.start_l1_l4_check(user=request.user)
     except ServiceError as exc:
         messages.error(request, exc.message_fa)
         return redirect("curriculum:starten_path")
@@ -234,9 +312,74 @@ def start_night(request, slug, night_number):
         session, created = tutor_services.start_night_session(
             user=request.user, lesson=lesson, night_number=night_number
         )
+    except ConflictError as exc:
+        existing = LearningSession.objects.filter(
+            user=request.user, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
+        ).first()
+        messages.warning(request, exc.message_fa)
+        return _runner_redirect(existing.id) if existing is not None else redirect("curriculum:today")
     except ServiceError as exc:
         messages.error(request, exc.message_fa)
         return redirect("curriculum:today")
     if not created:
-        messages.info(request, "جلسهٔ باز همین درس را ادامه دادی.")
+        messages.info(request, "جلسهٔ باز همین شب را ادامه دادی.")
     return _runner_redirect(session.id)
+
+
+GOETHE_SKILL_LABELS = {
+    "listening": "شنیدن", "reading": "خواندن",
+    "writing": "نوشتن", "speaking": "گفتن",
+}
+EVERYDAY_TASKS = (
+    ("introduction", "خودم را معرفی کردم و از طرف مقابل سؤال پرسیدم."),
+    ("information", "اطلاعات لازم را از پیام، تابلو یا اعلان به دست آوردم."),
+    ("transaction", "در یک موقعیت روزمره درخواست کردم یا به درخواست جواب دادم."),
+    ("message", "به یک پیام یا دعوت کوتاه به آلمانی پاسخ دادم."),
+)
+
+
+class GoetheReceptiveForm(forms.Form):
+    listening = forms.IntegerField(label="شنیدن", min_value=0, max_value=15, required=False)
+    reading = forms.IntegerField(label="خواندن", min_value=0, max_value=15, required=False)
+
+
+class GoetheProductiveForm(forms.Form):
+    writing = forms.IntegerField(label="نوشتن", min_value=0, max_value=15, required=False)
+    speaking = forms.IntegerField(label="گفتن", min_value=0, max_value=15, required=False)
+    everyday_tasks = forms.MultipleChoiceField(
+        label="کارهایی که مستقل انجام دادم",
+        required=False,
+        choices=EVERYDAY_TASKS,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
+@login_required
+def goethe_sample(request):
+    result = GoetheSampleResult.objects.filter(user=request.user).first()
+    values = {skill: getattr(result, skill, None) for skill in GOETHE_SKILL_LABELS}
+    values["everyday_tasks"] = result.everyday_tasks if result else []
+    form_classes = {"1": GoetheReceptiveForm, "2": GoetheProductiveForm}
+    sample_forms = {}
+    submitted_part = request.POST.get("part") if request.method == "POST" else None
+    if request.method == "POST" and submitted_part not in form_classes:
+        return HttpResponseBadRequest("بخش نمونه مشخص نیست.")
+    for part, form_class in form_classes.items():
+        bound = request.POST if submitted_part == part else None
+        form = sample_forms[part] = form_class(bound, initial=values, auto_id=f"part-{part}-%s")
+        if form.is_bound and form.is_valid():
+            GoetheSampleResult.objects.update_or_create(user=request.user, defaults=form.cleaned_data)
+            messages.success(request, "نتیجهٔ این بخش ذخیره شد.")
+            return redirect(f"{request.path}#part-{part}")
+    context = {
+        "sample_url": GOETHE_SAMPLE,
+        "part_one": sample_forms["1"],
+        "part_two": sample_forms["2"],
+        "scores": [(label, values[skill]) for skill, label in GOETHE_SKILL_LABELS.items()],
+    }
+    if wants_partial(request):
+        return partial_json(
+            request, template="learning/_goethe_sample_body.html", context=context,
+            title="نمونهٔ رسمی گوته", nav_key="sample",
+        )
+    return render(request, "learning/goethe_sample.html", context)

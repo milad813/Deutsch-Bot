@@ -1,14 +1,22 @@
 <div data-nav-key="grammar">
   <header class="page-header">
     <div>
-      <p class="eyebrow">مرجع</p>
       <h1>گرامر A1</h1>
       <p class="muted">توضیح کوتاه فارسی، الگوی آلمانی و چند مثال. هر قاعده به درس مربوطش وصل است.</p>
     </div>
   </header>
 
+  <form class="card grammar-search" action="{% url 'grammar:index' %}" method="get" role="search">
+    <label for="grammar-query">جست‌وجوی قاعده</label>
+    <div class="grammar-search-controls">
+      <input class="field-input" type="search" id="grammar-query" name="q" value="{{ query }}" maxlength="100" placeholder="مثلاً حالت مفعولی یا جای فعل">
+      <button class="btn btn-primary" type="submit">جست‌وجو</button>
+      {% if query %}<a class="btn btn-ghost" href="{% url 'grammar:index' %}">پاک کردن</a>{% endif %}
+    </div>
+  </form>
+
   {% if notes %}
-    <div class="stack gap-3">
+    <div class="grammar-grid">
       {% for note in notes %}
         <article class="card">
           <h2 class="text-lg font-bold"><a class="link-brand" href="{% url 'grammar:detail' note.slug %}">{{ note.title_fa }}</a></h2>
@@ -21,8 +29,12 @@
     </div>
   {% else %}
     <div class="card empty-state">
-      <h2>قاعده‌ای ثبت نشده</h2>
-      <p class="muted">قاعده‌ها به‌زودی اضافه می‌شوند.</p>
+      {% if query %}
+        <h2>برای «{{ query }}» قاعده‌ای پیدا نشد</h2>
+        <a class="btn btn-secondary" href="{% url 'grammar:index' %}">همهٔ قاعده‌ها</a>
+      {% else %}
+        <h2>قاعده‌ای ثبت نشده</h2>
+      {% endif %}
     </div>
   {% endif %}
 </div>

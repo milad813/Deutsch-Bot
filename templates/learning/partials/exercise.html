@@ -8,11 +8,12 @@
   </div>
   {% if data.instructions_fa %}<p class="text-sm muted mb-3">{{ data.instructions_fa }}</p>{% endif %}
 
-  {% if data.state == 'evaluated' %}
+  {% if data.state == 'evaluated' or data.state == 'feedback_shown' %}
     <details class="prompt-review">
       <summary>نمایش سؤال</summary>
       {% include "learning/partials/listening_prompt.html" %}
-    {% if data.prompt.source_de %}
+      {% include "learning/partials/reading_prompt.html" %}
+      {% if data.prompt.source_de %}
         <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
       {% endif %}
@@ -32,11 +33,12 @@
           data-runner-form data-api="/api/v1/sessions/{{ session_id }}/advance/">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
-        {% include "partials/icon.html" with name="play" size=18 %}ادامه
+        {% include "partials/icon.html" with name="play" size=18 %}بعدی
       </button>
     </form>
   {% elif data.state == 'ready' %}
     {% include "learning/partials/listening_prompt.html" %}
+    {% include "learning/partials/reading_prompt.html" %}
     {% if data.prompt.source_de %}
       <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
@@ -53,7 +55,7 @@
     {% endif %}
     {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
     <form method="post" action="{% url 'learning:present' session_id order %}" class="action-bar"
-          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
+          data-runner-form data-autopresent data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
         {% include "partials/icon.html" with name="play" size=18 %}شروع
@@ -61,6 +63,7 @@
     </form>
   {% elif data.rendered %}
     {% include "learning/partials/listening_prompt.html" %}
+    {% include "learning/partials/reading_prompt.html" %}
     {% if data.prompt.source_de %}
       <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.source_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.source_de %}</div>
@@ -240,8 +243,19 @@
         <input type="hidden" name="answer_type" value="text">
         {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
         <label for="answer-input" class="block text-sm font-semibold mb-1">پاسخ آلمانی:</label>
-        <input type="text" id="answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
-               autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+        {% if data.rendered.long_text %}
+          <textarea id="answer-input" name="answer" rows="8" class="field-input de" lang="de" dir="ltr"
+                    autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus></textarea>
+          {% if data.rendered.min_words %}<p class="text-xs muted mt-1">حداقل {{ data.rendered.min_words }} واژه.</p>{% endif %}
+          {% if data.rendered.checklist_fa %}
+            <ul class="text-xs muted mt-2 list-disc ps-5">
+              {% for item in data.rendered.checklist_fa %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        {% else %}
+          <input type="text" id="answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+        {% endif %}
         <div class="flex gap-1.5 mt-2" role="toolbar" aria-label="کلیدهای حروف ویژه">
           <button type="button" class="kbd-key" data-insert-char="ä" data-target="#answer-input">ä</button>
           <button type="button" class="kbd-key" data-insert-char="ö" data-target="#answer-input">ö</button>

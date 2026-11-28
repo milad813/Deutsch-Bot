@@ -1,0 +1,28 @@
+{% load static %}
+<dialog class="install-dialog" id="install-dialog" aria-labelledby="install-title">
+  <div class="install-heading">
+    <img src="{% static 'icons/apple-touch-icon.png' %}" width="56" height="56" alt="" decoding="async">
+    <form method="dialog" data-no-busy="1"><button class="btn btn-ghost install-close" aria-label="بستن راهنمای نصب" autofocus>{% include "partials/icon.html" with name="x" size=21 %}</button></form>
+  </div>
+  <h2 id="install-title">نصب دویچ‌بات</h2>
+  <p class="muted">از صفحهٔ اصلی گوشی، مستقیم به تمرین امروز برو.</p>
+  <p class="install-note" data-install-insecure hidden>برای نصب روی گوشی، نشانی HTTPS برنامه را باز کن.</p>
+  <button type="button" class="btn btn-primary install-action" data-native-install hidden>{% include "partials/icon.html" with name="download" size=19 %}نصب برنامه</button>
+  <div class="install-guides">
+    <details data-install-ios>
+      <summary><span lang="en" dir="ltr">iPhone / iPad</span>{% include "partials/icon.html" with name="chevron-down" size=18 %}</summary>
+      <ol>
+        <li>این صفحه را در <bdi lang="en">Safari</bdi> باز کن و روی <bdi lang="en">Share</bdi> بزن.</li>
+        <li><bdi lang="en">Add to Home Screen</bdi> را انتخاب کن.</li>
+        <li>اگر <bdi lang="en">Open as Web App</bdi> را دیدی، روشنش کن و روی <bdi lang="en">Add</bdi> بزن.</li>
+      </ol>
+    </details>
+    <details data-install-other>
+      <summary><span>اندروید یا رایانه</span>{% include "partials/icon.html" with name="chevron-down" size=18 %}</summary>
+      <ol>
+        <li>این صفحه را در <bdi lang="en">Chrome</bdi> یا <bdi lang="en">Edge</bdi> باز کن.</li>
+        <li>از منوی مرورگر، <bdi lang="en">Install app</bdi> یا <bdi lang="en">Add to Home screen</bdi> را انتخاب کن.</li>
+      </ol>
+    </details>
+  </div>
+</dialog>

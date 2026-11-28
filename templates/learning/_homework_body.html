@@ -1,0 +1,57 @@
+{% load fa_dates %}
+<div class="page-stack">
+  <section class="card">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+      <div>
+        <p class="text-xs muted mb-1">Lektion {{ lesson.unit.order|fa_number }} · تکلیف شب {{ night.number|fa_number }}</p>
+        <h1 class="text-xl font-bold">{{ night.title_fa }}</h1>
+        <p class="text-sm muted mt-1">{{ night.focus_fa }}</p>
+      </div>
+      {% if completion %}
+        <span class="badge badge-brand">ثبت‌شده</span>
+      {% endif %}
+    </div>
+
+    <div class="soft rounded-lg p-3 mt-4">
+      <p class="text-sm">تمرین منتخب کتاب کار داخل جلسه هم در دسترس است. تمرین‌های بعدی را برای مرور بیشتر انجام بده.</p>
+    </div>
+
+    {% if tasks %}
+      <ol class="mt-4 space-y-3">
+        {% for task in tasks %}
+          <li class="prompt-block">
+            <div class="flex items-start justify-between gap-2">
+              <p class="font-semibold">{{ forloop.counter|fa_number }}. {{ task.title_fa }}</p>
+              {% if task.minutes %}<span class="text-xs faint">{{ task.minutes|fa_number }} دقیقه</span>{% endif %}
+            </div>
+            {% if task.instructions_fa %}<p class="text-sm muted mt-1">{{ task.instructions_fa }}</p>{% endif %}
+            {% if task.source_ref %}<p class="text-xs faint mt-1">منبع: <span class="de" lang="de">{{ task.source_ref }}</span></p>{% endif %}
+            {% if task.answer_url %}<a href="{{ task.answer_url }}" class="text-link" target="_blank" rel="noopener">کلید پاسخ Hueber</a>{% endif %}
+            {% if task.answer_fa %}
+              <details class="mt-2">
+                <summary class="cursor-pointer text-sm link-brand">پاسخ/راهنما (بعد از تلاش)</summary>
+                <p class="text-sm muted mt-1">{{ task.answer_fa }}</p>
+              </details>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="text-sm muted mt-4">برای این شب هنوز تکلیف Workbook ثبت نشده است. فعلاً صف مرور واژه‌ها را انجام بده.</p>
+    {% endif %}
+
+    <div class="flex gap-2 flex-wrap mt-5">
+      <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">مرور واژه‌ها</a>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">
+          {% if completion %}به‌روزرسانی ثبت انجام{% else %}تکلیف را انجام دادم{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'curriculum:today' %}" class="btn btn-ghost">بازگشت به امروز</a>
+    </div>
+    {% if completion %}
+      <p class="text-xs faint mt-2">آخرین ثبت: {{ completion.completed_at|date:"Y-m-d H:i" }}</p>
+    {% endif %}
+  </section>
+</div>

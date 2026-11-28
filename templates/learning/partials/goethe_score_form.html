@@ -1,0 +1,14 @@
+<form method="post" class="page-stack">
+  {% csrf_token %}
+  <input type="hidden" name="part" value="{{ part }}">
+  {% for field in form %}
+    <div>
+      {% if field.name == 'everyday_tasks' %}
+        <fieldset><legend>{{ field.label }}</legend>{{ field }}{{ field.errors }}</fieldset>
+      {% else %}
+        {{ field.label_tag }} {{ field }} <span class="muted">از ۱۵</span>{{ field.errors }}
+      {% endif %}
+    </div>
+  {% endfor %}
+  <button class="btn btn-secondary" type="submit">ذخیرهٔ نتیجه</button>
+</form>

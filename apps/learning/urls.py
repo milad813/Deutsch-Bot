@@ -5,8 +5,11 @@ from . import views
 app_name = "learning"
 
 urlpatterns = [
+    path("starten/goethe-sample/", views.goethe_sample, name="goethe_sample"),
     path("starten/exam/", views.a1_exam_start, name="a1_exam"),
+    path("starten/check/", views.l1_l4_check_start, name="l1_l4_check"),
     path("starten/<slug:slug>/night/<int:night_number>/", views.start_night, name="start_night"),
+    path("homework/<slug:slug>/<int:night_number>/", views.homework, name="homework"),
     path("sessions/<uuid:session_id>/", views.runner, name="runner"),
     path("sessions/<uuid:session_id>/present/<int:order>/", views.present, name="present"),
     path("sessions/<uuid:session_id>/submit/<int:order>/", views.submit, name="submit"),

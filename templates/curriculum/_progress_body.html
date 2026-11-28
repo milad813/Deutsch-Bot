@@ -8,34 +8,6 @@
     </div>
   </header>
 
-  <section class="goal-card card" aria-labelledby="goal-title">
-    <div class="goal-card-head">
-      <div>
-        <h2 id="goal-title">هدف روزانه</h2>
-        <p class="muted">هدف‌ها برنامه‌ریزی یادگیری‌اند، نه جایگزین سنجش واقعی زمان.</p>
-      </div>
-      <div class="goal-values" aria-label="هدف فعلی">
-        <span><strong>{{ goals.minutes|fa_number }}</strong> دقیقه</span>
-        <span><strong>{{ goals.new_words|fa_number }}</strong> واژهٔ جدید</span>
-      </div>
-    </div>
-    <form method="post" action="{% url 'curriculum:progress' %}" class="goal-form" data-ajax-form data-api="{% url 'api:goals' %}">
-      {% csrf_token %}
-      <div class="goal-field">
-        {{ goal_form.daily_goal_minutes.label_tag }}
-        {{ goal_form.daily_goal_minutes }}
-        {% for error in goal_form.daily_goal_minutes.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
-      </div>
-      <div class="goal-field">
-        {{ goal_form.daily_goal_new_words.label_tag }}
-        {{ goal_form.daily_goal_new_words }}
-        {% for error in goal_form.daily_goal_new_words.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
-      </div>
-      <button type="submit" class="btn btn-primary">ذخیرهٔ هدف</button>
-    </form>
-    <p class="goal-note"><a href="{% url 'settings' %}">تنظیمات حساب</a> · زمان فعال هنوز به‌صورت خودکار اندازه‌گیری نمی‌شود.</p>
-  </section>
-
   <section class="kpi-grid" aria-label="شاخص‌های یادگیری">
     <article class="kpi-card card">
       <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='target' size=20 %}</span>
@@ -146,6 +118,34 @@
     </div>
   </section>
 
+  <section class="goal-card card page-section" aria-labelledby="goal-title">
+    <div class="goal-card-head">
+      <div>
+        <h2 id="goal-title">هدف روزانه</h2>
+        <p class="muted">هدف‌ها برنامه‌ریزی یادگیری‌اند، نه جایگزین سنجش واقعی زمان.</p>
+      </div>
+      <div class="goal-values" aria-label="هدف فعلی">
+        <span><strong>{{ goals.minutes|fa_number }}</strong> دقیقه</span>
+        <span><strong>{{ goals.new_words|fa_number }}</strong> واژهٔ جدید</span>
+      </div>
+    </div>
+    <form method="post" action="{% url 'curriculum:progress' %}" class="goal-form" data-ajax-form data-api="{% url 'api:goals' %}">
+      {% csrf_token %}
+      <div class="goal-field">
+        {{ goal_form.daily_goal_minutes.label_tag }}
+        {{ goal_form.daily_goal_minutes }}
+        {% for error in goal_form.daily_goal_minutes.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
+      </div>
+      <div class="goal-field">
+        {{ goal_form.daily_goal_new_words.label_tag }}
+        {{ goal_form.daily_goal_new_words }}
+        {% for error in goal_form.daily_goal_new_words.errors %}<span class="form-error">{{ error }}</span>{% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary">ذخیرهٔ هدف</button>
+    </form>
+    <p class="goal-note"><a href="{% url 'settings' %}">تنظیمات حساب</a> · زمان فعال هنوز به‌صورت خودکار اندازه‌گیری نمی‌شود.</p>
+  </section>
+
   <section class="progress-links" aria-label="پیوندهای پیشرفت">
     <article class="card retention-card">
       <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='clock' size=20 %}</span>
@@ -163,7 +163,7 @@
       <div class="progress-links-row">
         <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
         <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
-        <a href="{% url 'curriculum:weekly_report' %}" class="btn btn-secondary">گزارش هفتگی</a>
+        <a href="{% url 'curriculum:monthly_report' %}" class="btn btn-secondary">ارزیابی ۳۰ روزه</a>
       </div>
     </article>
   </section>

@@ -1,0 +1,29 @@
+<div class="page-stack">
+  <header class="page-header">
+    <div>
+      <h1>نمونهٔ رسمی گوته</h1>
+      <p class="muted">نمونهٔ ۱ بزرگسالان Start Deutsch 1 را باز کن. سؤال‌ها، صوت و کلید در سایت گوته‌اند.</p>
+    </div>
+    <a href="{{ sample_url }}" target="_blank" rel="noopener" class="btn btn-primary">تمرین رسمی گوته</a>
+  </header>
+  <section class="card" aria-labelledby="part-1">
+    <h2 id="part-1">شب ۵۹ · شنیدن و خواندن</h2>
+    <p class="my-2">۲۰ دقیقه شنیدن و ۲۵ دقیقه خواندن. بعد از پایان، با کلید نمونه تصحیح کن.</p>
+    {% include "learning/partials/goethe_score_form.html" with form=part_one part=1 %}
+  </section>
+  <section class="card" aria-labelledby="part-2">
+    <h2 id="part-2">شب ۶۰ · نوشتن و گفتن</h2>
+    <p class="my-2">۲۰ دقیقه برای فرم و پیام. برای ۱۵ دقیقهٔ گفتاری، با یک همراه معرفی، پرسش‌وپاسخ و درخواست را تمرین کن.</p>
+    <p class="muted my-2">برای نمرهٔ نوشتن و گفتن از معیارهای نمونه و بازبینی یک نفر استفاده کن. تا زمان بازبینی خانهٔ امتیاز را خالی بگذار.</p>
+    {% include "learning/partials/goethe_score_form.html" with form=part_two part=2 %}
+  </section>
+  <section class="card" aria-labelledby="goethe-results">
+    <h2 id="goethe-results">نتیجهٔ ثبت‌شده</h2>
+    <dl>
+      {% for skill, score in scores %}
+        <div class="flex justify-between py-2"><dt>{{ skill }}</dt><dd>{% if score is not None %}{{ score }} از ۱۵{% else %}سنجیده نشده{% endif %}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+  <a href="{% url 'curriculum:starten_path' %}" class="text-link">بازگشت به نقشهٔ A1</a>
+</div>
