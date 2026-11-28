@@ -30,11 +30,11 @@ SPEC = {
         {
             "kind": "lexeme", "pos": "noun", "base_form": "Adresse", "article": "die",
             "plural": "die Adressen", "meaning_fa": "نشانی، آدرس",
-            "example_de": "Meine Adresse ist Hauptstraße 5.", "example_fa": "نشانی من هابوت‌اشتراسه ۵ است.",
+            "example_de": "Meine Adresse ist Hauptstraße 5.", "example_fa": "نشانی من خیابان اصلی، پلاک ۵ است.",
         },
         {
             "kind": "lexeme", "pos": "noun", "base_form": "Alter", "article": "das",
-            "plural": "", "meaning_fa": "سن، سال",
+            "plural": "", "meaning_fa": "سن",
             "example_de": "Ich bin 25 Jahre alt.", "example_fa": "من ۲۵ ساله هستم.",
         },
         {
@@ -42,16 +42,18 @@ SPEC = {
             "meaning_fa": "حرف‌به‌حرف گفتن، هجی کردن",
             "forms": [
                 {"surface": "buchstabiere", "person": "ich"},
-                {"surface": "buchstabiert", "person": "du/sie_sie_es"},
+                {"surface": "buchstabierst", "person": "du"},
+                {"surface": "buchstabiert", "person": "er/sie/es"},
             ],
             "example_de": "Wie buchstabiert man das?", "example_fa": "این را چطور هجی می‌کنند؟",
         },
         {
             "kind": "lexeme", "pos": "verb", "base_form": "zählen",
-            "meaning_fa": "شمردن، شماره‌دادن",
+            "meaning_fa": "شمردن",
             "forms": [
                 {"surface": "zähle", "person": "ich"},
-                {"surface": "zählt", "person": "du/sie_sie_es"},
+                {"surface": "zählst", "person": "du"},
+                {"surface": "zählt", "person": "er/sie/es"},
             ],
             "example_de": "Zählen Sie bitte von eins bis zehn.", "example_fa": "لطفاً از یک تا ده بشمارید.",
         },
@@ -63,26 +65,28 @@ SPEC = {
     ],
     "dialog": {
         "title_fa": "فرم ثبت‌نام در کلاس زبان",
-        "translation_fa": "روز بخیر! نام خانوادگی شما چیست؟ — مولایی. چطور نوشته می‌شود؟ — m-o-l-l-a-e-i. و شمارهٔ تلفن شما؟ — ۰۹۱۲ ۳۴۵ ۶۷۸۹. ممنون، سن شما چند سال است؟ — من ۲۷ ساله‌ام.",
+        "translation_fa": "روز بخیر! نام خانوادگی شما چیست؟ — مولایی. چطور باید هجی‌اش کرد؟ — m-o-l-l-a-e-i. و شمارهٔ تلفن شما؟ — ۰۹۱۲ ۳۴۵ ۶۷۸۹. چند سال دارید؟ — ۲۷ سال دارم.",
         "lines": [
             {"speaker": "A", "de": "Guten Tag! Wie ist Ihr Nachname?"},
             {"speaker": "B", "de": "Mollaei."},
             {"speaker": "A", "de": "Wie buchstabiert man das?"},
             {"speaker": "B", "de": "m-o-l-l-a-e-i."},
             {"speaker": "A", "de": "Und Ihre Telefonnummer?"},
-            {"speaker": "B", "de": "0912 345 6789. Und ich bin 27 Jahre alt."},
+            {"speaker": "B", "de": "0912 345 6789."},
+            {"speaker": "A", "de": "Und wie alt sind Sie?"},
+            {"speaker": "B", "de": "Ich bin 27 Jahre alt."},
         ],
     },
     "exercises": [
         {
             "key": "e1", "kind": "reading_question", "skill": "reading", "order": 1,
-            "prompt": {"title_fa": "فهم گفت‌وگو", "question_fa": "خانم/آقای مولایی چند سال دارد؟"},
+            "prompt": {"title_fa": "فهم گفت‌وگو", "question_fa": "مولایی چند سال دارد؟", "dialogue_inline": True},
             "instructions_fa": "بر اساس گفت‌وگو جواب بده.",
             "policy": {
                 "answer_kind": "option",
                 "correct_note_fa": "جملهٔ آخر گفت‌وگو: «Ich bin 27 Jahre alt».",
-                "wrong_note_fa": "جملهٔ آخر گفت‌وگو را دوباره بخوان: «Und ich bin 27 Jahre alt.»",
-                "display_answer": "27",
+                "wrong_note_fa": "جملهٔ آخر گفت‌وگو را دوباره بخوان: «Ich bin 27 Jahre alt.»",
+                "display_answer": "۲۷ سال",
             },
             "options": [
                 ({"fa": "۲۷ سال"}, True),
@@ -90,7 +94,7 @@ SPEC = {
                 ({"fa": "۲۷ هفته"}, False),
                 ({"fa": "۷۲ سال"}, False),
             ],
-            "hints": ["عدد ۲۷ در جملهٔ آخر است: «27 Jahre alt»."],
+            "hints": ["در جملهٔ آخر، عدد قبل از «Jahre alt» سن را نشان می‌دهد."],
         },
         {
             "key": "e2", "kind": "recognition_meaning", "skill": "vocabulary", "order": 2,
@@ -257,7 +261,7 @@ SPEC = {
         {
             "key": "a3", "kind": "reorder", "skill": "grammar", "order": 103,
             "stage": "assessment",
-            "prompt": {"title_fa": "آزمون: ترتیب", "question_fa": "جملهٔ «نشانی من هابوت‌اشتراسه ۵ است» را بساز.",
+            "prompt": {"title_fa": "آزمون: ترتیب", "question_fa": "جملهٔ «نشانی من خیابان اصلی، پلاک ۵ است» را بساز.",
                        "tokens": ["Meine", "Adresse", "ist", "Hauptstraße", "5."]},
             "instructions_fa": "در حالت آزمون راهنما نیست.",
             "policy": {

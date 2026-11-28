@@ -4,10 +4,10 @@ from django.db.models import Prefetch
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.content.media import study_assets
 from apps.content.models import MediaAsset
 from apps.curriculum.models import BeatType, Lesson, LessonBeat
 from apps.exercises.models import Exercise, ExerciseRevision, LessonExercise
-from apps.learning import services as base
 from apps.learning.models import (
     ActivityKind,
     LearningSession,
@@ -15,19 +15,22 @@ from apps.learning.models import (
     SessionMode,
     SessionState,
 )
+from apps.learning.review_items import add_review_activity, lesson_sense_pool
+from apps.learning.session_start import published_revision_map
+from apps.learning.session_state import ConflictError, NotFoundError, existing_open_session, exercise_title
 from apps.mistakes.models import ErrorInstance, ErrorStatus
 from apps.reviews import services as review_services
 
 MAX_NIGHT_WARMUP = 3
 
 
-def _media_payload(refs: list[str]) -> dict:
+def _media_payload(refs: list[str], assets: dict) -> dict:
     audios = []
     transcript_de = ""
     images = []
     for ref in refs or []:
-        asset = MediaAsset.objects.filter(source_ref=ref).first()
-        if asset is None or not asset.file:
+        asset = assets.get(ref)
+        if asset is None:
             continue
         if asset.kind == MediaAsset.Kind.AUDIO:
             audios.append({"url": asset.file.url, "book_ref": asset.book_ref})
@@ -99,7 +102,7 @@ def _add_prior_night_retrieval(*, session, lesson, night_number, order, pending)
                 revision=revision,
                 payload={
                     "schema_version": 1,
-                    "title_fa": base._exercise_title(revision),
+                    "title_fa": exercise_title(revision),
                     "beat_key": beat.stable_key,
                     "retrieval": True,
                     "prior_night": beat.night.number,
@@ -111,21 +114,25 @@ def _add_prior_night_retrieval(*, session, lesson, night_number, order, pending)
     return order
 
 
+def _resume_night(session, night_number):
+    if session.night_number and session.night_number != night_number:
+        raise ConflictError(
+            f"جلسهٔ باز شب {session.night_number} داری؛ اول آن را تمام یا لغو کن."
+        )
+    return session, False
+
+
 @transaction.atomic
 def start_night_session(*, user, lesson, night_number: int):
     """Start (or resume) the night session; one open lesson session per lesson."""
     if not lesson.is_published:
-        raise base.NotFoundError("این درس منتشر نشده است.")
+        raise NotFoundError("این درس منتشر نشده است.")
     night = lesson.nights.filter(number=night_number).first()
     if night is None:
-        raise base.NotFoundError("این شب برای درس تعریف نشده است.")
-    existing = base.existing_open_session(user, lesson=lesson)
+        raise NotFoundError("این شب برای درس تعریف نشده است.")
+    existing = existing_open_session(user, lesson=lesson)
     if existing is not None:
-        if existing.night_number and existing.night_number != night_number:
-            raise base.ConflictError(
-                f"جلسهٔ باز شب {existing.night_number} داری؛ اول آن را تمام یا لغو کن."
-            )
-        return existing, False
+        return _resume_night(existing, night_number)
 
     now = timezone.now()
     try:
@@ -141,10 +148,10 @@ def start_night_session(*, user, lesson, night_number: int):
                 last_active_at=now,
             )
     except IntegrityError:
-        existing = base.existing_open_session(user, lesson=lesson)
+        existing = existing_open_session(user, lesson=lesson)
         if existing is None:
             raise
-        return existing, False
+        return _resume_night(existing, night_number)
 
     pending: list[SessionActivity] = []
 
@@ -153,15 +160,21 @@ def start_night_session(*, user, lesson, night_number: int):
 
     order = 0
     beats = list(night.beats.order_by("order"))
+    assets = study_assets(user.pk, {ref for beat in beats for ref in (beat.media_refs or [])})
+    exercise_keys = {beat.exercise_keys[0] for beat in beats if beat.exercise_keys}
+    exercises = {}
+    for exercise in Exercise.objects.filter(source__in=exercise_keys).order_by("kind", "created_at", "pk"):
+        exercises.setdefault(exercise.source, exercise)
+    revisions = published_revision_map(exercises.values())
     sample = any(beat.payload.get("goethe_sample") for beat in beats)
     if not sample:
         order = _add_prior_night_retrieval(
             session=session, lesson=lesson, night_number=night_number, order=order, pending=pending
         )
         due = review_services.due_cards(user, limit=MAX_NIGHT_WARMUP)
-        pool = base._lesson_sense_pool(lesson)
+        pool = lesson_sense_pool(lesson)
         for card in due:
-            order = base._add_review_activity(session, card, order, pool=pool, buffer=pending)
+            order = add_review_activity(session, card, order, pool=pool, buffer=pending)
 
     wrap_payload: dict = {}
     for beat in beats:
@@ -171,17 +184,17 @@ def start_night_session(*, user, lesson, night_number: int):
         if payload.get("goethe_sample"):
             payload["sample_url"] = reverse("learning:goethe_sample")
         if beat.beat_type == BeatType.TEACH:
-            payload.update(_media_payload(beat.media_refs))
+            payload.update(_media_payload(beat.media_refs, assets))
             add(order, ActivityKind.TEACH_CARD, payload=payload)
             order += 1
         elif beat.beat_type == BeatType.INPUT:
-            payload.update(_media_payload(beat.media_refs))
+            payload.update(_media_payload(beat.media_refs, assets))
             add(order, ActivityKind.DIALOG_READING, payload=payload)
             order += 1
         elif beat.beat_type in {BeatType.DRILL, BeatType.PRODUCTION, BeatType.ASSESSMENT}:
             source = (beat.exercise_keys or [""])[0]
-            exercise = Exercise.objects.filter(source=source).first() if source else None
-            revision = exercise.published_revision if exercise else None
+            exercise = exercises.get(source)
+            revision = revisions.get(exercise.pk) if exercise is not None else None
             if revision is None:
                 continue
             kind = ActivityKind.ASSESSMENT_ITEM if beat.beat_type == BeatType.ASSESSMENT else ActivityKind.EXERCISE
@@ -192,7 +205,7 @@ def start_night_session(*, user, lesson, night_number: int):
                 revision=revision,
                 payload={
                     **payload,
-                    "title_fa": base._exercise_title(revision),
+                    "title_fa": exercise_title(revision),
                     "beat_key": beat.stable_key,
                 },
             )
@@ -245,7 +258,7 @@ def start_l1_l4_check(*, user):
     """A 15-item checkpoint after Lektion 1-4: listening, reading, grammar,
     vocabulary and one free-writing task. It runs as REVIEW so it never
     schedules lesson cards."""
-    existing = base.existing_open_session(user)
+    existing = existing_open_session(user)
     if existing is not None:
         return existing, False
 
@@ -255,7 +268,7 @@ def start_l1_l4_check(*, user):
         ).order_by("unit__order")
     )
     if not lessons:
-        raise base.NotFoundError("Lektion 1-4 پیدا نشد.")
+        raise NotFoundError("Lektion 1-4 پیدا نشد.")
 
     used: set[str] = set()
     items = []
@@ -298,7 +311,7 @@ def start_l1_l4_check(*, user):
             items.append((lesson, *writing))
             break
     if not items:
-        raise base.NotFoundError("آیتم ارزیابی برای Lektion 1-4 پیدا نشد.")
+        raise NotFoundError("آیتم ارزیابی برای Lektion 1-4 پیدا نشد.")
 
     now = timezone.now()
     try:
@@ -312,7 +325,7 @@ def start_l1_l4_check(*, user):
                 last_active_at=now,
             )
     except IntegrityError:
-        existing = base.existing_open_session(user)
+        existing = existing_open_session(user)
         if existing is None:
             raise
         return existing, False
@@ -342,7 +355,7 @@ def start_l1_l4_check(*, user):
                 revision=revision,
                 payload={
                     "schema_version": 1,
-                    "title_fa": base._exercise_title(revision),
+                    "title_fa": exercise_title(revision),
                     "exam": True,
                     "lesson_ref": lesson.slug,
                 },
@@ -370,7 +383,7 @@ def start_a1_exam(*, user):
     Runs as a REVIEW session so it never schedules lesson cards; assessment
     results stay separate from practice counts (ADR-0005).
     """
-    existing = base.existing_open_session(user)
+    existing = existing_open_session(user)
     if existing is not None:
         return existing, False
 
@@ -379,7 +392,7 @@ def start_a1_exam(*, user):
         .order_by("unit__order")
     )
     if not lessons:
-        raise base.NotFoundError("Lektionهای A1 پیدا نشد.")
+        raise NotFoundError("Lektionهای A1 پیدا نشد.")
 
     used: set[str] = set()
     buckets: dict[str, list] = {
@@ -421,7 +434,7 @@ def start_a1_exam(*, user):
         for item in buckets[category]
     ]
     if not items:
-        raise base.NotFoundError("آیتم ارزیابی برای آزمون جامع پیدا نشد.")
+        raise NotFoundError("آیتم ارزیابی برای آزمون جامع پیدا نشد.")
 
     now = timezone.now()
     try:
@@ -435,7 +448,7 @@ def start_a1_exam(*, user):
                 last_active_at=now,
             )
     except IntegrityError:
-        existing = base.existing_open_session(user)
+        existing = existing_open_session(user)
         if existing is None:
             raise
         return existing, False
@@ -465,7 +478,7 @@ def start_a1_exam(*, user):
                 revision=revision,
                 payload={
                     "schema_version": 1,
-                    "title_fa": base._exercise_title(revision),
+                    "title_fa": exercise_title(revision),
                     "exam": True,
                     "lesson_ref": lesson.slug,
                 },

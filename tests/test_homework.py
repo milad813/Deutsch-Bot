@@ -1,6 +1,7 @@
 """The separate 20-minute workbook task is tracked without locking the lesson."""
 import pytest
 
+from apps.content.models import MediaAsset
 from apps.curriculum.models import LessonNight
 from apps.learning.models import HomeworkCompletion
 
@@ -57,3 +58,15 @@ def test_homework_requires_login(client, lesson, homework_night):
     response = client.get(f"/learn/homework/{lesson.slug}/1/")
     assert response.status_code == 302
     assert "/login/" in response.url
+
+
+def test_homework_plays_workbook_audio(client, user, lesson, homework_night):
+    ref = "starten-a1:AB:L01:Diktat"
+    audio = MediaAsset.objects.create(
+        kind=MediaAsset.Kind.AUDIO, status=MediaAsset.AssetStatus.READY, source_ref=ref, file="workbook.mp3",
+    )
+    homework_night.homework[0]["media_ref"] = ref
+    homework_night.save(update_fields=["homework"])
+    client.force_login(user)
+    html = client.get(f"/learn/homework/{lesson.slug}/1/").content.decode()
+    assert f'src="{audio.file.url}"' in html

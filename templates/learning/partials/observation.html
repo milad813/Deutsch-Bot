@@ -82,6 +82,25 @@
       {% if data.content.common_error_fa %}
         <p class="text-sm mt-3 rounded-lg p-3 warn-box">{% include "partials/icon.html" with name="alert" size=16 %}{{ data.content.common_error_fa }}</p>
       {% endif %}
+      {% if data.content.context_dialogue %}
+        {% with dialogue=data.content.context_dialogue %}
+          <details class="mt-3">
+            <summary class="cursor-pointer text-sm link-brand">گفت‌وگوی نمونه · {{ dialogue.title_fa }}</summary>
+            <ul class="mt-2 space-y-2" dir="ltr">
+              {% for line in dialogue.lines %}
+                <li lang="de"><span class="muted">{{ line.speaker }}:</span> <span class="de">{{ line.de }}</span>
+                  {% include "partials/speak_button.html" with text=line.de %}</li>
+              {% endfor %}
+            </ul>
+            {% if dialogue.translation_fa %}
+              <details class="mt-2">
+                <summary class="cursor-pointer text-sm link-brand">ترجمهٔ گفت‌وگو</summary>
+                <div class="text-sm muted mt-2">{{ dialogue.translation_fa|linebreaks }}</div>
+              </details>
+            {% endif %}
+          </details>
+        {% endwith %}
+      {% endif %}
       {% if data.content.sample_url %}
         <a href="{{ data.content.sample_url }}#part-{{ data.content.sample_part }}" class="btn btn-primary" target="_blank" rel="noopener">بازکردن نمونه و ثبت نتیجه</a>
       {% endif %}

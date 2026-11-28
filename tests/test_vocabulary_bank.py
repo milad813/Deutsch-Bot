@@ -3,10 +3,13 @@ import csv
 from io import StringIO
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.content.management.commands import import_vocabulary_csv
 from apps.content.models import Lexeme, Phrase, VocabularyBook, VocabularyEntry, WordForm
+from apps.reviews.models import ReviewCard
 
 HEADER = [
     "book_name",
@@ -43,6 +46,18 @@ def _write_csv(tmp_path):
     return path
 
 
+@pytest.mark.django_db
+def test_invalid_csv_leaves_an_existing_book_intact(imported_bank, tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text(
+        "level,lesson_number,lesson_title,german,word_type,persian\nA1,one,Super!,Name,Noun,نام\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(CommandError, match="ردیف 2"):
+        call_command("import_vocabulary_csv", str(path), stdout=StringIO())
+    assert VocabularyBook.objects.filter(pk=imported_bank.pk).exists()
+
+
 @pytest.fixture
 def imported_bank(db, tmp_path):
     call_command("import_vocabulary_csv", str(_write_csv(tmp_path)), stdout=StringIO())
@@ -74,6 +89,50 @@ def test_import_is_idempotent(db, tmp_path):
     assert VocabularyBook.objects.filter(slug="starten-wir-a1").count() == 1
     assert VocabularyEntry.objects.count() == 4
     assert Lexeme.objects.filter(base_form="Name").count() == 1
+
+
+def test_a1_refresh_corrects_linked_content_without_resetting_progress(user, tmp_path, monkeypatch):
+    path = tmp_path / "a1.csv"
+    monkeypatch.setattr(import_vocabulary_csv, "DEFAULT_CSV", path)
+    rows = [
+        ["Starten Wir", "A1", 7, "Wetter", "der", "Morgen", "Noun", "صبح", "morning/tomorrow", "die Morgen", "",
+         "Ich warte bis morgen.", "تا فردا منتظر می‌مانم.", "", ""],
+        ["Starten Wir", "A1", 12, "Beruf", "", '''"Wie geht' s?"''', "Phrase", "حالت چطوره؟", "how are you?",
+         "", "", "Wie geht's?", "حالت چطوره؟", "", ""],
+    ]
+    def write_rows():
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(HEADER)
+            writer.writerows(rows)
+
+    write_rows()
+    call_command("import_vocabulary_csv", str(path), stdout=StringIO())
+    morning = VocabularyEntry.objects.get(german="Morgen")
+    VocabularyEntry.objects.filter(pk=morning.pk).update(is_active=False)
+    old_phrase = VocabularyEntry.objects.get(word_type="Phrase")
+    canonical = Phrase.objects.create(surface="Wie geht's?", meaning_fa="حالت چطوره؟")
+    cards = [ReviewCard.objects.create(user=user, target_type=kind, target_id=target,
+                                      direction="recognition", due_at=timezone.now(), state="review")
+             for kind, target in [("sense", morning.sense_id), ("phrase", old_phrase.phrase_id)]]
+    rows[0][8] = "morning"
+    rows[0][11:13] = ["Am Morgen trinke ich Kaffee.", "صبح قهوه می‌نوشم."]
+    rows[1][5] = "Wie geht's?"
+    write_rows()
+
+    call_command("import_vocabulary_csv", str(path), "--refresh-a1", stdout=StringIO())
+    morning.refresh_from_db()
+    old_phrase.refresh_from_db()
+    cards[1].refresh_from_db()
+    assert not morning.is_active
+    assert morning.sense.examples.get().text_de == morning.example_de == "Am Morgen trinke ich Kaffee."
+    assert morning.sense.examples.get().text_fa == morning.example_fa
+    assert old_phrase.phrase_id == canonical.pk == cards[1].target_id
+    assert ReviewCard.objects.filter(pk=cards[0].pk, target_id=morning.sense_id, state="review").exists()
+
+    output = StringIO()
+    call_command("import_vocabulary_csv", str(path), "--refresh-a1", stdout=output)
+    assert "0 ردیف" in output.getvalue()
 
 
 def test_vocabulary_page_lists_words_with_speak_buttons(client, user, imported_bank):

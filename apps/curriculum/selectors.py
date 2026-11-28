@@ -33,6 +33,7 @@ from apps.reviews.models import ReviewCard, ReviewDirection
 
 from .models import ContentStatus, Course, Lesson, LessonNight
 
+STARTEN_A1_COURSE = "starten-wir-a1"
 PRODUCTION_KINDS = {"transform", "guided_production"}
 _NIGHT_STATE_LABELS = {
     SessionState.COMPLETED: "انجام‌شده",
@@ -103,7 +104,7 @@ def today_data(user):
         .order_by("unit__order", "title_fa")
     )
     starten_lessons = list(
-        Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1")
+        starten_a1_lessons()
         .select_related("unit")
         .prefetch_related("nights")
         .order_by("unit__order")
@@ -311,6 +312,20 @@ def weekly_report_data(user):
     }
 
 
+def starten_a1_lessons():
+    return Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug=STARTEN_A1_COURSE)
+
+
+def starten_exam_available(user, *, through_unit=None):
+    lessons = starten_a1_lessons()
+    if through_unit is not None:
+        lessons = lessons.filter(unit__order__lte=through_unit)
+    scheduled = list(LessonNight.objects.filter(lesson__in=lessons).values_list("lesson_id", "number"))
+    completed = completed_nights(user)
+    expected = 20 if through_unit == 4 else 60
+    return len(scheduled) >= expected and all(number in completed.get(lesson_id, ()) for lesson_id, number in scheduled)
+
+
 def starten_path_data(user):
     """A1 path map: every Starten-Wir night with its real session state."""
     lessons = list(
@@ -335,6 +350,8 @@ def starten_path_data(user):
 
     total_nights = 0
     completed_nights = 0
+    first_four_total = 0
+    first_four_completed = 0
     next_night = None
     for lesson in lessons:
         lesson.night_rows = []
@@ -349,6 +366,9 @@ def starten_path_data(user):
                 night.progress_label = _NIGHT_STATE_LABELS[SessionState.COMPLETED]
             lesson.night_rows.append(night)
             total_nights += 1
+            if lesson.unit.order <= 4:
+                first_four_total += 1
+                first_four_completed += int(night.is_done)
             if night.is_done:
                 completed_nights += 1
             else:
@@ -365,7 +385,9 @@ def starten_path_data(user):
         "completed_nights": completed_nights,
         "completion_percent": round(100 * completed_nights / total_nights) if total_nights else 0,
         "next_night": next_night,
-        "a1_complete": bool(total_nights) and completed_nights == total_nights,
+        "a1_complete": total_nights >= 60 and completed_nights == total_nights,
+        "first_four_complete": first_four_total >= 20 and first_four_completed == first_four_total,
+        "first_four_completed": first_four_completed,
         "last_exam": _last_a1_exam(user),
         "due_count": review_services.due_cards(user).count(),
         "open_mistakes": mistake_services.active_errors(user).count(),

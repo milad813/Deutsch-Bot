@@ -158,7 +158,7 @@
 
   <div class="flex gap-3 flex-wrap mt-4">
     <a href="{% url 'curriculum:today' %}" class="btn btn-primary">بازگشت به امروز</a>
-    {% if summary.lesson_slug and summary.night_number %}
+    {% if summary.lesson_slug and summary.night_number and summary.has_homework != False %}
       <a href="{% url 'learning:homework' summary.lesson_slug summary.night_number %}" class="btn btn-secondary">تمرین بیشتر و Arbeitsbuch</a>
     {% endif %}
     <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>

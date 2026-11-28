@@ -33,7 +33,7 @@ SPEC = {
             "meaning_fa": "نام داشتن / اسم کسی بودن",
             "forms": [
                 {"surface": "heiße", "person": "ich"},
-                {"surface": "heißt", "person": "du/sie_sie_es"},
+                {"surface": "heißt", "person": "du/er/sie/es/ihr"},
                 {"surface": "hieß", "tense": "praeteritum"},
                 {"surface": "geheißen", "tense": "partizip_ii", "auxiliary": "haben"},
             ],
@@ -44,7 +44,8 @@ SPEC = {
             "meaning_fa": "زندگی کردن، ساکن بودن",
             "forms": [
                 {"surface": "wohne", "person": "ich"},
-                {"surface": "wohnt", "person": "du/sie_sie_es"},
+                {"surface": "wohnst", "person": "du"},
+                {"surface": "wohnt", "person": "er/sie/es/ihr"},
                 {"surface": "wohnte", "tense": "praeteritum"},
                 {"surface": "gewohnt", "tense": "partizip_ii", "auxiliary": "haben"},
             ],
@@ -52,10 +53,11 @@ SPEC = {
         },
         {
             "kind": "lexeme", "pos": "verb_phrase", "base_form": "kommen aus",
-            "meaning_fa": "اهل … بودن، از جایی آمادن",
+            "meaning_fa": "اهل جایی بودن؛ از جایی آمدن",
             "forms": [
                 {"surface": "komme aus", "person": "ich"},
-                {"surface": "kommt aus", "person": "du/sie_sie_es"},
+                {"surface": "kommst aus", "person": "du"},
+                {"surface": "kommt aus", "person": "er/sie/es/ihr"},
             ],
             "example_de": "Ich komme aus Iran.", "example_fa": "من اهل ایرانم.",
         },

@@ -145,7 +145,7 @@
         <button type="submit" class="btn btn-secondary">شروع آزمون جامع (۳۷ آیتم)</button>
       </form>
     </section>
-  {% elif completed_nights >= 20 %}
+  {% elif first_four_complete %}
     <section class="card page-section" aria-labelledby="l1-l4-check-title">
       <div class="section-heading">
         <div>
@@ -153,7 +153,7 @@
           <h2 id="l1-l4-check-title">ارزیابی Lektion 1-4</h2>
           <p class="muted">شنیدن، خواندن، گرامر، واژگان و یک نوشتن کوتاه؛ بدون کمک AI و بدون اثر روی FSRS.</p>
         </div>
-        <span class="badge">{{ completed_nights|fa_number }} / ۲۰</span>
+        <span class="badge">{{ first_four_completed|fa_number }} / ۲۰</span>
       </div>
       <form method="post" action="{% url 'learning:l1_l4_check' %}" class="mt-3">
         {% csrf_token %}

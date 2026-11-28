@@ -28,9 +28,17 @@ def test_media_supports_range_requests(client, user, settings, tmp_path):
     client.force_login(user)
     response = client.get("/media/lesson.mp3", HTTP_RANGE="bytes=2-5")
     assert response.status_code == 206
-    assert response.content == b"2345"
+    assert b"".join(response.streaming_content) == b"2345"
     assert response["Content-Range"] == "bytes 2-5/10"
     assert response["Accept-Ranges"] == "bytes"
+    suffix = client.get("/media/lesson.mp3", HTTP_RANGE="bytes=-3")
+    assert b"".join(suffix.streaming_content) == b"789"
+    invalid = client.get("/media/lesson.mp3", HTTP_RANGE="bytes=10-")
+    assert invalid.status_code == 416
+    assert invalid["Content-Range"] == "bytes */10"
+    head = client.head("/media/lesson.mp3", HTTP_RANGE="bytes=2-5")
+    assert head.status_code == 200 and head["Content-Length"] == "10"
+    assert not head.content
 
 
 @pytest.mark.django_db

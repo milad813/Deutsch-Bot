@@ -477,6 +477,7 @@
 
   function swapMain(payload, url) {
     if (!main || !payload || typeof payload.html !== "string" || !payload.html) return false;
+    main.dispatchEvent(new Event("deutsch:beforepagechange", { bubbles: true }));
     main.innerHTML = payload.html;
     if (payload.title) document.title = payload.title;
     if (payload.nav_key) setNav(payload.nav_key);
@@ -755,141 +756,6 @@
         if (flag) flag.value = "1";
       });
     });
-  }
-
-  function initSpeakingRecorder(root) {
-    var shell = root.querySelector("[data-speaking-recorder]");
-    if (!shell || shell.getAttribute("data-recorder-bound") === "1") return;
-    shell.setAttribute("data-recorder-bound", "1");
-    var startBtn = shell.querySelector("[data-record-start]");
-    var stopBtn = shell.querySelector("[data-record-stop]");
-    var clearBtn = shell.querySelector("[data-record-clear]");
-    var timerEl = shell.querySelector("[data-record-timer]");
-    var statusEl = shell.querySelector("[data-mic-status]");
-    var preview = shell.querySelector("[data-record-preview]");
-    var fileInput = shell.querySelector("[data-record-file]");
-    var durationInput = shell.querySelector("[data-record-duration]");
-    if (!startBtn || !fileInput) return;
-
-    var supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-    if (!supported) {
-      startBtn.hidden = true;
-      statusEl.textContent = "مرورگرت ضبط صدا را پشتیبانی نمی‌کند؛ پاسخ را در کادر متن بنویس.";
-      return;
-    }
-
-    var stream = null;
-    var recorder = null;
-    var chunks = [];
-    var seconds = 0;
-    var ticker = null;
-    var objectUrl = null;
-
-    function setTimer() {
-      var minutes = Math.floor(seconds / 60);
-      var rest = seconds % 60;
-      timerEl.textContent = minutes + ":" + (rest < 10 ? "0" + rest : rest);
-    }
-
-    function stopTracks() {
-      if (stream) {
-        stream.getTracks().forEach(function (track) { track.stop(); });
-        stream = null;
-      }
-      if (ticker) {
-        clearInterval(ticker);
-        ticker = null;
-      }
-    }
-
-    function reset() {
-      stopTracks();
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-        objectUrl = null;
-      }
-      chunks = [];
-      seconds = 0;
-      setTimer();
-      preview.hidden = true;
-      preview.removeAttribute("src");
-      clearBtn.hidden = true;
-      stopBtn.hidden = true;
-      startBtn.hidden = false;
-      startBtn.disabled = false;
-      fileInput.value = "";
-      durationInput.value = "0";
-      statusEl.textContent = "";
-    }
-
-    function stop() {
-      if (recorder && recorder.state !== "inactive") recorder.stop();
-      if (ticker) {
-        clearInterval(ticker);
-        ticker = null;
-      }
-    }
-
-    function start() {
-      navigator.mediaDevices.getUserMedia({audio: true}).then(function (media) {
-        stream = media;
-        var mime = "";
-        if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported("audio/webm")) {
-          mime = "audio/webm";
-        }
-        recorder = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
-        chunks = [];
-        seconds = 0;
-        setTimer();
-        recorder.ondataavailable = function (event) {
-          if (event.data && event.data.size) chunks.push(event.data);
-        };
-        recorder.onstop = function () {
-          stopTracks();
-          var type = recorder.mimeType || "audio/webm";
-          var blob = new Blob(chunks, {type: type});
-          objectUrl = URL.createObjectURL(blob);
-          preview.src = objectUrl;
-          preview.hidden = false;
-          var extension = type.indexOf("mp4") >= 0 ? "m4a" : "webm";
-          try {
-            var file = new File([blob], "speaking." + extension, {type: type});
-            var transfer = new DataTransfer();
-            transfer.items.add(file);
-            fileInput.files = transfer.files;
-          } catch (err) {
-            statusEl.textContent = "ضبط انجام شد اما آماده‌سازی ارسال ناموفق بود؛ دوباره تلاش کن.";
-          }
-          durationInput.value = String(Math.max(1000, seconds * 1000));
-          startBtn.hidden = true;
-          stopBtn.hidden = true;
-          clearBtn.hidden = false;
-          statusEl.textContent = "ضبط آماده است؛ اول گوش بده، بعد ارسال کن.";
-        };
-        recorder.start();
-        startBtn.hidden = true;
-        stopBtn.hidden = false;
-        clearBtn.hidden = true;
-        statusEl.textContent = "در حال ضبط…";
-        ticker = setInterval(function () {
-          seconds += 1;
-          setTimer();
-          if (seconds >= 90) stop();
-        }, 1000);
-      }).catch(function () {
-        startBtn.disabled = false;
-        statusEl.textContent = "دسترسی به میکروفن داده نشد؛ پاسخ را در کادر متن بنویس.";
-      });
-    }
-
-    startBtn.addEventListener("click", function () {
-      startBtn.disabled = true;
-      start();
-    });
-    stopBtn.addEventListener("click", stop);
-    clearBtn.addEventListener("click", reset);
-    window.addEventListener("pagehide", stopTracks);
-    setTimer();
   }
 
   function aiRequest(url, payload, output, button) {
@@ -1201,7 +1067,7 @@
     initVocabularyFilter(root);
     initBusyState();
     initOfflineBanner();
-    initSpeakingRecorder(root);
+    window.initSpeakingRecorder?.(root);
     initTranscriptHelp(root);
   }
 

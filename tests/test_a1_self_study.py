@@ -48,7 +48,12 @@ def test_revised_course_has_independent_tasks_and_only_two_sample_nights(revised
         assert len(set(orders)) == len(orders)
         for night in pack["nights"]:
             for beat in night["beats"]:
-                if beat.get("payload", {}).get("goethe_sample"):
+                payload = beat.get("payload", {})
+                assert not payload.get("workbook")
+                assert "-fluency-" not in beat["stable_key"]
+                if night["number"] < 5 and beat["type"] == "input":
+                    assert payload.get("speaking")
+                if payload.get("goethe_sample"):
                     sample_nights.append((pack["lektion"]["number"], night["number"], night["estimated_minutes"]))
     assert sample_nights == [(12, 4, 45), (12, 5, 35)]
 
@@ -144,6 +149,7 @@ def test_teaching_runner_explains_grammar_answer(client, user, revised_lesson):
     teaching = client.get(url).content.decode()
     assert "تلفظ · الفبا و نام" in teaching
     assert "Grammatik A1" in teaching
+    assert "گفت‌وگوی نمونه" in teaching
     services.observe_activity(user=user, session_id=session.id, order=current["order"])
     question = services.get_snapshot(user=user, session_id=session.id)["current"]
     assert question["exercise"]["prompt"]["template_de"] == "Wie ___ Sie, bitte?"

@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
-from apps.content.models import Lexeme, Phrase, ReadingPassage
+from apps.content.models import Lexeme, Phrase
 from apps.curriculum.models import Lesson
 from apps.exercises.models import Exercise, ExerciseRevision
 

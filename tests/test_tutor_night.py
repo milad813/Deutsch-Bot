@@ -104,6 +104,13 @@ def test_night_composition_and_resume(user, starten_lesson):
 
 
 @pytest.mark.django_db
+def test_lesson_start_uses_the_configured_night_numbers(user, starten_lesson):
+    starten_lesson.nights.exclude(number=5).delete()
+    session, created = services.start_lesson_session(user=user, lesson=starten_lesson)
+    assert created and session.night_number == 5
+
+
+@pytest.mark.django_db
 def test_snapshot_never_leaks_answer_keys(user, starten_lesson):
     session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=1)
     snapshot = services.get_snapshot(user=user, session_id=session.id)

@@ -18,6 +18,13 @@ POS_MAP = {
 
 VERB_FORM_LABELS = ["praeteritum", "partizip_ii", "third_form"]
 
+A1_RENAMED_WORDS = {
+    **{word: word.lower() for word in ("Wer", "Wie", "Wo", "Woher", "Wann")},
+    "Skialpin": "alpine Skifahren",
+    '''"Wie geht' s?"''': "Wie geht's?",
+    '''"Was darf' s denn sein?"''': "Was darf's denn sein?",
+}
+
 
 def parse_article(raw: str, *, word_type: str, plural: str) -> str:
     match = ARTICLE_RE.search(raw or "")

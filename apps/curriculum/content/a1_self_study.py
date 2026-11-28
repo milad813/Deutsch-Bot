@@ -2,7 +2,7 @@
 from copy import deepcopy
 import re
 
-from apps.content.parsing import parse_article
+from apps.content.parsing import A1_RENAMED_WORDS, parse_article
 
 from .a1_practice import BOOK_NOTES, CHUNK_EXAMPLES, GRAMMAR_PRACTICE, GRAMMAR_REFERENCES, SOUNDS
 from .a1_audio import TRACKS, WORKBOOK_TRACKS
@@ -83,7 +83,7 @@ VOCABULARY = (
     ("das Kino · die Kinos", "Wir gehen ins Kino.", "به سینما می‌رویم."),
     ("die Wohnung · die Wohnungen", "Wir suchen eine Wohnung.", "دنبال خانه می‌گردیم."),
     ("der Regen", "Am Vormittag gibt es Regen.", "صبح باران می‌بارد."),
-    ("das Gleis · die Gleise", "Der Zug fährt von Gleis drei.", "قطار از سکوی سه می‌رود."),
+    ("das Gleis · die Gleise", "Der Zug fährt von Gleis drei ab.", "قطار از خط شمارهٔ سه حرکت می‌کند."),
     ("die Einladung · die Einladungen", "Danke für die Einladung!", "ممنون از دعوت!"),
     ("das Zimmer · die Zimmer", "Haben Sie ein Zimmer frei?", "اتاق خالی دارید؟"),
     ("der Husten", "Ich habe seit gestern Husten.", "از دیروز سرفه دارم."),
@@ -236,6 +236,9 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
     goal, story_title, story, story_gist, story_detail, form_title, form, form_gist, form_detail, monologue, turns = LESSONS[number - 1]
     prefix = f"a1-study-{number:02d}"
     words_by_name = {_word_key(row["german"]): row for row in vocabulary}
+    for entry in pack.get("vocab", []):
+        if entry.get("base_form") == "Gleis" and (row := words_by_name.get("Gleis")):
+            entry.update(meaning_fa=row["persian"], example_de=row["example_de"], example_fa=row["example_fa"])
     pack["self_study_goal"] = goal
     pack["self_study_goal_key"] = prefix
     pack["lektion"]["minutes"] = 240 if number == 12 else 250
@@ -277,9 +280,16 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
         night["estimated_minutes"] = 50
         night["summary_fa"] = goal
         original = night["beats"]
+        first_input = next((beat for beat in original if beat["type"] == "input"), None)
         tailored_items = []
         for beat in original:
             payload = beat.get("payload") or {}
+            for word in payload.get("words", []):
+                key = _word_key(word["de"])
+                if row := words_by_name.get(A1_RENAMED_WORDS.get(key, key)):
+                    if key != row["german"]:
+                        word["de"] = " ".join(filter(None, (_entry_article(row), row["german"])))
+                    word["fa"] = row["persian"]
             if beat["type"] == "teach" and index <= 4:
                 topic, explanation, first, second, error = GRAMMAR[number - 1][index - 1]
                 payload["why_fa"] = f"کاربرد امشب: {topic}"
@@ -292,6 +302,16 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                 payload["body_fa"] = explanation
                 payload["examples"] = [{"de": first}, {"de": second}]
                 payload["common_error_fa"] = error
+                if first_input and first_input["payload"].get("lines"):
+                    preview = first_input["payload"]
+                    payload["context_dialogue"] = {
+                        "title_fa": preview["title_fa"], "lines": preview["lines"],
+                        "translation_fa": preview.get("translation_fa", ""),
+                    }
+                    beat["media_refs"] = list(dict.fromkeys([
+                        *beat.get("media_refs", []),
+                        *(ref for ref in first_input.get("media_refs", []) if ":IMG:" in ref),
+                    ]))
                 extra_core = EXTRA_CORE.get((number, index), ())
                 for name in extra_core:
                     row = words_by_name.get(_word_key(name))
@@ -339,19 +359,11 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
             night["homework"] = night.get("homework", [])[1:]
         # Keep tagged practice, written targets and legacy revisions. Remove
         # nonessential repetitions from this sequence, leaving them in the bank.
-        first_input = next((beat for beat in original if beat["type"] == "input"), None)
-        short_input = None
-        if first_input:
-            short_input = deepcopy(first_input)
-            short_input["payload"].pop("translation_fa", None)
-            short_input["payload"]["lines"] = short_input["payload"]["lines"][:3]
-            short_input["media_refs"] = [ref for ref in short_input.get("media_refs", []) if ":IMG:" in ref][:1]
-            short_input["minutes"] = 4
         essential = []
         choice_kept = bool(tailored_items)
         for beat in original:
             kind = beat["type"]
-            if kind == "input":
+            if kind == "input" and index < 5:
                 continue
             item = exercises.get(beat.get("exercise_key"))
             if kind == "drill" and item and item["kind"] == "cloze_choice" and not item.get("grammar_tags"):
@@ -362,7 +374,7 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                 continue
             if kind == "assessment" and (number in {4, 8} and index == 5):
                 continue
-            beat["minutes"] = {"teach": 8, "drill": 2, "production": 4, "assessment": 2, "wrap": 3}[kind]
+            beat["minutes"] = {"input": 4, "teach": 8, "drill": 2, "production": 4, "assessment": 2, "wrap": 3}[kind]
             essential.append(beat)
             if kind == "teach":
                 for item in tailored_items:
@@ -370,8 +382,6 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                     essential.append(_beat(item["key"], "drill", 2, exercise=item["key"]))
         wrap = next(beat for beat in reversed(essential) if beat["type"] == "wrap")
         essential.remove(wrap)
-        if short_input:
-            essential.insert(0, short_input)
         if index in {1, 3}:
             pair = listening[(index - 1) // 2]
         elif index in {2, 4}:
@@ -384,22 +394,15 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
             new_beats.append(_beat(item["key"], "drill", 3, exercise=item["key"]))
         if index in {2, 4}:
             new_beats.append(speaking[(index - 2) // 2])
-        if workbook:
-            work_beat = _beat(f"{prefix}-workbook-{index}", "teach", 6, payload={
-                "title_fa": "کاربرد در Arbeitsbuch",
-                "body_fa": workbook["instructions_fa"],
-                "workbook": workbook,
+        if workbook and (track := WORKBOOK_TRACKS.get((number, index))):
+            exercise, _, filename = track
+            ref = f"starten-a1:AB:L{number:02d}:{exercise}"
+            workbook["source_ref"] += f" · {exercise} · Track {filename.split('-')[0]}"
+            workbook["media_ref"] = ref
+            pack["media"].append({
+                "kind": "audio", "source_ref": ref,
+                "file": f"starten_a1/ab/l{number:02d}/{filename}", "book_ref": workbook["source_ref"],
             })
-            if track := WORKBOOK_TRACKS.get((number, index)):
-                exercise, _, filename = track
-                ref = f"starten-a1:AB:L{number:02d}:{exercise}"
-                workbook["source_ref"] += f" · {exercise} · Track {filename.split('-')[0]}"
-                pack["media"].append({
-                    "kind": "audio", "source_ref": ref,
-                    "file": f"starten_a1/ab/l{number:02d}/{filename}", "book_ref": workbook["source_ref"],
-                })
-                work_beat["media_refs"] = [ref]
-            new_beats.append(work_beat)
         if index in {1, 3}:
             night["beats"] = [*new_beats[:2], *essential, *new_beats[2:], wrap]
         else:
@@ -421,7 +424,6 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                             word for word in word_rows if _word_key(word["de"]) not in {_word_key(name) for name in words}
                         ]
     _add_revision_practice(pack, nights, prefix)
-    _add_fluency_practice(nights, prefix, GRAMMAR[number - 1])
     source_max_order = max((item.get("order", 0) for item in raw["exercises"]), default=0)
     next_order = source_max_order + 1
     for item in pack["exercises"]:
@@ -433,21 +435,6 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                 item["order"] = next_order
                 next_order += 1
     return pack
-
-
-def _add_fluency_practice(nights, prefix, grammar):
-    for number, night in nights.items():
-        if any(beat.get("payload", {}).get("goethe_sample") for beat in night["beats"]):
-            continue
-        minutes = min(8, 45 - sum(beat.get("minutes", 0) for beat in night["beats"]))
-        if minutes < 4:
-            continue
-        example = grammar[min(number, 4) - 1][2]
-        night["beats"].insert(-1, _beat(f"{prefix}-fluency-{number}", "teach", minutes, payload={
-            "title_fa": "روان‌تر بگو",
-            "body_fa": "نمونهٔ آشنا را بلند بگو. بعد بدون نگاه‌کردن میانهٔ جمله را با اطلاعات خودت عوض کن. یک بار دیگر همان پیام را روان‌تر بگو.",
-            "examples": [{"de": example}],
-        }))
 
 
 def _add_revision_practice(pack, nights, prefix):
@@ -517,11 +504,10 @@ def _final_sample(pack, nights, prefix):
             beat["payload"] = {"prompt_fa": "یک دعوت برای آخر هفته بنویس."}
             transfer.append(beat)
             break
-    prior_homework = f"{prefix}-workbook-3"
-    before_sample[:] = [beat for beat in before_sample if beat["stable_key"] != prior_homework]
     before_sample[-1:-1] = transfer
     nights[3]["estimated_minutes"] = 60
     nights[3]["focus_fa"] = "توصیه، دعوت و آمادگی سنجش"
+    nights[3]["homework"].extend(nights[4]["homework"] + nights[5]["homework"])
     for index, minutes, skills in (
         (4, 45, "شنیدن ۲۰ دقیقه · خواندن ۲۵ دقیقه"),
         (5, 35, "نوشتن ۲۰ دقیقه · گفتن ۱۵ دقیقه"),

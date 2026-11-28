@@ -124,7 +124,12 @@ def audio(request, attempt_id):
     if attempt is None or attempt.asset is None or not attempt.asset.file:
         raise Http404
     name = attempt.asset.file.name.lower()
-    content_type = "audio/mp4" if name.endswith((".m4a", ".mp4")) else "audio/webm"
+    if name.endswith((".m4a", ".mp4")):
+        content_type = "audio/mp4"
+    elif name.endswith(".ogg"):
+        content_type = "audio/ogg"
+    else:
+        content_type = "audio/webm"
     response = FileResponse(attempt.asset.file.open("rb"), content_type=content_type)
     response["Cache-Control"] = "private, no-store"
     response["Content-Disposition"] = 'inline; filename="speaking-recording"'

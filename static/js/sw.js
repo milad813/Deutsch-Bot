@@ -1,13 +1,14 @@
 /* Cache only the public app shell. Study pages, answers and private media
    always go through normal, authenticated requests to the origin. */
-const CACHE = "deutsch-shell-v4";
+const CACHE = "deutsch-shell-v5";
 const OFFLINE = "/static/offline.html";
 const SHELL = [
   "/static/css/redesign.css",
   "/static/css/app.min.css",
   "/static/css/learning-v2.css",
   "/static/css/study-ui.css",
-  "/static/js/app.js",
+  "/static/js/app.js?v=5",
+  "/static/js/speaking-recorder.js",
   "/static/js/install.js",
   "/static/fonts/Vazirmatn-Variable.woff2",
   "/static/icons/ui.svg",
@@ -40,7 +41,7 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE);
       return (await cache.match(OFFLINE)) || Response.error();
     }));
-  } else if (SHELL.includes(url.pathname) && !url.search) {
+  } else if (SHELL.includes(url.pathname + url.search)) {
     event.respondWith(fetch(request).catch(async () => {
       const cache = await caches.open(CACHE);
       return (await cache.match(request)) || Response.error();

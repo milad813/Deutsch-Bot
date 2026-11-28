@@ -157,19 +157,23 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
                 lexeme=lexeme, surface=surface,
                 defaults={"features": {"schema_version": 1, "gram": features}},
             )
-        sense, _ = Sense.objects.get_or_create(
-            lexeme=lexeme, meaning_fa=entry["meaning_fa"],
-            defaults=_published(
+        senses = Sense.objects.filter(lexeme=lexeme, meaning_fa=entry["meaning_fa"])
+        # The bank and a course may carry separate cards for the same translation.
+        sense = senses.order_by("created_at", "pk").first()
+        if sense is None:
+            sense = senses.create(
+                lexeme=lexeme, meaning_fa=entry["meaning_fa"], status=ContentStatus.PUBLISHED,
                 register=entry.get("register", "neutral"), topic=entry.get("topic", spec["topic"]),
                 contextual_note_fa=entry.get("note_fa", ""),
-            ),
-        )
+            )
         if entry.get("example_de"):
             # Example carries no content status — publication lives on sense/lexeme
-            Example.objects.get_or_create(
-                sense=sense, text_de=entry["example_de"],
-                defaults={"text_fa": entry.get("example_fa", ""), "is_canonical": True, "source": source_prefix},
-            )
+            examples = Example.objects.filter(sense=sense, text_de=entry["example_de"])
+            if not examples.exists():
+                Example.objects.create(
+                    sense=sense, text_de=entry["example_de"], text_fa=entry.get("example_fa", ""),
+                    is_canonical=True, source=source_prefix,
+                )
         vocab_rows.append(("lexeme", lexeme, entry))
 
     from apps.content.models import LessonVocabulary

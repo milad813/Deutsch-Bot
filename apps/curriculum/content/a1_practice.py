@@ -94,7 +94,7 @@ SOUNDS = (
     ("sp و st آغاز واژه", "دو واژه را اول جدا و بعد در یک عبارت بلند بگو.", ("Sport", "Stadt", "in die Stadt gehen")),
     ("واکه‌های ö و ü", "با لب‌های گرد نمونه‌ها را تکرار کن. سپس ترکیب کامل را بگو.", ("schön", "Küche", "eine schöne Küche")),
     ("شنیدن یک تاریخ کامل", "پسوند عدد را هم بگو. سپس تاریخ را برای قرار خودت عوض کن.", ("am ersten Mai", "am zweiten Mai", "am dritten Mai")),
-    ("گروه‌بندی اعلان", "بین زمان و سکو یک مکث کوتاه بگذار و دوباره جمله را بگو.", ("Der Zug fährt um zehn Uhr von Gleis drei.",)),
+    ("گروه‌بندی اعلان", "بین زمان حرکت و شمارهٔ خط یک مکث کوتاه بگذار و دوباره جمله را بگو.", ("Der Zug fährt um zehn Uhr von Gleis drei ab.",)),
     ("آهنگِ درخواست", "به آهنگ درخواست گوش بده. بعد نوشیدنی را با انتخاب خودت جایگزین کن.", ("Für mich bitte ein Wasser.",)),
     ("تکیهٔ بخش مهم خبر", "در هر جمله فقط مقصد یا کار اصلی را برجسته‌تر بگو.", ("Ich bin nach Köln gefahren.", "Ich habe dort Fotos gemacht.")),
     ("تفاوت لحن توصیه و پرسش", "توصیه را آرام ادا کن. بعد با همان واژه‌ها یک پرسش بساز.", ("Sie müssen heute zu Hause bleiben.", "Muss ich heute zu Hause bleiben?")),

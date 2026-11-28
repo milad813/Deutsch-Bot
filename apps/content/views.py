@@ -1,6 +1,5 @@
 """Vocabulary bank: authored word lists grouped by textbook chapter."""
 from datetime import date
-from pathlib import Path
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -9,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -22,6 +21,7 @@ from apps.reviews import services as review_services
 from apps.reviews.models import ReviewCard, ReviewCardState, ReviewTargetType
 
 from . import exporter, importer, services
+from .media import serve_media as serve_media
 from .forms import VocabularyEntryForm
 from .models import MediaAsset, VocabularyBook, VocabularyChapter, VocabularyEntry
 
@@ -468,69 +468,6 @@ def chapter_review(request, chapter_id):
         )
     url = reverse("content:vocabulary")
     return redirect(f"{url}?{urlencode({'book': chapter.book.slug, 'chapter': chapter.order})}")
-
-
-
-@login_required
-def serve_media(request, path):
-    """Private media serving (login required, traversal-safe, Range-capable)."""
-    root = Path(settings.MEDIA_ROOT).resolve()
-    target = (root / path).resolve()
-    try:
-        target.relative_to(root)
-    except ValueError:
-        raise Http404 from None
-    if not target.is_file():
-        raise Http404
-
-    asset = MediaAsset.objects.filter(file=path).first()
-    if asset is None:
-        raise Http404
-    if asset.owner_id and asset.owner_id != request.user.id:
-        raise Http404
-
-    import mimetypes
-
-    guessed_type, _ = mimetypes.guess_type(str(target))
-    content_type = guessed_type or "application/octet-stream"
-    size = target.stat().st_size
-    range_header = (request.headers.get("Range") or "").strip()
-    if range_header.startswith("bytes="):
-        spec = range_header[6:].split(",", 1)[0].strip()
-        try:
-            start_text, end_text = spec.split("-", 1)
-            if start_text:
-                start = int(start_text)
-                end = int(end_text) if end_text else size - 1
-            else:
-                suffix = int(end_text)
-                start = max(size - suffix, 0)
-                end = size - 1
-        except (ValueError, AttributeError):
-            start = -1
-            end = -1
-        if size <= 0 or start < 0 or start >= size or end < start:
-            response = HttpResponse(status=416)
-            response["Content-Range"] = f"bytes */{size}"
-            return response
-        end = min(end, size - 1)
-        length = end - start + 1
-        with open(target, "rb") as handle:
-            handle.seek(start)
-            data = handle.read(length)
-        response = HttpResponse(data, status=206, content_type=content_type)
-        response["Content-Range"] = f"bytes {start}-{end}/{size}"
-        response["Content-Length"] = str(length)
-        response["Accept-Ranges"] = "bytes"
-        response["Cache-Control"] = "private, max-age=3600"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
-
-    response = FileResponse(open(target, "rb"), content_type=content_type)
-    response["Accept-Ranges"] = "bytes"
-    response["Cache-Control"] = "private, max-age=3600"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
 
 
 @login_required

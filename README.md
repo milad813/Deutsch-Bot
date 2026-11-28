@@ -115,6 +115,7 @@ copy .env.example .env    # مقادیر پیش‌فرض برای محلی کا�
 python scripts/import_starten_a1_self_study_transcripts.py path/to/course-transcripts.pdf content_packs/starten_a1/self_study_transcripts.json
 .venv/Scripts/python manage.py migrate
 .venv/Scripts/python manage.py content_coverage --self-study --strict
+.venv/Scripts/python manage.py import_vocabulary_csv --refresh-a1
 .venv/Scripts/python manage.py seed_tutor_pack --self-study-root content_packs/starten_a1 --dry-run --strict-media
 .venv/Scripts/python manage.py seed_tutor_pack --self-study-root content_packs/starten_a1 --strict-media
 ```

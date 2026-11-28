@@ -37,6 +37,7 @@ from apps.content.models import (
     VocabularyEntry,
     WordForm,
 )
+from apps.content.vocabulary_refresh import VocabularyRefreshError, refresh_a1
 from apps.curriculum.models import CEFRLevel, ContentStatus
 from apps.learning.models import SessionActivity
 from apps.mistakes.models import ErrorInstance
@@ -48,7 +49,6 @@ DEFAULT_TITLES = {
     "A1": "Starten Wir A1 — واژه‌نامهٔ من",
     "A2": "Starten Wir A2 — واژه‌نامهٔ من",
 }
-
 
 class Command(BaseCommand):
     help = "ورود کامل لیست واژه‌های Starten Wir A1 از CSV و ساخت واژه‌نامه"
@@ -79,6 +79,10 @@ class Command(BaseCommand):
             help="واژه‌نامهٔ فعلی را حذف نکن (فقط به‌روزرسانی)",
         )
         parser.add_argument(
+            "--refresh-a1", action="store_true",
+            help="اصلاح نسخهٔ موجود واژه‌نامهٔ A1 با حفظ شناسه‌ها و سابقهٔ مرور",
+        )
+        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="فقط گزارش بده؛ هیچ واژه/کارت/اتصالی حذف یا ساخته نشود",
@@ -106,9 +110,18 @@ class Command(BaseCommand):
         if existing is not None and existing.level != level:
             raise CommandError(f"کتاب «{slug}» با سطح {existing.level} وجود دارد؛ سطح ناسازگار است.")
 
-        if options["dry_run"]:
-            from apps.content.models import LessonVocabulary, Lexeme, Phrase
+        if options["refresh_a1"]:
+            if slug != DEFAULT_SLUGS["A1"] or path.resolve() != DEFAULT_CSV.resolve() or options["clear_curriculum_vocabulary"]:
+                raise CommandError("--refresh-a1 فقط با فایل رسمی و کتاب پیش‌فرض A1 قابل استفاده است.")
+            if existing is not None:
+                try:
+                    count = refresh_a1(existing, rows, dry_run=options["dry_run"])
+                except VocabularyRefreshError as exc:
+                    raise CommandError(str(exc)) from exc
+                self.stdout.write(f"اصلاح واژه‌نامهٔ A1: {count} ردیف" + (" (dry-run)" if options["dry_run"] else ""))
+                return
 
+        if options["dry_run"]:
             self.stdout.write(
                 "DRY RUN — بدون تغییر. "
                 f"واژه: {Lexeme.objects.count()}، عبارت: {Phrase.objects.count()}، "
@@ -149,17 +162,35 @@ class Command(BaseCommand):
     def _read_rows(self, path: Path) -> list[dict]:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
-            required = {"lesson_number", "lesson_title", "german", "word_type", "persian"}
+            required = {"level", "lesson_number", "lesson_title", "german", "word_type", "persian"}
+            optional = {
+                "article", "plural", "verb_forms", "english", "example_de", "example_fa",
+                "collocation_de", "collocation_fa",
+            }
             missing = required - set(reader.fieldnames or [])
             if missing:
                 raise CommandError(f"ستون‌های لازم در CSV نیست: {', '.join(sorted(missing))}")
             rows = []
-            for row in reader:
-                row = {key: (value or "").strip() for key, value in row.items()}
+            chapter_titles = {}
+            for raw in reader:
+                if None in raw:
+                    raise CommandError(f"ردیف {reader.line_num}: تعداد ستون‌های CSV بیشتر از سربرگ است.")
+                row = {key: (raw.get(key) or "").strip() for key in required | optional}
                 if not row["german"]:
                     continue
-                row["lesson_number"] = int(row["lesson_number"])
+                try:
+                    number = int(row["lesson_number"])
+                    if number < 1:
+                        raise ValueError
+                except ValueError as exc:
+                    raise CommandError(f"ردیف {reader.line_num}: شمارهٔ درس باید عدد مثبت باشد.") from exc
+                title = chapter_titles.setdefault(number, row["lesson_title"])
+                if title != row["lesson_title"]:
+                    raise CommandError(f"ردیف {reader.line_num}: عنوان درس {number} یکسان نیست.")
+                row["lesson_number"] = number
                 rows.append(row)
+            if not rows:
+                raise CommandError("فایل CSV هیچ ردیف واژه‌ای ندارد.")
             return rows
 
     def _clear_legacy_content(self, slug: str) -> dict:
@@ -228,7 +259,6 @@ class Command(BaseCommand):
             lexeme = None
             phrase = None
             sense = None
-            example = None
 
             if pos == PartOfSpeech.PHRASE:
                 phrase, created = Phrase.objects.get_or_create(
@@ -275,22 +305,19 @@ class Command(BaseCommand):
                         surface=surface,
                         defaults={"features": {"schema_version": 1, "gram": {"form": form_label, "raw": surface}}},
                     )
-                sense, _ = Sense.objects.get_or_create(
-                    lexeme=lexeme,
-                    meaning_fa=row["persian"],
-                    defaults={
-                        "topic": row["lesson_title"],
-                        "contextual_note_fa": row["collocation_fa"],
-                        "status": ContentStatus.PUBLISHED,
-                    },
-                )
-                if row["example_de"]:
-                    example, created = Example.objects.get_or_create(
-                        sense=sense,
-                        text_de=row["example_de"],
-                        defaults={"text_fa": row["example_fa"], "is_canonical": True, "source": source},
+                senses = Sense.objects.filter(lexeme=lexeme, meaning_fa=row["persian"])
+                sense = senses.order_by("created_at", "pk").first()
+                if sense is None:
+                    sense = senses.create(
+                        lexeme=lexeme, meaning_fa=row["persian"], topic=row["lesson_title"],
+                        contextual_note_fa=row["collocation_fa"], status=ContentStatus.PUBLISHED,
                     )
-                    counters["examples"] += int(created)
+                if row["example_de"]:
+                    examples = Example.objects.filter(sense=sense, text_de=row["example_de"])
+                    if not examples.exists():
+                        Example.objects.create(sense=sense, text_de=row["example_de"], text_fa=row["example_fa"],
+                                               is_canonical=True, source=source)
+                        counters["examples"] += 1
 
             VocabularyEntry.objects.update_or_create(
                 chapter=chapter,

@@ -16,12 +16,15 @@ from django.views.decorators.http import require_POST
 
 from apps.api.partials import partial_json, wants_partial
 from apps.ai import services as ai_services
+from apps.content.media import study_assets
+from apps.content.models import MediaAsset
 from apps.curriculum.content.a1_self_study import GOETHE_SAMPLE
 from apps.curriculum.models import ContentStatus, Lesson, LessonNight
+from apps.curriculum.selectors import starten_exam_available
 
 from . import services as learning_services
 from . import tutor as tutor_services
-from .models import GoetheSampleResult, HomeworkCompletion, LearningSession, SessionMode, SessionState
+from .models import GoetheSampleResult, HomeworkCompletion, LearningSession, SessionState
 from .services import ConflictError, NotFoundError, ServiceError, get_snapshot
 
 
@@ -234,10 +237,16 @@ def homework(request, slug, night_number):
         messages.success(request, "تکلیف این شب ثبت شد؛ مرور فردا از همین‌جا ادامه پیدا می‌کند.")
         return redirect("learning:homework", slug=slug, night_number=night_number)
 
+    tasks = night.homework or []
+    media_refs = [task["media_ref"] for task in tasks if task.get("media_ref")]
+    audio = {
+        ref: asset.file.url
+        for ref, asset in study_assets(request.user.pk, media_refs, kind=MediaAsset.Kind.AUDIO).items()
+    }
     context = {
         "lesson": lesson,
         "night": night,
-        "tasks": night.homework or [],
+        "tasks": [{**task, "audio_url": audio.get(task.get("media_ref"), "")} for task in tasks],
         "completion": completion,
     }
     if wants_partial(request):
@@ -251,18 +260,7 @@ def homework(request, slug, night_number):
 @login_required
 @require_POST
 def a1_exam_start(request):
-    completed_nights = (
-        LearningSession.objects.filter(
-            user=request.user,
-            mode=SessionMode.LESSON,
-            state=SessionState.COMPLETED,
-            night_number__isnull=False,
-        )
-        .values("lesson_id", "night_number")
-        .distinct()
-        .count()
-    )
-    if completed_nights < 60:
+    if not starten_exam_available(request.user):
         messages.warning(request, "آزمون جامع بعد از تکمیل ۶۰ شب A1 باز می‌شود.")
         return redirect("curriculum:starten_path")
     try:
@@ -278,20 +276,7 @@ def a1_exam_start(request):
 @login_required
 @require_POST
 def l1_l4_check_start(request):
-    completed_nights = (
-        LearningSession.objects.filter(
-            user=request.user,
-            mode=SessionMode.LESSON,
-            state=SessionState.COMPLETED,
-            night_number__isnull=False,
-            lesson__unit__course__slug="starten-wir-a1",
-            lesson__unit__order__lte=4,
-        )
-        .values("lesson_id", "night_number")
-        .distinct()
-        .count()
-    )
-    if completed_nights < 20:
+    if not starten_exam_available(request.user, through_unit=4):
         messages.warning(request, "ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب باز می‌شود.")
         return redirect("curriculum:starten_path")
     try:
