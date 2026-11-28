@@ -37,6 +37,7 @@
   <a href="#main" class="skip-link">پرش به محتوای اصلی</a>
   <div id="offline-banner" class="offline-banner" role="status" hidden>اتصال قطع است؛ کارهای ثبت‌شده روی سرور محفوظ‌اند. با برگشت اینترنت ادامه بده.</div>
   <div id="ajax-progress" class="ajax-progress" role="progressbar" aria-label="در حال بارگذاری" hidden></div>
+  {% include "partials/install_dialog.html" %}
 
   {% if user.is_authenticated %}
     <aside class="app-sidebar" aria-label="نوار کناری">
@@ -110,7 +111,6 @@
   </div>
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
-  {% include "partials/install_dialog.html" %}
 
   {% if user.is_authenticated %}
     <nav class="bottom-nav" aria-label="ناوبری موبایل">
