@@ -20,12 +20,12 @@
       {% include "partials/icon.html" with name="alert" size=20 %}{{ result }}
     {% endif %}
   </p>
-  {% if feedback.feedback.title_fa %}<p class="mt-1">{{ feedback.feedback.title_fa }}</p>{% endif %}
+  {% if feedback.feedback.title_fa and not compact %}<p class="mt-1">{{ feedback.feedback.title_fa }}</p>{% endif %}
   {% if feedback.feedback.body_fa %}<p class="text-sm mt-1">{{ feedback.feedback.body_fa }}</p>{% endif %}
   {% if feedback.feedback.correct_form_de %}
     <p class="mt-2">
       صورت درست:
-      <strong class="de" lang="de">{{ feedback.feedback.correct_form_de }}</strong>
+      <bdi class="de font-bold" dir="auto">{{ feedback.feedback.correct_form_de }}</bdi>
       {% include "partials/speak_button.html" with text=feedback.feedback.correct_form_de size=16 %}
     </p>
   {% endif %}

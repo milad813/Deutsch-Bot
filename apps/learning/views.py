@@ -11,10 +11,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.api.partials import partial_json, wants_partial
+from apps.api.responses import error_response, ok_response
+from apps.api.session_views import runner_start_response
 from apps.ai import services as ai_services
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
@@ -22,9 +25,10 @@ from apps.curriculum.content.a1_self_study import GOETHE_SAMPLE
 from apps.curriculum.models import ContentStatus, Lesson, LessonNight
 from apps.curriculum.selectors import starten_exam_available
 
+from . import exam as exam_services
 from . import services as learning_services
 from . import tutor as tutor_services
-from .models import GoetheSampleResult, HomeworkCompletion, LearningSession, SessionState
+from .models import ExamRun, GoetheSampleResult, HomeworkCompletion, LearningSession, SessionMode, SessionState
 from .services import ConflictError, NotFoundError, ServiceError, get_snapshot
 
 
@@ -52,6 +56,14 @@ def runner(request, session_id):
 
 def _runner_redirect(session_id):
     return redirect("learning:runner", session_id=session_id)
+
+
+def _started(request, session_id, *, api, message=None):
+    if api:
+        return runner_start_response(request, session_id, message_fa=message)
+    if message:
+        messages.info(request, message)
+    return _runner_redirect(session_id)
 
 
 @login_required
@@ -170,7 +182,11 @@ def unavailable(request, session_id, order):
 @require_POST
 def advance(request, session_id):
     try:
-        learning_services.advance(user=request.user, session_id=session_id)
+        raw_order = request.POST.get("expected_order", "")
+        order = int(raw_order) if raw_order.isascii() and raw_order.isdecimal() and len(raw_order) < 8 else None
+        activity = learning_services.advance(user=request.user, session_id=session_id, expected_order=order)
+        if activity is not None and activity.session.mode == SessionMode.A1_COURSE:
+            learning_services.prepare_activity(user=request.user, session_id=session_id, activity=activity)
     except ServiceError as exc:
         messages.error(request, exc.message_fa)
     return _runner_redirect(session_id)
@@ -221,21 +237,24 @@ def finish(request, session_id):
 
 
 @login_required
-def homework(request, slug, night_number):
+def homework(request, slug, night_number, *, api=False):
     lesson = get_object_or_404(Lesson, slug=slug, status=ContentStatus.PUBLISHED)
     night = get_object_or_404(LessonNight, lesson=lesson, number=night_number)
-    completion = HomeworkCompletion.objects.filter(
-        user=request.user, lesson=lesson, night_number=night_number
-    ).first()
+    message = "تکلیف این شب ثبت شد؛ مرور فردا از همین‌جا ادامه پیدا می‌کند."
     if request.method == "POST":
-        HomeworkCompletion.objects.update_or_create(
+        completion, _ = HomeworkCompletion.objects.update_or_create(
             user=request.user,
             lesson=lesson,
             night_number=night_number,
             defaults={"completed_at": timezone.now()},
         )
-        messages.success(request, "تکلیف این شب ثبت شد؛ مرور فردا از همین‌جا ادامه پیدا می‌کند.")
-        return redirect("learning:homework", slug=slug, night_number=night_number)
+        if not api:
+            messages.success(request, message)
+            return redirect("learning:homework", slug=slug, night_number=night_number)
+    else:
+        completion = HomeworkCompletion.objects.filter(
+            user=request.user, lesson=lesson, night_number=night_number
+        ).first()
 
     tasks = night.homework or []
     media_refs = [task["media_ref"] for task in tasks if task.get("media_ref")]
@@ -249,6 +268,11 @@ def homework(request, slug, night_number):
         "tasks": [{**task, "audio_url": audio.get(task.get("media_ref"), "")} for task in tasks],
         "completion": completion,
     }
+    if api:
+        return ok_response(
+            message_fa=message, title="تکلیف شب", nav_key="courses",
+            html=render_to_string("learning/_homework_body.html", context, request=request),
+        )
     if wants_partial(request):
         return partial_json(
             request, template="learning/_homework_body.html", context=context,
@@ -259,56 +283,126 @@ def homework(request, slug, night_number):
 
 @login_required
 @require_POST
-def a1_exam_start(request):
+def extra_practice(request, slug, night_number, *, api=False):
+    lesson = get_object_or_404(Lesson, slug=slug, status=ContentStatus.PUBLISHED)
+    try:
+        session = tutor_services.start_extra_practice(user=request.user, lesson=lesson, night_number=night_number)
+        if session.state == SessionState.ACTIVE:
+            learning_services.prepare_activity(user=request.user, session_id=session.id,
+                                               activity=session.current_activity, finalize=False)
+    except ServiceError as exc:
+        if api:
+            return error_response(exc.code, exc.message_fa, status=exc.status)
+        messages.warning(request, exc.message_fa)
+        return redirect("curriculum:lesson_detail", slug=slug)
+    return _started(request, session.id, api=api)
+
+
+@login_required
+@require_POST
+def a1_exam_start(request, *, api=False):
     if not starten_exam_available(request.user):
-        messages.warning(request, "آزمون جامع بعد از تکمیل ۶۰ شب A1 باز می‌شود.")
+        message = "آزمون جامع بعد از تکمیل ۶۰ شب A1 باز می‌شود."
+        if api:
+            return error_response("locked", message, status=409)
+        messages.warning(request, message)
         return redirect("curriculum:starten_path")
     try:
         session, created = tutor_services.start_a1_exam(user=request.user)
     except ServiceError as exc:
+        if api:
+            return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.error(request, exc.message_fa)
         return redirect("curriculum:starten_path")
-    if not created:
-        messages.info(request, "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
-    return _runner_redirect(session.id)
+    return _started(request, session.id, api=api, message=None if created else "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
 
 
 @login_required
 @require_POST
-def l1_l4_check_start(request):
+def l1_l4_check_start(request, *, api=False):
     if not starten_exam_available(request.user, through_unit=4):
-        messages.warning(request, "ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب باز می‌شود.")
+        message = "ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب باز می‌شود."
+        if api:
+            return error_response("locked", message, status=409)
+        messages.warning(request, message)
         return redirect("curriculum:starten_path")
     try:
         session, created = tutor_services.start_l1_l4_check(user=request.user)
     except ServiceError as exc:
+        if api:
+            return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.error(request, exc.message_fa)
         return redirect("curriculum:starten_path")
-    if not created:
-        messages.info(request, "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
-    return _runner_redirect(session.id)
+    return _started(request, session.id, api=api, message=None if created else "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
+
+
+@login_required
+def exam_result(request, run_id):
+    run = ExamRun.objects.filter(pk=run_id, user=request.user).select_related("session").first()
+    if run is None:
+        raise Http404
+    if run.status == ExamRun.Status.ACTIVE:
+        return redirect("learning:runner", session_id=run.session_id)
+    context = exam_services.result_context(run)
+    if wants_partial(request):
+        return partial_json(
+            request, template="learning/_exam_result_body.html", context=context,
+            title="کارنامهٔ مینی‌ماک A1", nav_key="runner",
+        )
+    return render(request, "learning/exam_result.html", context)
 
 
 @login_required
 @require_POST
-def start_night(request, slug, night_number):
+def exam_writing(request, run_id):
+    run = ExamRun.objects.filter(pk=run_id, user=request.user).select_related("session").first()
+    if run is None:
+        raise Http404
+    if run.status == ExamRun.Status.ACTIVE:
+        return redirect("learning:runner", session_id=run.session_id)
+    exam_services.apply_writing_form(run, request.POST)
+    messages.success(request, "خودارزیابی نوشتن ثبت شد؛ نمرهٔ نوشتن به‌روز شد.")
+    return redirect("learning:exam_result", run_id=run.id)
+
+
+@login_required
+@require_POST
+def exam_expire(request, session_id):
+    try:
+        learning_services.expire_exam(user=request.user, session_id=session_id)
+    except ServiceError as exc:
+        messages.error(request, exc.message_fa)
+    return _runner_redirect(session_id)
+
+
+@login_required
+@require_POST
+def start_night(request, slug, night_number, *, api=False):
     lesson = get_object_or_404(Lesson, slug=slug, status=ContentStatus.PUBLISHED)
     try:
         session, created = tutor_services.start_night_session(
             user=request.user, lesson=lesson, night_number=night_number
         )
+        if session.state == SessionState.ACTIVE:
+            learning_services.prepare_activity(user=request.user, session_id=session.id,
+                                               activity=session.current_activity, finalize=False)
     except ConflictError as exc:
         existing = LearningSession.objects.filter(
-            user=request.user, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
+            user=request.user, lesson=lesson, mode=SessionMode.LESSON,
+            state__in=[SessionState.ACTIVE, SessionState.PAUSED],
         ).first()
+        if api:
+            if existing is not None:
+                return _started(request, existing.id, api=True, message=exc.message_fa)
+            return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.warning(request, exc.message_fa)
-        return _runner_redirect(existing.id) if existing is not None else redirect("curriculum:today")
+        return _runner_redirect(existing.id) if existing is not None else redirect("curriculum:lesson_detail", slug=slug)
     except ServiceError as exc:
+        if api:
+            return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.error(request, exc.message_fa)
         return redirect("curriculum:today")
-    if not created:
-        messages.info(request, "جلسهٔ باز همین شب را ادامه دادی.")
-    return _runner_redirect(session.id)
+    return _started(request, session.id, api=api, message=None if created else "جلسهٔ باز همین شب را ادامه دادی.")
 
 
 GOETHE_SKILL_LABELS = {

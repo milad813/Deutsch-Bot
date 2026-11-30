@@ -23,6 +23,7 @@ from django.views.decorators.http import require_GET
 
 from apps.api.partials import partial_json, wants_partial
 
+from . import reminders as reminder_services
 from . import throttle
 from .export import build_export
 from .forms import LoginForm, SettingsForm
@@ -106,7 +107,10 @@ def settings_view(request):
             form.save()
             messages.success(request, "تنظیمات ذخیره شد.")
             return redirect("settings")
-    context = {"form": form}
+    context = {
+        "form": form,
+        "push_public_key": settings.VAPID_PUBLIC_KEY if reminder_services.push_configured() else "",
+    }
     if wants_partial(request):
         return partial_json(
             request,

@@ -13,7 +13,7 @@ from apps.content.models import Phrase, Sense
 from apps.curriculum.models import Lesson
 
 from . import fsrs_adapter
-from .models import ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent, ReviewTargetType
+from .models import A1_GRAMMAR_SKILL, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent, ReviewTargetType
 
 from apps.learning.models import ResultCategory  # noqa: F401  (re-exported for callers)
 
@@ -159,7 +159,7 @@ def ensure_cards_for_chapter(
 def due_cards(user, *, now=None, limit=None):
     qs = ReviewCard.objects.filter(
         user=user, due_at__lte=now or timezone.now()
-    ).exclude(state=ReviewCardState.SUSPENDED).order_by("due_at")
+    ).exclude(state=ReviewCardState.SUSPENDED).exclude(skill=A1_GRAMMAR_SKILL).order_by("due_at")
     return qs[:limit] if limit else qs
 
 
@@ -232,10 +232,9 @@ def _canonical_example(sense):
 
 
 def review_target_details(cards) -> dict:
-    """Batched ``review_target_detail``: {card_id: detail} in ≤2 queries
-    (one for senses + lexemes, one for phrases) — the queue page and session
-    start must not pay a query per card."""
+    """Resolve the targets for a queue or session in batches."""
     from apps.content.models import Phrase, Sense
+    from apps.curriculum.models import LearningObjective
 
     details = {}
     sense_ids = {c.target_id for c in cards if c.target_type == ReviewTargetType.SENSE}
@@ -244,6 +243,8 @@ def review_target_details(cards) -> dict:
         s.id: s for s in Sense.objects.select_related("lexeme").prefetch_related("examples").filter(pk__in=sense_ids)
     }
     phrases = {p.id: p for p in Phrase.objects.filter(pk__in=phrase_ids)}
+    objective_ids = {c.target_id for c in cards if c.target_type == ReviewTargetType.OBJECTIVE}
+    objectives = dict(LearningObjective.objects.filter(pk__in=objective_ids).values_list("pk", "description_fa"))
     for card in cards:
         if card.target_type == ReviewTargetType.SENSE:
             sense = senses.get(card.target_id)
@@ -276,6 +277,8 @@ def review_target_details(cards) -> dict:
                 "pos": "phrase",
                 "speak_text": phrase.surface,
             }
+        elif description := objectives.get(card.target_id):
+            details[card.id] = {"kind": "objective", "meaning_fa": description, "base_form": ""}
     return details
 
 

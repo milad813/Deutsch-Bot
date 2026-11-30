@@ -62,6 +62,39 @@
     </section>
 
     <section class="card">
+      <h2 class="section-title mb-3">{% include "partials/icon.html" with name="calendar" size=20 %}یادآور روزانه</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="flex items-center gap-2 text-sm font-semibold">
+          {{ form.reminder_enabled }}
+          {{ form.reminder_enabled.label }}
+        </label>
+        <div>
+          <label for="{{ form.reminder_time.id_for_label }}" class="block text-sm font-semibold mb-1">{{ form.reminder_time.label }}</label>
+          {{ form.reminder_time }}
+          {% if form.reminder_time.errors %}<p class="toast toast-error mt-1" id="{{ form.reminder_time.auto_id }}_error">{{ form.reminder_time.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-sm mt-3">
+        {{ form.reminder_consent }}
+        {{ form.reminder_consent.label }}
+      </label>
+      {% if form.reminder_consent.errors %}<p class="toast toast-error mt-1">{{ form.reminder_consent.errors.0 }}</p>{% endif %}
+      <p class="text-xs muted mt-2">یادآور فقط روزهایی می‌آید که هنوز فعالیتی ثبت نکرده‌ای؛ در آزمون زمان‌دار و حالت آفلاین ساکت می‌ماند.</p>
+      {% if push_public_key %}
+        <div data-push-box data-vapid-public-key="{{ push_public_key }}" class="mt-3">
+          <p class="text-sm muted">برای اعلان حتی وقتی سایت بسته است، مرورگر را مجاز کن.</p>
+          <div class="flex gap-2 flex-wrap mt-2">
+            <button type="button" class="btn btn-secondary btn-sm" data-push-enable>فعال‌سازی اعلان مرورگر</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-push-disable>حذف اعلان مرورگر</button>
+          </div>
+          <p class="text-xs faint mt-1" data-push-status aria-live="polite"></p>
+        </div>
+      {% else %}
+        <p class="text-xs faint mt-2">اعلان مرورگر روی این نصب تنظیم نشده؛ یادآور فقط داخل برنامه (صفحهٔ امروز) نمایش داده می‌شود.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
       <h2 class="section-title mb-3">{% include "partials/icon.html" with name="volume" size=20 %}یادگیری و تلفظ</h2>
       <div class="stack gap-3">
         <label class="flex items-center gap-2 text-sm font-semibold">

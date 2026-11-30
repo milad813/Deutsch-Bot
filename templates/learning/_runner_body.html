@@ -1,5 +1,5 @@
 {% load fa_dates %}
-<div id="runner-root" tabindex="-1" class="focus:outline-none">
+<div id="runner-root" tabindex="-1" class="focus:outline-none{% if snapshot.session.study_key %} a1-runner{% endif %}">
   {% with s=snapshot.session %}
   <header class="session-header">
     <div class="session-heading">
@@ -7,11 +7,11 @@
         {% include "partials/icon.html" with name="home" size=20 %}
       </a>
       <div class="session-title-box">
-        <h1 class="session-title">{{ s.night_title_fa|default:s.lesson_title_fa }}</h1>
+        <h1 class="session-title">{{ s.study_title|default:s.night_title_fa|default:s.lesson_title_fa }}</h1>
         <p class="session-meta">
           <span>
             {% if s.lesson_number %}Lektion {{ s.lesson_number|fa_number }} · {% endif %}
-            {% if s.night_number %}شب {{ s.night_number|fa_number }} از ۵{% elif not s.lesson_number %}{{ s.lesson_title_fa }}{% endif %}
+            {% if s.night_number %}شب {{ s.night_number|fa_number }} از ۵{% elif not s.lesson_number and not s.study_key %}{{ s.lesson_title_fa }}{% endif %}
           </span>
           <span class="badge badge-brand">{{ s.stage_label_fa }}</span>
           <span>فعالیت {{ s.activity_index|fa_number }} از {{ s.activity_total|fa_number }} · ≈ {{ s.estimated_remaining_minutes|fa_number }} دقیقه</span>
@@ -57,10 +57,21 @@
       <div class="progress-fill" style="width: {% widthratio s.progress_done s.progress_total 100 %}%"></div>
     </div>
   </header>
+  {% if snapshot.exam %}{% include "learning/partials/exam_timer.html" with exam=snapshot.exam %}{% endif %}
   {% endwith %}
 
   <div class="session-layout">
     <div class="session-main">
+      {% if snapshot.recent_feedback and snapshot.session.state == 'active' %}
+        <details class="inline-study-feedback">
+          <summary><span role="status">{% include "partials/icon.html" with name="check" size=16 %} پاسخ قبلی درست بود</span>
+            {% if snapshot.recent_feedback.feedback.body_fa or snapshot.recent_feedback.transcript_de %}<span>توضیح و نمونه</span>{% endif %}
+          </summary>
+          <p>{{ snapshot.recent_feedback.feedback.body_fa }}</p>
+          {% if snapshot.recent_feedback.feedback.correct_form_de %}<p><bdi lang="de" dir="auto">{{ snapshot.recent_feedback.feedback.correct_form_de }}</bdi></p>{% endif %}
+          {% if snapshot.recent_feedback.transcript_de %}<p lang="de" dir="ltr">{{ snapshot.recent_feedback.transcript_de|linebreaksbr }}</p>{% endif %}
+        </details>
+      {% endif %}
       {% if snapshot.session.state == 'paused' %}
         <div class="card text-center">
           <span class="session-stage-mark mx-auto mb-3" aria-hidden="true">
@@ -86,20 +97,10 @@
       {% elif snapshot.summary %}
         {% include "learning/partials/summary.html" with summary=snapshot.summary session_id=snapshot.session.id mode=snapshot.session.mode ai_available=ai_available %}
       {% elif snapshot.feedback %}
-        <div id="session-feedback" tabindex="-1" class="focus:outline-none">
-          {% if snapshot.current.exercise %}
-            {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id=snapshot.current.exercise.activity_id ai_available=ai_available skill=snapshot.current.exercise.skill assessment=snapshot.current.exercise.assessment %}
-          {% else %}
-            {% include "learning/partials/feedback.html" with feedback=snapshot.feedback activity_id="" ai_available=False skill="" assessment=False %}
-          {% endif %}
-        </div>
-        {% if snapshot.feedback.user_answer_text %}
-          <p class="text-sm mt-3">پاسخ تو <bdi>{{ snapshot.feedback.user_answer_text }}</bdi></p>
-        {% endif %}
         {% if snapshot.current.exercise %}
-          {% include "learning/partials/exercise.html" with data=snapshot.current.exercise order=snapshot.current.order session_id=snapshot.session.id %}
+          {% include "learning/partials/exercise.html" with data=snapshot.current.exercise order=snapshot.current.order session_id=snapshot.session.id response=snapshot.feedback %}
         {% elif snapshot.current.review_item %}
-          {% include "learning/partials/review_item.html" with data=snapshot.current.review_item order=snapshot.current.order session_id=snapshot.session.id %}
+          {% include "learning/partials/review_item.html" with data=snapshot.current.review_item order=snapshot.current.order session_id=snapshot.session.id response=snapshot.feedback %}
         {% endif %}
       {% elif snapshot.current %}
         {% if snapshot.current.kind == 'exercise' or snapshot.current.kind == 'assessment_item' %}

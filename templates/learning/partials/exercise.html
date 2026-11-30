@@ -1,16 +1,28 @@
+{% load fa_dates %}
 {# Curated exercise item. data = exercise snapshot (no answer keys inside). #}
 <div class="card">
-  <div class="flex items-center justify-between gap-2 mb-3">
+  {% if not response %}<div class="flex items-center justify-between gap-2 mb-3">
     {% if data.title_fa %}<h2 class="text-lg font-bold">{{ data.title_fa }}</h2>{% endif %}
     {% if data.assessment %}
       <span class="badge badge-brand">آزمون پایان درس — بدون راهنما</span>
     {% endif %}
   </div>
-  {% if data.instructions_fa %}<p class="text-sm muted mb-3">{{ data.instructions_fa }}</p>{% endif %}
+  {% if data.instructions_fa %}<p class="text-sm muted mb-3">{{ data.instructions_fa }}</p>{% endif %}{% endif %}
+  {% if data.a1_origin %}<p class="text-sm muted mb-2">مرورِ {{ data.title_fa }} درس {{ data.a1_origin|fa_number }}</p>
+  {% elif data.a1_retry %}<p class="text-sm muted mb-2">تلاش دوباره روی یکی از اشتباه‌های همین جلسه</p>{% endif %}
 
+  {% if data.prompt.a1_audio %}
+    <div class="prompt-block">
+      {% include "partials/speak_button.html" with text=data.prompt.a1_audio size=28 accessible_label="شنیدن جملهٔ آلمانی" %}
+      <details{% if response %} open{% endif %}>
+        <summary>خواندن متن آلمانی</summary>
+        <p lang="de" dir="ltr">{{ data.prompt.a1_audio }}</p>
+      </details>
+    </div>
+  {% endif %}
+  {% if data.prompt.a1_picture %}{% include "curriculum/_a1_picture.html" with picture=data.prompt.a1_picture picture_alt=data.prompt.a1_picture_alt %}{% endif %}
   {% if data.state == 'evaluated' or data.state == 'feedback_shown' %}
-    <details class="prompt-review">
-      <summary>نمایش سؤال</summary>
+    <div class="answered-prompt" aria-label="سؤال">
       {% include "learning/partials/listening_prompt.html" %}
       {% include "learning/partials/reading_prompt.html" %}
       {% if data.prompt.source_de %}
@@ -27,13 +39,16 @@
         <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
       {% endif %}
-      {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
-    </details>
+      {% if data.prompt.question_fa %}<p class="mb-3"{% if data.a1_choice %} data-a1-question tabindex="-1"{% endif %}>{{ data.prompt.question_fa }}</p>{% endif %}
+    </div>
+    {% include "learning/partials/answer_feedback.html" with feedback=response activity_id=data.activity_id skill=data.skill assessment=data.assessment %}
+    {% if data.grammar_url %}<p class="mt-2"><a class="text-link text-sm" href="{{ data.grammar_url }}">قاعدهٔ گرامر این درس</a></p>{% endif %}
     <form method="post" action="{% url 'learning:advance' session_id %}" class="action-bar"
-          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/advance/">
+          data-runner-form data-advance-order="{{ order }}" data-api="/api/v1/sessions/{{ session_id }}/advance/">
       {% csrf_token %}
+      <input type="hidden" name="expected_order" value="{{ order }}">
       <button type="submit" class="btn btn-primary">
-        {% include "partials/icon.html" with name="play" size=18 %}بعدی
+        {% include "partials/icon.html" with name="play" size=18 %}{% if data.a1_choice %}سؤال بعد{% else %}بعدی{% endif %}
       </button>
     </form>
   {% elif data.state == 'ready' %}
@@ -53,7 +68,7 @@
       <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
     {% endif %}
-    {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
+    {% if data.prompt.question_fa %}<p class="mb-3"{% if data.a1_choice %} data-a1-question tabindex="-1"{% endif %}>{{ data.prompt.question_fa }}</p>{% endif %}
     <form method="post" action="{% url 'learning:present' session_id order %}" class="action-bar"
           data-runner-form data-autopresent data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
       {% csrf_token %}
@@ -78,7 +93,7 @@
       <div class="prompt-block"><span class="de text-lg" lang="de">{{ data.prompt.item_de }}</span>
         {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
     {% endif %}
-    {% if data.prompt.question_fa %}<p class="mb-3">{{ data.prompt.question_fa }}</p>{% endif %}
+    {% if data.prompt.question_fa %}<p class="mb-3"{% if data.a1_choice %} data-a1-question tabindex="-1"{% endif %}>{{ data.prompt.question_fa }}</p>{% endif %}
 
     {% if data.hints %}
       {% for hint in data.hints %}
@@ -89,7 +104,7 @@
     {% endif %}
 
     {% if data.rendered.type == 'options' %}
-      {% if not data.assessment %}
+      {% if not data.assessment and not data.a1_choice %}
         <div class="hint-actions">
           <form method="post" action="{% url 'learning:hint' session_id order %}"
                 data-runner-form data-api="/api/v1/sessions/{{ session_id }}/hint/{{ order }}/">
@@ -121,6 +136,15 @@
         <input type="hidden" name="answer_type" value="option">
         {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
         <input type="hidden" name="used_transcript" value="0" data-transcript-flag>
+        {% if data.a1_choice %}
+          <div class="a1-options">
+            {% for option in data.rendered.items %}
+              <button type="submit" name="option_id" value="{{ option.option_id }}" class="a1-option{% if option.de %} a1-option-de{% endif %}">
+                {% if option.de %}<bdi lang="de" dir="ltr">{{ option.de }}</bdi>{% else %}{{ option.fa }}{% endif %}
+              </button>
+            {% endfor %}
+          </div>
+        {% else %}
         {% for option in data.rendered.items %}
           <label class="option-row">
             <input type="radio" name="option_id" value="{{ option.option_id }}" required class="mt-1">
@@ -136,6 +160,7 @@
             {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
           </button>
         </div>
+        {% endif %}
       </form>
     {% elif data.rendered.type == 'tokens' %}
       {% if not data.assessment %}
@@ -171,13 +196,13 @@
         {% if data.hints_shown %}<input type="hidden" name="used_hint" value="1">{% endif %}
         <div data-token-widget hidden>
           <p class="text-sm muted mb-1">جمله را با کلیک (یا Tab+Enter) مرتب کن:</p>
-          <div class="token-pool" data-token-pool role="list" aria-label="کلمه‌ها">
+          <div class="token-pool" data-token-pool role="group" aria-label="کلمه‌ها" dir="ltr" lang="de">
             {% for token in data.rendered.items %}
-              <button type="button" class="token-btn" data-token-id="{{ token.token_id }}" role="listitem">{{ token.text }}</button>
+              <button type="button" class="token-btn" data-token-id="{{ token.token_id }}" dir="ltr">{{ token.text }}</button>
             {% endfor %}
           </div>
           <p class="text-sm muted mt-3 mb-1">جملهٔ تو:</p>
-          <div class="token-answer de" data-token-answer role="status" aria-live="polite" lang="de" aria-label="جملهٔ ساخته‌شده"></div>
+          <div class="token-answer de" data-token-answer role="status" aria-live="polite" lang="de" dir="ltr" aria-label="جملهٔ ساخته‌شده"></div>
           <input type="hidden" name="token_order" value="">
           <div class="flex gap-2 mt-2">
             <button type="button" class="btn btn-ghost btn-sm" data-token-reset>از نو</button>
@@ -245,7 +270,7 @@
         <label for="answer-input" class="block text-sm font-semibold mb-1">پاسخ آلمانی:</label>
         {% if data.rendered.long_text %}
           <textarea id="answer-input" name="answer" rows="8" class="field-input de" lang="de" dir="ltr"
-                    autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus></textarea>
+                    autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea>
           {% if data.rendered.min_words %}<p class="text-xs muted mt-1">حداقل {{ data.rendered.min_words }} واژه.</p>{% endif %}
           {% if data.rendered.checklist_fa %}
             <ul class="text-xs muted mt-2 list-disc ps-5">
@@ -254,7 +279,7 @@
           {% endif %}
         {% else %}
           <input type="text" id="answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
-                 autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+                 autocomplete="off" autocapitalize="off" spellcheck="false" required>
         {% endif %}
         <div class="flex gap-1.5 mt-2" role="toolbar" aria-label="کلیدهای حروف ویژه">
           <button type="button" class="kbd-key" data-insert-char="ä" data-target="#answer-input">ä</button>

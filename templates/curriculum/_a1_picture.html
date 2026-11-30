@@ -1,0 +1,11 @@
+{% load static %}
+{% if picture == "weather" %}
+  <figure class="a1-picture">
+    <img src="{% static 'images/a1-weather.webp' %}" width="960" height="540"
+         alt="{{ picture_alt|default:'آفتاب در سمت چپ، ابر و باران در وسط، و برف در سمت راست یک شهر' }}" loading="lazy" decoding="async">
+  </figure>
+{% elif picture %}
+  <div class="a1-picture a1-scene" data-scene="{{ picture }}"
+       style="background-image: url('{% static 'images/a1-scenes.webp' %}')"
+       role="img" aria-label="{{ picture_alt }}"></div>
+{% endif %}

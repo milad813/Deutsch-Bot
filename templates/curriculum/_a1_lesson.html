@@ -1,0 +1,73 @@
+{% load fa_dates %}
+<div class="a1-page" data-nav-key="courses">
+  <nav class="breadcrumb" aria-label="مسیر صفحه">
+    <a href="{% url 'curriculum:starten_path' %}">Starten wir! A1</a>
+    <span aria-hidden="true">/</span>
+    {% if section %}<a href="{% url 'curriculum:lesson_detail' lesson.slug %}">درس {{ lesson.unit.order|fa_number }}</a>{% else %}<span>درس {{ lesson.unit.order|fa_number }}</span>{% endif %}
+  </nav>
+  <header class="a1-hero">
+    <h1>{{ lesson.title_fa }}</h1>
+    <p lang="de" dir="ltr" class="a1-de">{{ lesson.title_de }}</p>
+  </header>
+
+  <nav class="a1-tabs" aria-label="بخش‌های درس">
+    <a href="{% url 'curriculum:a1_section' lesson.slug 'vocabulary' %}" {% if section == "vocabulary" %}aria-current="page"{% endif %}>
+      <strong>واژگان</strong><span>{{ lesson.study.words|fa_number }} واژه</span>
+    </a>
+    <a href="{% url 'curriculum:a1_section' lesson.slug 'grammar' %}" {% if section == "grammar" %}aria-current="page"{% endif %}>
+      <strong>گرامر</strong><span>{{ lesson.study.grammar_done|fa_number }} از {{ lesson.study.topics|fa_number }} موضوع کامل</span>
+    </a>
+  </nav>
+
+  {% if section == "vocabulary" %}
+    <section class="card" aria-labelledby="a1-vocab-heading">
+      <div class="section-heading">
+        <div><h2 id="a1-vocab-heading">مسیر یادگیری واژگان</h2><p class="muted">واژه‌ها را در جمله بشنو و در چند دور، به ۶ سؤال برای هر واژه جواب بده.</p></div>
+      </div>
+      {% if path.total %}
+        <div class="a1-route-progress">
+          <p><label for="a1-vocab-progress"><strong>{{ path.covered|fa_number }} از {{ path.total|fa_number }} واژه تمرین‌شده</strong></label></p>
+          <progress id="a1-vocab-progress" value="{{ path.covered }}" max="{{ path.total }}"></progress>
+          {% if path.current <= path.steps %}<p class="muted">نوبت {{ path.current|fa_number }} از {{ path.steps|fa_number }}</p>{% endif %}
+        </div>
+        {% if lesson.unit.order > 1 %}<p class="muted">هر نوبت با چند سؤال از واژگان و گرامر درس‌های قبلی شروع می‌شود.</p>{% endif %}
+        <form method="post" action="{% url 'curriculum:a1_study_start' lesson.slug 'vocab-path' 'continue' %}" data-ajax-form data-api="{% url 'api:a1_study_start' lesson.slug 'vocab-path' 'continue' %}" class="a1-route-action">{% csrf_token %}
+          <button class="btn btn-primary" type="submit">{% if path.running %}ادامه از همان‌جا{% elif path.recapped %}تکرار جمع‌بندی واژگان{% elif path.part == "recap" %}شروع جمع‌بندی واژگان{% elif path.covered %}ادامهٔ مسیر یادگیری{% else %}شروع مسیر یادگیری{% endif %}</button>
+        </form>
+      {% else %}
+        <p class="muted">واژه‌نامهٔ این درس در دسترس نیست.</p>
+      {% endif %}
+      <div class="progress-links-row">
+        <a class="btn btn-secondary" href="{% url 'curriculum:a1_word_list' lesson.slug %}">واژه‌نامهٔ درس</a>
+        {% if quiz.ready %}
+          <form method="post" action="{% url 'curriculum:a1_quiz_start' lesson.slug %}" data-ajax-form data-api="{% url 'api:a1_quiz_start' lesson.slug %}">{% csrf_token %}
+            <button class="btn btn-secondary" type="submit">{% if quiz.running %}ادامهٔ آزمون{% else %}آزمون واژگان{% endif %}</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if lesson.study.tested %}<p class="muted">{{ lesson.study.tested|fa_number }} از {{ lesson.study.words|fa_number }} واژه در آزمون سنجیده شده است.</p>{% endif %}
+    </section>
+  {% elif section == "grammar" %}
+    <section class="card" aria-labelledby="a1-grammar-heading">
+      <h2 id="a1-grammar-heading">موضوع‌های گرامر</h2>
+      <ul class="a1-unit-list">
+        {% for row in topics %}
+          <li>
+            <div><strong>{{ forloop.counter|fa_number }}. {{ row.topic.title }}</strong>
+              <p class="muted">{{ row.main_count|fa_number }} تمرین اصلی · {{ row.extra_count|fa_number }} تمرین بیشتر{% if row.done %} · تمرین اصلی انجام شد{% endif %}</p></div>
+            <div class="progress-links-row">
+              <form method="post" action="{% url 'curriculum:a1_study_start' lesson.slug 'grammar' row.topic.key %}" data-ajax-form data-api="{% url 'api:a1_study_start' lesson.slug 'grammar' row.topic.key %}">{% csrf_token %}
+                <button class="btn btn-primary" type="submit">{{ row.label }}</button>
+              </form>
+              <form method="post" action="{% url 'curriculum:a1_study_start' lesson.slug 'grammar-extra' row.topic.key %}" data-ajax-form data-api="{% url 'api:a1_study_start' lesson.slug 'grammar-extra' row.topic.key %}">{% csrf_token %}
+                <button class="btn btn-secondary" type="submit">{% if row.extra_running %}ادامهٔ تمرین{% else %}تمرین بیشتر{% endif %}</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if has_archive %}<a class="text-link" href="{% url 'curriculum:lesson_detail' lesson.slug %}?archive=1">آرشیو این درس</a>{% endif %}
+</div>

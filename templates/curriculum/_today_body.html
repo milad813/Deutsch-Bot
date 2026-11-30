@@ -3,11 +3,38 @@
   <header class="page-header">
     <div>
       <h1>سلام، {{ user.display_name|default:user.username }}</h1>
-      <p class="muted">برنامهٔ یادگیری آلمانی برای امشب</p>
+      <p class="muted">برنامهٔ یادگیری آلمانی برای {% if a1_today %}امروز{% else %}امشب{% endif %}</p>
     </div>
     <time class="page-date" datetime="{{ today_date|date:'Y-m-d' }}">{% include "partials/icon.html" with name="calendar" size=18 %}{{ today_date|fa_date }}</time>
   </header>
 
+  {% if reminder %}
+    <section class="card page-section" role="status">
+      <p class="eyebrow">یادآور امروز</p>
+      <p class="font-semibold">{{ reminder.body_fa }}</p>
+      <a class="btn btn-secondary btn-sm mt-2" href="{{ reminder.url }}">ادامه بده</a>
+    </section>
+  {% endif %}
+
+  {% if a1_today %}
+    <div class="dashboard-grid a1-today">
+      <section class="card a1-review" aria-labelledby="today-course-title">
+        <div>
+          <p class="eyebrow">Starten wir! A1</p>
+          <h2 id="today-course-title">{% if a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ A1 را کامل کردی{% endif %}</h2>
+        </div>
+        <div class="progress-links-row">
+          {% if a1_today.session %}
+            <a class="btn btn-primary" href="{% url 'learning:runner' a1_today.session.pk %}">ادامهٔ جلسه</a>
+          {% elif a1_today.lesson %}
+            <a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
+          {% endif %}
+          <a class="btn btn-secondary" href="{% url 'curriculum:starten_path' %}">نقشهٔ دوره</a>
+        </div>
+      </section>
+      {% include "curriculum/_a1_review.html" with review=a1_today.review %}
+    </div>
+  {% else %}
   <div class="dashboard-grid">
     <section class="hero-action study-hero" aria-labelledby="today-primary-title">
       <div class="study-hero-copy">
@@ -40,7 +67,7 @@
           {% if next_night.title_de %}<p class="study-hero-translation"><bdi lang="de">{{ next_night.title_de }}</bdi></p>{% endif %}
           {% if next_night.goal_fa or next_night.focus_fa %}<p class="study-hero-description">{{ next_night.goal_fa|default:next_night.focus_fa }}</p>{% endif %}
           <div class="study-hero-actions">
-            <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night_number %}">
+            <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night_number %}" data-ajax-form data-api="{% url 'api:archive_night' next_night.lesson.slug next_night.night_number %}">
               {% csrf_token %}
               <button type="submit" class="btn btn-primary">{% include "partials/icon.html" with name="play" size=20 %}شروع شب {{ next_night.night_number|fa_number }}</button>
             </form>
@@ -89,6 +116,8 @@
       <a class="btn btn-secondary dashboard-path-link" href="{% url 'curriculum:starten_path' %}">نقشهٔ کامل A1 {% include "partials/icon.html" with name="arrow-left" size=18 %}</a>
     </section>
   </div>
+
+  {% endif %}
 
   <section class="dashboard-section" aria-labelledby="today-status-title">
     <h2 id="today-status-title">وضعیت تمرین</h2>

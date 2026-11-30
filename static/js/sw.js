@@ -1,15 +1,16 @@
 /* Cache only the public app shell. Study pages, answers and private media
    always go through normal, authenticated requests to the origin. */
-const CACHE = "deutsch-shell-v5";
+const CACHE = "deutsch-shell-v10";
 const OFFLINE = "/static/offline.html";
 const SHELL = [
   "/static/css/redesign.css",
   "/static/css/app.min.css",
   "/static/css/learning-v2.css",
-  "/static/css/study-ui.css",
-  "/static/js/app.js?v=5",
+  "/static/css/study-ui.css?v=8",
+  "/static/js/app.js?v=8",
   "/static/js/speaking-recorder.js",
   "/static/js/install.js",
+  "/static/js/push.js",
   "/static/fonts/Vazirmatn-Variable.woff2",
   "/static/icons/ui.svg",
   "/static/images/berlin-tram.webp",
@@ -47,4 +48,28 @@ self.addEventListener("fetch", (event) => {
       return (await cache.match(request)) || Response.error();
     }));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  event.waitUntil(self.registration.showNotification(data.title || "دویچ‌بات", {
+    body: data.body || "",
+    tag: "deutsch-reminder",
+    data: { url: data.url || "/today/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/today/";
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const client of list) {
+      if ("focus" in client) {
+        if ("navigate" in client) client.navigate(url);
+        return client.focus();
+      }
+    }
+    return clients.openWindow(url);
+  }));
 });

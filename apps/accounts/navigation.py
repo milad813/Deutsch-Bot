@@ -6,6 +6,8 @@ _APP_MAP = {
     ("curriculum", "starten_path"): "courses",
     ("curriculum", "lesson_detail"): "courses",
     ("curriculum", "lesson_start"): "courses",
+    ("curriculum", "a1_section"): "courses",
+    ("curriculum", "a1_word_list"): "courses",
     ("curriculum", "progress"): "progress",
     ("curriculum", "weekly_report"): "progress",
     ("curriculum", "monthly_report"): "progress",

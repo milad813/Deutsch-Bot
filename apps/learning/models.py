@@ -19,6 +19,8 @@ class SessionMode(models.TextChoices):
     LESSON = "lesson", "درس"
     REVIEW = "review", "مرور"
     REMEDIATION = "remediation", "ترمیم خطا"
+    PRACTICE = "practice", "تمرین بیشتر"
+    A1_COURSE = "a1_course", "دورهٔ A1"
 
 
 class SessionState(models.TextChoices):
@@ -80,6 +82,8 @@ class LearningSession(models.Model):
     mode = models.CharField(max_length=16, choices=SessionMode.choices, default=SessionMode.LESSON)
     night_number = models.PositiveSmallIntegerField(null=True, blank=True, help_text="شمارهٔ شب Starten-Wir داخل همین Lektion")
     state = models.CharField(max_length=16, choices=SessionState.choices, default=SessionState.PLANNED)
+    study_key = models.CharField(max_length=180, blank=True)
+    study_title = models.CharField(max_length=200, blank=True)
     time_budget_minutes = models.PositiveIntegerField(default=15)
     state_version = models.PositiveIntegerField(default=1)
     current_activity = models.ForeignKey(
@@ -99,6 +103,11 @@ class LearningSession(models.Model):
             models.Index(fields=["user", "mode", "state"]),
         ]
         constraints = [
+            models.UniqueConstraint(
+                fields=["user", "study_key"],
+                condition=models.Q(mode="a1_course", state__in=["active", "paused"]),
+                name="unique_open_a1_study_key",
+            ),
             # At most one open session per user per lesson / flow mode: two
             # concurrent POSTs cannot create parallel sessions (the service
             # still needs the IntegrityError → re-fetch dance for the
@@ -112,6 +121,11 @@ class LearningSession(models.Model):
                 fields=["user"],
                 condition=models.Q(mode__in=["review", "remediation"], state__in=["active", "paused"]),
                 name="unique_open_flow_session_per_user",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "lesson", "night_number"],
+                condition=models.Q(mode="practice", state__in=["active", "paused"]),
+                name="unique_open_extra_practice_per_night",
             ),
         ]
 
@@ -267,6 +281,69 @@ class ActivityEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id} · {self.event_type}"
+
+
+class ExamRun(models.Model):
+    """A timed mini-mock exam run attached to one review session (Goethe-style)."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "فعال"
+        SUBMITTED = "submitted", "ارسال‌شده"
+        EXPIRED = "expired", "پایان‌یافتهٔ زمانی"
+        ABANDONED = "abandoned", "رهاشده"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.OneToOneField(LearningSession, on_delete=models.CASCADE, related_name="exam_run")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="exam_runs")
+    blueprint_key = models.CharField(max_length=64, default="a1-mini-mock-v1")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    started_at = models.DateTimeField()
+    deadline_at = models.DateTimeField()
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    total_points = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    pass_points = models.PositiveSmallIntegerField(default=60)
+    passed = models.BooleanField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "status"])]
+
+    def __str__(self) -> str:
+        return f"exam {self.id} ({self.status})"
+
+
+class ExamSection(models.Model):
+    """One timed section of an exam run; absolute deadlines, never paused."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "فعال"
+        SUBMITTED = "submitted", "ارسال‌شده"
+        EXPIRED = "expired", "پایان‌یافتهٔ زمانی"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = models.ForeignKey(ExamRun, on_delete=models.CASCADE, related_name="sections")
+    key = models.CharField(max_length=16)
+    order = models.PositiveSmallIntegerField()
+    points_max = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    starts_at = models.DateTimeField()
+    deadline_at = models.DateTimeField()
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    item_count = models.PositiveSmallIntegerField(default=0)
+    correct_count = models.PositiveSmallIntegerField(default=0)
+    points_earned = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["run", "order"]
+        constraints = [
+            models.UniqueConstraint(fields=["run", "key"], name="unique_exam_section_key_per_run"),
+            models.UniqueConstraint(fields=["run", "order"], name="unique_exam_section_order_per_run"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.run_id} · {self.key}"
 
 
 class GoetheSampleResult(models.Model):

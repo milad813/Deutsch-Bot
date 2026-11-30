@@ -11,6 +11,9 @@ from django.utils import timezone
 from apps.learning.metrics import (
     activity_dates,
     accuracy,
+    best_streak,
+    calendar_weeks,
+    monthly_totals,
     result_breakdown,
     retention,
     seen_words,
@@ -90,6 +93,15 @@ def completed_lesson_ids(user):
     return completed
 
 
+def today_status(user):
+    return {
+        "due_count": review_services.due_cards(user).count(),
+        "open_mistakes": mistake_services.active_errors(user).count(),
+        "streak": streak(user),
+        "today_date": timezone.localdate(),
+    }
+
+
 def today_data(user):
     active_session = (
         LearningSession.objects.filter(user=user, state__in=[SessionState.ACTIVE, SessionState.PAUSED])
@@ -113,7 +125,7 @@ def today_data(user):
     if starten_lessons:
         rows = (
             LearningSession.objects.filter(
-                user=user, lesson__in=starten_lessons, night_number__isnull=False
+                user=user, lesson__in=starten_lessons, night_number__isnull=False, mode=SessionMode.LESSON,
             )
             .order_by("created_at")
             .values_list("lesson_id", "night_number", "state")
@@ -210,6 +222,9 @@ def today_data(user):
 def progress_data(user):
     return {
         "streak": streak(user),
+        "best_streak": best_streak(user),
+        "calendar_weeks": calendar_weeks(user),
+        "monthly_totals": monthly_totals(user),
         "seen_words": seen_words(user),
         "accuracy": accuracy(user),
         "breakdown": result_breakdown(user),
@@ -323,7 +338,26 @@ def starten_exam_available(user, *, through_unit=None):
     scheduled = list(LessonNight.objects.filter(lesson__in=lessons).values_list("lesson_id", "number"))
     completed = completed_nights(user)
     expected = 20 if through_unit == 4 else 60
-    return len(scheduled) >= expected and all(number in completed.get(lesson_id, ()) for lesson_id, number in scheduled)
+    if len(scheduled) >= expected and all(number in completed.get(lesson_id, ()) for lesson_id, number in scheduled):
+        return True
+    from apps.learning.a1_course import progress
+
+    completed_units = {lesson.unit.order for lesson in progress(user, list(lessons.select_related("unit")))
+                       if lesson.study["done"]}
+    return set(range(1, (through_unit or 12) + 1)) <= completed_units
+
+
+def starten_archive_unlocks(user, lessons):
+    by_id = {lesson.pk: lesson.unit.order for lesson in lessons}
+    nights = list(LessonNight.objects.filter(lesson_id__in=by_id).order_by().values_list("lesson_id", "number"))
+    first_four = [(pk, number) for pk, number in nights if by_id[pk] <= 4]
+    if len(first_four) < 20 and len(nights) < 60:
+        return {"first_four_complete": False, "a1_complete": False}
+    completed = completed_nights(user)
+    return {
+        "first_four_complete": len(first_four) >= 20 and all(n in completed.get(pk, ()) for pk, n in first_four),
+        "a1_complete": len(nights) >= 60 and all(n in completed.get(pk, ()) for pk, n in nights),
+    }
 
 
 def starten_path_data(user):
@@ -336,7 +370,7 @@ def starten_path_data(user):
     )
     rows = (
         LearningSession.objects.filter(
-            user=user, lesson__in=lessons, night_number__isnull=False
+            user=user, lesson__in=lessons, night_number__isnull=False, mode=SessionMode.LESSON,
         )
         .order_by("created_at")
         .values_list("lesson_id", "night_number", "state")
@@ -352,11 +386,13 @@ def starten_path_data(user):
     completed_nights = 0
     first_four_total = 0
     first_four_completed = 0
+    estimates = []
     next_night = None
     for lesson in lessons:
         lesson.night_rows = []
         lesson.next_night = None
         for night in lesson.nights.all():
+            estimates.append(night.estimated_minutes)
             state = states.get((lesson.id, night.number), "")
             night.progress_state = state
             night.progress_label = _NIGHT_STATE_LABELS.get(state, "شروع‌نشده")
@@ -382,6 +418,8 @@ def starten_path_data(user):
     return {
         "lessons": lessons,
         "total_nights": total_nights,
+        "core_min_minutes": min(estimates, default=20),
+        "core_max_minutes": max(estimates, default=25),
         "completed_nights": completed_nights,
         "completion_percent": round(100 * completed_nights / total_nights) if total_nights else 0,
         "next_night": next_night,
@@ -420,6 +458,7 @@ def _last_a1_exam(user):
             "correct": correct,
             "percent": round(100 * correct / tested) if tested else None,
             "completed_at": activity.session.completed_at,
+            "run_id": (summary.get("exam") or {}).get("run_id", ""),
         }
     return None
 
@@ -546,8 +585,13 @@ def course_tree_data(user):
     return {"courses": courses, "completed_lesson_ids": completed}
 
 
-def lesson_detail_data(user, slug):
-    lesson = Lesson.objects.select_related("unit", "unit__course").filter(slug=slug, status=ContentStatus.PUBLISHED).first()
+def published_lesson(slug):
+    return Lesson.objects.select_related("unit", "unit__course").filter(slug=slug, status=ContentStatus.PUBLISHED).first()
+
+
+def lesson_detail_data(user, slug, *, lesson=None):
+    if lesson is None:
+        lesson = published_lesson(slug)
     if lesson is None:
         return None
     objectives = [lo.objective for lo in lesson.lesson_objectives.select_related("objective").order_by("order")]
@@ -563,13 +607,18 @@ def lesson_detail_data(user, slug):
     learn = [link for link in exercises if link.stage == "learn"]
     assessment = [link for link in exercises if link.stage == "assessment"]
     existing_session = LearningSession.objects.filter(
-        user=user, lesson=lesson, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
+        user=user, lesson=lesson, mode=SessionMode.LESSON, state__in=[SessionState.ACTIVE, SessionState.PAUSED]
     ).first()
     nights = list(lesson.nights.all())
     done = completed_nights(user).get(lesson.id, ()) if nights else ()
+    extra_ready = set(SessionActivity.objects.filter(
+        session__user=user, session__lesson=lesson, session__mode=SessionMode.LESSON,
+        kind=ActivityKind.TEACH_CARD, state="completed", payload__has_key="extra_practice",
+    ).values_list("session__night_number", flat=True)) if nights else set()
     for night in nights:
         night.is_done = night.number in done
         night.is_active = bool(existing_session and existing_session.night_number == night.number)
+        night.practice_ready = night.number in extra_ready
     return {
         "lesson": lesson,
         "nights": nights,

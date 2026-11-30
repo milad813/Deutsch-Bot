@@ -1,0 +1,387 @@
+"""Lektion 12 — Beruf und Leben (KB S.133–145): jobs, daily routine, sollen, invitations."""
+
+G1 = {
+    "title_fa": "شغل رویایی — Was ist dein Traumjob?",
+    "title_de": "Mein Traumjob",
+    "situation_fa": "در کلاس، هر کس شغل رویایی‌اش را می‌گوید: یکی خبرنگار می‌شود، یکی خلبان، یکی خانه‌دار و یکی بازیگر. می‌گویند چه چیزی در شغل برایشان مهم است.",
+    "body_fa": "برای معرفی شغل از als استفاده می‌کنیم: Ich arbeite als Journalist. / Sie arbeitet als Pilotin. شغل زنانه با -in ساخته می‌شود. فعل‌های مهم: zusammenarbeiten (همکاری کردن)، verdienen (درآمد داشتن)، der Arbeitsplatz (محل کار)، die Arbeitszeit (ساعت کاری)، der Traumjob (شغل رویایی).",
+    "sections": [
+        {
+            "title_fa": "als + شغل",
+            "body_fa": "Ich arbeite als Programmierer. / Sie arbeitet als Schauspielerin. / Er arbeitet als Fitnesstrainer. پس از als آرتیکل نمی‌آید.",
+        },
+        {
+            "title_fa": "ویژگی‌های شغل",
+            "body_fa": "glücklich (خوشحال)، spannend (هیجان‌انگیز)، stressig (پراسترس)، sicher (امن)، nützlich (مفید)، kreativ (خلاق). مثال: Die Arbeit ist spannend, aber stressig.",
+        },
+        {
+            "title_fa": "محل کار",
+            "body_fa": "die Werkstatt، das Yogastudio، die Forschungsstation، der Arbeitsplatz، die Arbeitszeit. مثال: Ich arbeite in einer Werkstatt. / Meine Arbeitszeit ist von neun bis fünf.",
+        },
+    ],
+    "table": {
+        "headers": ["مذکر", "مؤنث", "معنی"],
+        "rows": [
+            ["der Journalist", "die Journalistin", "خبرنگار"],
+            ["der Pilot", "die Pilotin", "خلبان"],
+            ["der Schauspieler", "die Schauspielerin", "بازیگر"],
+            ["der Hausmann", "die Hausfrau", "خانه‌دار"],
+            ["der Programmierer", "die Programmiererin", "برنامه‌نویس"],
+            ["der Fitnesstrainer", "die Fitnesstrainerin", "مربی ورزش"],
+        ],
+        "note_fa": "شغل زنانه با -in ساخته می‌شود.",
+    },
+    "examples": [
+        ("Ich arbeite als Journalist.", "من به‌عنوان خبرنگار کار می‌کنم."),
+        ("Sie arbeitet als Pilotin bei einer Firma.", "او به‌عنوان خلبان در یک شرکت کار می‌کند."),
+        ("Mein Traumjob ist Programmierer.", "شغل رویایی من برنامه‌نویس است."),
+        ("Wir arbeiten zusammen und verdienen gut.", "ما با هم کار می‌کنیم و درآمد خوبی داریم."),
+        ("Die Arbeit ist spannend, aber stressig.", "کار هیجان‌انگیز است، ولی پراسترس."),
+        ("Meine Arbeitszeit ist von neun bis fünf.", "ساعت کاری من از نه تا پنج است."),
+        ("Er ist Hausmann und arbeitet zu Hause.", "او خانه‌دار است و در خانه کار می‌کند."),
+    ],
+    "pitfalls": [
+        ("Ich arbeite als ein Journalist.", "Ich arbeite als Journalist.", "بعد از als آرتیکل نمی‌آید."),
+        ("Sie ist Pilotin von Beruf.", "Sie ist Pilotin von Beruf. (درست است)", "برای شغل زنانه -in را نگه دار."),
+        ("Ich verdiene gut Geld.", "Ich verdiene gut.", "verdienen بدون Geld در این الگو کافی است."),
+    ],
+    "worked": {
+        "task_fa": "بگو به‌عنوان برنامه‌نویس کار می‌کنی.",
+        "de": "Ich arbeite als Programmierer.",
+        "why_fa": "als + شغل بدون آرتیکل.",
+    },
+    "tip_fa": "شغل رویایی‌ات را با سه ویژگی توصیف کن.",
+    "common_error_fa": "بعد از als آرتیکل نگذار.",
+    "words": [
+        ("der Journalist", "خبرنگار", "core"),
+        ("die Journalistin", "خبرنگار (زن)", "core"),
+        ("der Pilot", "خلبان", "core"),
+        ("die Pilotin", "خلبان (زن)", "core"),
+        ("der Hausmann", "خانه‌دار (مرد)", "core"),
+        ("die Hausfrau", "خانه‌دار (زن)", "core"),
+        ("der Schauspieler", "بازیگر", "core"),
+        ("die Schauspielerin", "بازیگر (زن)", "core"),
+        ("zusammenarbeiten", "همکاری کردن", "core"),
+        ("verdienen", "درآمد داشتن", "core"),
+        ("der Arbeitsplatz", "محل کار", "recognition"),
+        ("die Arbeitszeit", "ساعت کاری", "recognition"),
+        ("der Traumjob", "شغل رویایی", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich arbeite als Journalist.", "به‌عنوان خبرنگار کار می‌کنم.", ("خبرنگار هستم.", "خبرنگار می‌شوم."), "als + شغل."),
+        "word": ("der Journalist", "خبرنگار", ("خلبان", "بازیگر"), "der Journalist یعنی خبرنگار."),
+        "choice": ("Sie arbeitet als ___.", "Pilotin", ("Pilot", "Pilotin sein"), "شغل زنانه با -in."),
+        "build": ("Mein Traumjob ist Programmierer.", "شغل رویایی من برنامه‌نویس است.", "Traumjob tanpa آرتیکل."),
+        "build2": ("Die Arbeit ist spannend.", "کار هیجان‌انگیز است.", "صفت بعد از ist."),
+        "fix": ("Ich arbeite als ein Journalist.", "Ich arbeite als Journalist.", ("Ich arbeite als einen Journalist.", "Ich arbeite als der Journalist."), "بعد از als آرتیکل نمی‌آید."),
+        "word2": ("درآمد داشتن", "verdienen", ("zusammenarbeiten", "arbeiten"), "verdienen یعنی درآمد داشتن."),
+        "recall": ("جمله را کامل کن: «به‌عنوان خلبان کار می‌کنم.»", "Ich arbeite als ___.", ("Pilot",), "als Pilot."),
+        "extra_build": ("Wir arbeiten zusammen.", "ما با هم کار می‌کنیم.", "zusammenarbeiten."),
+        "transfer": ("Meine Arbeitszeit ist von neun bis fünf.", "ساعت کاری من از نه تا پنج است.", "die Arbeitszeit."),
+    },
+    "tts": ("Ich arbeite als Programmierer. Die Arbeit ist spannend, aber stressig.", "شغل گوینده چیست و کارش چگونه است؟", "برنامه‌نویس؛ هیجان‌انگیز و پراسترس", ("خبرنگار؛ آرام و امن", "خلبان؛ ساده و راحت"), "als Programmierer، spannend و stressig."),
+}
+
+G2 = {
+    "title_fa": "روال روزانه و گذشته — vor، nach، hatte",
+    "title_de": "Vor der Arbeit, nach dem Essen",
+    "situation_fa": "مینا روال روزش را تعریف می‌کند: قبل از کار صبحانه می‌خورد، بعد از کار ناهار، عصر درس می‌خواند و شب شام می‌خورد. دیروز وقت کافی داشت.",
+    "body_fa": "برای گفتن «قبل از» و «بعد از» از vor و nach + Dativ استفاده می‌کنیم: vor der Arbeit، nach dem Essen. گذشتهٔ haben (hatte) برای داشتن در گذشته: Ich hatte gestern Zeit. / Wir hatten keine Zeit. ترتیب جمله: Vor der Arbeit frühstücke ich. / Nach dem Essen gehe ich zur Arbeit.",
+    "sections": [
+        {
+            "title_fa": "vor و nach + Dativ",
+            "body_fa": "vor der Arbeit، vor dem Frühstück، nach dem Mittagessen، nach der Arbeit. اسم بعد از vor/nach در Dativ است: der → dem، die → der.",
+        },
+        {
+            "title_fa": "hatte — گذشتهٔ haben",
+            "body_fa": "ich hatte، du hattest، er hatte، wir hatten، ihr hattet، sie hatten. مثال: Ich hatte gestern Zeit. / Wir hatten viel Arbeit.",
+        },
+        {
+            "title_fa": "وعده‌ها و کارها",
+            "body_fa": "das Mittagessen (ناهار)، das Abendessen (شام)، die Hausaufgabe (تکلیف). مثال: Nach dem Mittagessen mache ich die Hausaufgabe. / Vor dem Abendessen arbeite ich.",
+        },
+    ],
+    "table": {
+        "headers": ["زمان", "با vor/nach", "مثال"],
+        "rows": [
+            ["die Arbeit", "vor der Arbeit", "Vor der Arbeit frühstücke ich."],
+            ["das Frühstück", "vor dem Frühstück", "Vor dem Frühstück jogge ich."],
+            ["das Mittagessen", "nach dem Mittagessen", "Nach dem Mittagessen lerne ich."],
+            ["die Hausaufgabe", "nach der Hausaufgabe", "Nach der Hausaufgabe spiele ich."],
+        ],
+        "note_fa": "vor/nach همیشه Dativ می‌گیرند.",
+    },
+    "examples": [
+        ("Vor der Arbeit frühstücke ich.", "قبل از کار صبحانه می‌خورم."),
+        ("Nach dem Mittagessen mache ich die Hausaufgabe.", "بعد از ناهار تکلیف را انجام می‌دهم."),
+        ("Ich hatte gestern keine Zeit.", "دیروز وقت نداشتم."),
+        ("Wir hatten viel Arbeit.", "ما کار زیادی داشتیم."),
+        ("Vor dem Abendessen arbeite ich.", "قبل از شام کار می‌کنم."),
+        ("Nach der Arbeit gehe ich nach Hause.", "بعد از کار به خانه می‌روم."),
+        ("Das Abendessen ist um sieben.", "شام ساعت هفت است."),
+    ],
+    "pitfalls": [
+        ("Vor die Arbeit frühstücke ich.", "Vor der Arbeit frühstücke ich.", "vor + Dativ: der."),
+        ("Nach dem Arbeit gehe ich nach Hause.", "Nach der Arbeit gehe ich nach Hause.", "Arbeit مؤنث؛ nach der."),
+        ("Ich habe gestern Zeit hatte.", "Ich hatte gestern Zeit.", "hatte خودش فعل گذشته است."),
+    ],
+    "worked": {
+        "task_fa": "بگو بعد از ناهار تکلیف می‌کنی.",
+        "de": "Nach dem Mittagessen mache ich die Hausaufgabe.",
+        "why_fa": "nach + Dativ: nach dem Mittagessen.",
+    },
+    "tip_fa": "روال صبح و شب خودت را با vor/nach بگو.",
+    "common_error_fa": "vor و nach همیشه Dativ می‌گیرند.",
+    "words": [
+        ("vor", "پیش از", "core"),
+        ("nach", "بعد از", "core"),
+        ("das Mittagessen", "ناهار", "core"),
+        ("das Abendessen", "شام", "core"),
+        ("die Hausaufgabe", "تکلیف", "core"),
+        ("die Werkstatt", "کارگاه", "core"),
+        ("das Yogastudio", "استودیوی یوگا", "core"),
+        ("der Kunde", "مشتری", "core"),
+        ("das Problem", "مشکل", "core"),
+        ("glücklich", "خوشحال", "recognition"),
+    ],
+    "practice": {
+        "match": ("Nach dem Mittagessen mache ich die Hausaufgabe.", "بعد از ناهار تکلیف می‌کنم.", ("قبل از ناهار تکلیف می‌کنم.", "بعد از شام کار می‌کنم."), "nach dem Mittagessen."),
+        "word": ("vor", "پیش از", ("بعد از", "در"), "vor یعنی پیش از."),
+        "choice": ("Nach ___ Arbeit gehe ich nach Hause.", "der", ("dem", "den"), "Arbeit مؤنث؛ Dativ der."),
+        "build": ("Ich hatte gestern keine Zeit.", "دیروز وقت نداشتم.", "hatte گذشتهٔ haben."),
+        "build2": ("Vor dem Abendessen arbeite ich.", "قبل از شام کار می‌کنم.", "vor + Dativ."),
+        "fix": ("Nach dem Arbeit gehe ich nach Hause.", "Nach der Arbeit gehe ich nach Hause.", ("Nach die Arbeit gehe ich nach Hause.", "Nach den Arbeit gehe ich nach Hause."), "Arbeit مؤنث؛ der."),
+        "word2": ("ناهار", "das Mittagessen", ("das Abendessen", "die Hausaufgabe"), "das Mittagessen یعنی ناهار."),
+        "recall": ("جمله را کامل کن: «دیروز وقت داشتم.»", "Ich ___ gestern Zeit.", ("hatte",), "hatte گذشتهٔ haben."),
+        "extra_build": ("Wir hatten viel Arbeit.", "ما کار زیادی داشتیم.", "hatten گذشتهٔ haben."),
+        "transfer": ("Vor der Arbeit frühstücke ich.", "قبل از کار صبحانه می‌خورم.", "vor der Arbeit."),
+    },
+    "tts": ("Vor der Arbeit frühstücke ich. Nach dem Mittagessen mache ich die Hausaufgabe. Gestern hatte ich keine Zeit.", "روال روز و دیروز چگونه بود؟", "صبحانه قبل از کار، تکلیف بعد از ناهار، دیروز وقت نداشت", ("کار قبل از صبحانه، تکلیف قبل از ناهار", "دیروز وقت داشت"), "vor der Arbeit، nach dem Mittagessen، hatte."),
+}
+
+G3 = {
+    "title_fa": "توصیه و نقل قول — sollen",
+    "title_de": "Du sollst mehr trinken.",
+    "situation_fa": "مینا از پزشکش توصیه گرفته است: باید بیشتر آب بنوشد و کمتر کار کند. او این توصیه را برای دوستش تعریف می‌کند.",
+    "body_fa": "فعل sollen برای توصیه و انتقال حرف دیگران به کار می‌رود: Du sollst mehr trinken. / Ich soll mehr Pausen machen. صرف: ich soll، du sollst، er soll، wir sollen، ihr sollt، sie sollen. فعل اصلی در پایان جمله می‌آید. der Tipp = توصیه؛ der Doktor sagt … = دکتر می‌گوید …",
+    "sections": [
+        {
+            "title_fa": "sollen",
+            "body_fa": "Du sollst mehr schlafen. / Sie soll zum Arzt gehen. / Wir sollen früher anfangen. فعل اصلی مصدر و در پایان است.",
+        },
+        {
+            "title_fa": "نقل قول توصیه",
+            "body_fa": "Der Arzt sagt: «Trinken Sie mehr!» → Der Arzt sagt, ich soll mehr trinken. / Mein Chef sagt, ich soll früher kommen.",
+        },
+        {
+            "title_fa": "کار و برنامه",
+            "body_fa": "planen (برنامه‌ریزی کردن)، verstehen (فهمیدن)، international (بین‌المللی)، jährlich (سالانه)، die Muttersprache (زبان مادری)، die Welt (جهان). مثال: Ich plane eine Reise. / Deutsch ist nicht meine Muttersprache.",
+        },
+    ],
+    "table": {
+        "headers": ["ضمیر", "sollen", "مثال"],
+        "rows": [
+            ["ich", "soll", "Ich soll mehr trinken."],
+            ["du", "sollst", "Du sollst schlafen."],
+            ["er / sie", "soll", "Sie soll kommen."],
+            ["wir", "sollen", "Wir sollen lernen."],
+            ["ihr", "sollt", "Ihr sollt warten."],
+            ["sie / Sie", "sollen", "Sie sollen gehen."],
+        ],
+        "note_fa": "sollen + مصدر در پایان.",
+    },
+    "examples": [
+        ("Du sollst mehr trinken.", "باید بیشتر بنوشی. (توصیه)"),
+        ("Der Arzt sagt, ich soll mehr schlafen.", "پزشک می‌گوید باید بیشتر بخوابم."),
+        ("Ich soll weniger arbeiten.", "باید کمتر کار کنم. (توصیه)"),
+        ("Der Tipp ist gut: Ich soll mehr Pausen machen.", "توصیه خوب است: باید بیشتر استراحت کنم."),
+        ("Deutsch ist nicht meine Muttersprache.", "آلمانی زبان مادری من نیست."),
+        ("Ich verstehe den Text und plane die Reise.", "متن را می‌فهمم و سفر را برنامه‌ریزی می‌کنم."),
+        ("Das ist ein internationales Programm.", "این یک برنامهٔ بین‌المللی است."),
+    ],
+    "pitfalls": [
+        ("Ich solle mehr trinken.", "Ich soll mehr trinken.", "sollen با ich به soll تبدیل می‌شود."),
+        ("Du sollst trinkst mehr.", "Du sollst mehr trinken.", "بعد از sollen مصدر."),
+        ("Der Arzt sagt, ich soll mehr trinken? (نقل قول)", "Der Arzt sagt, ich soll mehr trinken.", "در نقل قول، sollen توصیه را منتقل می‌کند."),
+    ],
+    "worked": {
+        "task_fa": "توصیهٔ پزشک را منتقل کن: باید بیشتر بخوابی.",
+        "de": "Der Arzt sagt, ich soll mehr schlafen.",
+        "why_fa": "sollen توصیه را منتقل می‌کند و مصدر در پایان است.",
+    },
+    "tip_fa": "سه توصیه به دوستت بده و یکی را از زبان پزشک نقل کن.",
+    "common_error_fa": "بعد از sollen فعل را صرف نکن.",
+    "words": [
+        ("sollen", "باید (توصیه)", "core"),
+        ("der Tipp", "توصیه", "core"),
+        ("der Doktor", "دکتر", "core"),
+        ("die Information", "اطلاعات", "core"),
+        ("verstehen", "فهمیدن", "core"),
+        ("planen", "برنامه‌ریزی کردن", "core"),
+        ("international", "بین‌المللی", "core"),
+        ("jährlich", "سالانه", "core"),
+        ("die Muttersprache", "زبان مادری", "recognition"),
+        ("die Welt", "جهان", "recognition"),
+    ],
+    "practice": {
+        "match": ("Der Arzt sagt, ich soll mehr schlafen.", "پزشک می‌گوید باید بیشتر بخوابم.", ("پزشک می‌گوید خوابم می‌آید.", "من بیشتر می‌خوابم."), "sollen توصیه را منتقل می‌کند."),
+        "word": ("die Information", "اطلاعات", ("توصیه", "جهان"), "die Information یعنی اطلاعات."),
+        "choice": ("Du ___ mehr trinken.", "sollst", ("soll", "sollen"), "sollen با du: sollst."),
+        "build": ("Ich soll weniger arbeiten.", "باید کمتر کار کنم.", "sollen + مصدر."),
+        "build2": ("Deutsch ist nicht meine Muttersprache.", "آلمانی زبان مادری من نیست.", "Muttersprache."),
+        "fix": ("Du sollst trinkst mehr.", "Du sollst mehr trinken.", ("Du sollst mehr trinken sollst.", "Du trinkst sollst mehr."), "بعد از sollen مصدر."),
+        "word2": ("فهمیدن", "verstehen", ("planen", "sollen"), "verstehen یعنی فهمیدن."),
+        "recall": ("جمله را کامل کن: «باید بیشتر بنوشم.»", "Ich soll mehr ___.", ("trinken",), "مصدر در پایان."),
+        "extra_build": ("Ich verstehe den Text.", "متن را می‌فهمم.", "verstehen."),
+        "transfer": ("Das ist ein internationales Programm.", "این یک برنامهٔ بین‌المللی است.", "international."),
+    },
+    "tts": ("Der Arzt sagt, ich soll mehr trinken und weniger arbeiten.", "توصیهٔ پزشک چیست؟", "بیشتر بنوش و کمتر کار کن", ("بیشتر کار کن و کمتر بخواب", "ورزش کن و سیگار نکش"), "mehr trinken و weniger arbeiten."),
+}
+
+G4 = {
+    "title_fa": "دعوت‌نامه — Einladung",
+    "title_de": "Pauls Einladung",
+    "situation_fa": "مینا برای جشن خداحافظی کلاس دعوت‌نامه می‌نویسد: زمان، مکان و موضوع را می‌گوید و از دوستانش می‌خواهد بیایند.",
+    "body_fa": "در دعوت‌نامه زمان و مکان را مشخص کن: Am Freitag um sechs im Café. / Wir treffen uns am Samstag. برای مالکیت نام‌ها از Genitiv استفاده کن: Pauls Einladung، Emmas Tasche. اگر نام به s ختم شود، فقط آپاستروف می‌آید: Jens' Tasche. der Besuch = دیدار/مهمان؛ die Auszeit = مرخصی/وقفه؛ der Blog، das Video، die Zeitung، das Programm.",
+    "sections": [
+        {
+            "title_fa": "Genitiv نام‌ها",
+            "body_fa": "Pauls Einladung ist für Freitag. / Emmas Tasche ist neu. / Jens' Einladung ist für Samstag. برای نام مختوم به s فقط آپاستروف می‌آید.",
+        },
+        {
+            "title_fa": "نوشتن دعوت",
+            "body_fa": "Liebe … / Hallo …، Wir feiern am Freitag um sechs im Café. Kommst du? / Hast du Zeit? Bitte antworte bis Mittwoch. Viele Grüße",
+        },
+        {
+            "title_fa": "رسانه و برنامه",
+            "body_fa": "das Video، der Blog، die Zeitung، das TV-Studio، das Programm، das Skript، die Information. der Besuch (دیدار)، die Auszeit (وقفه)، Leute (مردم)، das Wort (واژه).",
+        },
+    ],
+    "table": {
+        "headers": ["نام", "Genitiv", "مثال"],
+        "rows": [
+            ["Paul", "Pauls", "Pauls Einladung"],
+            ["Emma", "Emmas", "Emmas Tasche"],
+            ["Jens", "Jens'", "Jens' Tasche"],
+            ["Anna", "Annas", "Annas Buch"],
+        ],
+        "note_fa": "نام مختوم به s فقط آپاستروف می‌گیرد.",
+    },
+    "examples": [
+        ("Pauls Einladung ist für Freitag.", "دعوت پاول برای جمعه است."),
+        ("Emmas Tasche ist neu.", "کیف اما جدید است."),
+        ("Jens' Einladung ist für Samstag.", "دعوت ینس برای شنبه است."),
+        ("Wir feiern am Freitag um sechs im Café.", "جمعه ساعت شش در کافه جشن می‌گیریم."),
+        ("Kommst du zu meinem Geburtstag?", "به تولد من می‌آیی؟"),
+        ("Der Besuch war schön.", "دیدار خوب بود."),
+        ("Ich lese die Zeitung und schreibe einen Blog.", "روزنامه می‌خوانم و وبلاگ می‌نویسم."),
+        ("Das Programm im TV-Studio ist international.", "برنامهٔ استودیوی تلویزیونی بین‌المللی است."),
+    ],
+    "pitfalls": [
+        ("Paul's Einladung", "Pauls Einladung", "در آلمانی برای نام معمولاً آپاستروف نمی‌آید."),
+        ("Jens's Einladung", "Jens' Einladung", "نام مختوم به s فقط آپاستروف."),
+        ("Wir feiern in Freitag.", "Wir feiern am Freitag.", "برای روز am."),
+    ],
+    "worked": {
+        "task_fa": "بگو دعوت پاول برای جمعه است.",
+        "de": "Pauls Einladung ist für Freitag.",
+        "why_fa": "Genitiv نام Pauls + Einladung.",
+    },
+    "tip_fa": "یک دعوت‌نامهٔ سه‌خطی برای دوستت بنویس.",
+    "common_error_fa": "برای نام‌های s دار آپاستروف را فراموش نکن.",
+    "words": [
+        ("der Besuch", "دیدار، مهمان", "core"),
+        ("das Wort", "واژه", "core"),
+        ("die Auszeit", "وقفه، مرخصی", "core"),
+        ("das Video", "ویدیو", "core"),
+        ("der Blog", "وبلاگ", "core"),
+        ("die Zeitung", "روزنامه", "core"),
+        ("das TV-Studio", "استودیوی تلویزیونی", "core"),
+        ("das Programm", "برنامه", "core"),
+        ("das Skript", "متن برنامه", "recognition"),
+        ("Leute", "مردم", "recognition"),
+    ],
+    "practice": {
+        "match": ("Pauls Einladung ist für Freitag.", "دعوت پاول برای جمعه است.", ("دعوت پاول برای شنبه است.", "پاول جمعه دعوت دارد."), "Genitiv Pauls."),
+        "word": ("der Besuch", "دیدار، مهمان", ("روزنامه", "واژه"), "der Besuch یعنی دیدار."),
+        "choice": ("___ Einladung ist für Samstag.", "Jens'", ("Jens's", "Jens"), "نام مختوم به s فقط آپاستروف."),
+        "build": ("Wir feiern am Freitag um sechs.", "جمعه ساعت شش جشن می‌گیریم.", "am Freitag um sechs."),
+        "build2": ("Emmas Tasche ist neu.", "کیف اما جدید است.", "Genitiv Emmas."),
+        "fix": ("Paul's Einladung", "Pauls Einladung", ("Pauls's Einladung", "Paul Einladung"), "در آلمانی آپاستروف نمی‌آید."),
+        "word2": ("روزنامه", "die Zeitung", ("der Blog", "das Video"), "die Zeitung یعنی روزنامه."),
+        "recall": ("جمله را کامل کن: «دعوت ینس برای شنبه است.»", "___ Einladung ist für Samstag.", ("Jens'",), "Jens' با آپاستروف."),
+        "extra_build": ("Der Besuch war schön.", "دیدار خوب بود.", "der Besuch."),
+        "transfer": ("Ich schreibe einen Blog.", "وبلاگ می‌نویسم.", "der Blog."),
+    },
+    "tts": ("Pauls Einladung ist für Freitag. Wir feiern um sechs im Café.", "دعوت چه زمانی و کجاست؟", "جمعه ساعت شش در کافه", ("شنبه ساعت هفت در رستوران", "جمعه ساعت نه در مدرسه"), "Freitag، um sechs، im Café."),
+}
+
+SUMMARY = {
+    "title_fa": "جمع‌بندی Lektion 12 — Beruf und Leben",
+    "title_de": "Beruf und Leben — Wiederholung",
+    "situation_fa": "در یک روز کاری، شغلت را معرفی می‌کنی، روال روزت را می‌گویی، توصیهٔ پزشک را نقل می‌کنی و دوستانت را به جشن دعوت می‌کنی.",
+    "body_fa": "چهار ابزار این درس: شغل با als، روال روزانه با vor/nach + Dativ و hatte، توصیه با sollen، و دعوت‌نامه با Genitiv نام‌ها.",
+    "sections": [
+        {"title_fa": "۱) شغل", "body_fa": "Ich arbeite als Journalist. / Sie ist Pilotin."},
+        {"title_fa": "۲) روال و گذشته", "body_fa": "Vor der Arbeit frühstücke ich. / Ich hatte gestern Zeit."},
+        {"title_fa": "۳) توصیه", "body_fa": "Der Arzt sagt, ich soll mehr trinken."},
+        {"title_fa": "۴) دعوت", "body_fa": "Pauls Einladung ist für Freitag. / Wir feiern um sechs."},
+    ],
+    "table": {
+        "headers": ["موضوع", "الگو", "مثال", "اشتباه رایج"],
+        "rows": [
+            ["شغل", "als + شغل", "als Journalist", "als ein Journalist"],
+            ["قبل/بعد", "vor/nach + Dativ", "nach der Arbeit", "nach dem Arbeit"],
+            ["گذشته", "hatte", "Ich hatte Zeit.", "Ich habe hatte Zeit."],
+            ["توصیه", "sollen + مصدر", "Du sollst trinken.", "Du sollst trinkst."],
+            ["Genitiv", "نام + s", "Pauls Einladung", "Paul's Einladung"],
+        ],
+    },
+    "examples": [
+        ("Ich arbeite als Journalist.", "به‌عنوان خبرنگار کار می‌کنم."),
+        ("Vor der Arbeit frühstücke ich.", "قبل از کار صبحانه می‌خورم."),
+        ("Nach dem Mittagessen mache ich die Hausaufgabe.", "بعد از ناهار تکلیف می‌کنم."),
+        ("Der Arzt sagt, ich soll mehr trinken.", "پزشک می‌گوید باید بیشتر بنوشم."),
+        ("Pauls Einladung ist für Freitag.", "دعوت پاول برای جمعه است."),
+        ("Wir feiern um sechs im Café.", "ساعت شش در کافه جشن می‌گیریم."),
+    ],
+    "pitfalls": [
+        ("Ich arbeite als ein Journalist.", "Ich arbeite als Journalist.", "بعد از als آرتیکل نمی‌آید."),
+        ("Nach dem Arbeit.", "Nach der Arbeit.", "Arbeit مؤنث؛ Dativ der."),
+        ("Du sollst trinkst.", "Du sollst trinken.", "بعد از sollen مصدر."),
+        ("Paul's Einladung.", "Pauls Einladung.", "آپاستروف انگلیسی نگذار."),
+    ],
+    "tip_fa": "یک روز کاری و یک دعوت‌نامهٔ کوتاه را با هم بنویس.",
+    "common_error_fa": "vor/nach همیشه Dativ می‌گیرند.",
+    "practice": [
+        {"kind": "order", "de": "Ich arbeite als Journalist.", "fa": "به‌عنوان خبرنگار کار می‌کنم.", "note": "als + شغل."},
+        {"kind": "option", "question": "جای خالی: «Nach ___ Arbeit gehe ich nach Hause.»", "answer": "der", "wrong": ["dem", "den"], "note": "Arbeit مؤنث؛ Dativ der."},
+        {"kind": "option", "question": "کدام جمله درست است؟", "answer": "Der Arzt sagt, ich soll mehr trinken.", "wrong": ["Der Arzt sagt, ich soll mehr trinkst.", "Der Arzt sagt, ich solle mehr trinken."], "note": "sollen + مصدر."},
+        {"kind": "order", "de": "Vor der Arbeit frühstücke ich.", "fa": "قبل از کار صبحانه می‌خورم.", "note": "vor + Dativ."},
+        {"kind": "option", "question": "Genitiv درست کدام است؟", "answer": "Jens' Einladung", "wrong": ["Jens's Einladung", "Jens Einladung"], "note": "نام s دار + آپاستروف."},
+        {"kind": "order", "de": "Ich hatte gestern keine Zeit.", "fa": "دیروز وقت نداشتم.", "note": "hatte گذشتهٔ haben."},
+        {"kind": "option", "question": "کدام جمله برای شغل درست است؟", "answer": "Sie arbeitet als Pilotin.", "wrong": ["Sie arbeitet als ein Pilotin.", "Sie arbeitet als Pilotin sein."], "note": "als + شغل."},
+        {"kind": "order", "de": "Pauls Einladung ist für Freitag.", "fa": "دعوت پاول برای جمعه است.", "note": "Genitiv Pauls."},
+    ],
+}
+
+EXTRA_READING = {
+    "title_fa": "متن کوتاه: روز کاری مینا",
+    "text_de": (
+        "Mina und ihr Traumjob\n"
+        "Mina arbeitet als Programmiererin in einer Firma. Vor der Arbeit frühstückt sie. "
+        "Nach dem Mittagessen macht sie eine Pause. Gestern hatte sie viel Arbeit und keine Zeit für die Hausaufgabe. "
+        "Am Freitag feiern ihre Freunde: Kevins Einladung ist für sechs Uhr im Café. Mina sagt: «Ich komme gern!»"
+    ),
+    "text_fa": "مینا و شغل رویایی‌اش — مینا به‌عنوان برنامه‌نویس در یک شرکت کار می‌کند. قبل از کار صبحانه می‌خورد. بعد از ناهار استراحت می‌کند. دیروز کار زیادی داشت و برای تکلیف وقت نداشت. جمعه دوستانش جشن دارند: دعوت کوین برای ساعت شش در کافه است. مینا می‌گوید: «با میل می‌آیم!»",
+    "gist_question": "این متن دربارهٔ چیست؟",
+    "gist_answer": "روز کاری و دعوت مینا",
+    "gist_wrong": ["سفر مینا", "بیماری مینا"],
+    "gist_note": "متن دربارهٔ کار و دعوت است.",
+    "detail_question": "دعوت کوین چه زمانی است؟",
+    "detail_answer": "جمعه ساعت شش",
+    "detail_wrong": ["شنبه ساعت هفت", "جمعه ساعت نه"],
+    "detail_note": "در متن آمده: für sechs Uhr im Café.",
+}
+
+LESSON = {"goals": [G1, G2, G3, G4], "summary": SUMMARY, "extra_reading": EXTRA_READING}

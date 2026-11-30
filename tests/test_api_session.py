@@ -112,7 +112,7 @@ def test_api_full_session_flow_masks_keys_and_replays_attempt(client, user, less
     first = _ok_post(client, attempt_url, payload)
     assert first["data"]["snapshot"]["feedback"]["result"] == "correct_independent"
     assert first["ui"]["nav_key"] == "runner"
-    assert '<details class="prompt-review">' in first["ui"]["html"]
+    assert 'class="answered-prompt"' in first["ui"]["html"]
     assert 'name="option_id"' not in first["ui"]["html"]
 
     serialized = json.dumps(first, ensure_ascii=False)

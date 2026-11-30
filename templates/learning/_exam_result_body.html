@@ -1,0 +1,98 @@
+{% load fa_dates %}
+<div id="runner-root" tabindex="-1" class="focus:outline-none">
+  <div class="card summary-card">
+    <div class="summary-hero">
+      <span class="summary-mark" aria-hidden="true">{% include "partials/icon.html" with name="check" size=28 %}</span>
+      <div>
+        <h1 class="text-xl font-bold">کارنامهٔ مینی‌ماک A1</h1>
+        <p class="text-sm muted">آزمون تمرینی است، نه آزمون رسمی گوته. نمرهٔ بخش نوشتن خودارزیابی است.</p>
+        <p class="text-sm muted">{{ session.completed_at|fa_datetime }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-4">
+      <div class="metric">
+        <div class="metric-value">{{ run.total_points|fa_number }}</div>
+        <div class="metric-label">از ۱۰۰ نقطه</div>
+      </div>
+      <div class="metric">
+        <div class="metric-value">{{ run.pass_points|fa_number }}</div>
+        <div class="metric-label">حد قبولی (۶۰٪)</div>
+      </div>
+      <div class="metric">
+        {% if run.passed %}
+          <div class="metric-value">قبول</div>
+          <div class="metric-label">بالای حد قبولی</div>
+        {% elif run.passed is None %}
+          <div class="metric-value">—</div>
+          <div class="metric-label">در انتظار خودارزیابی نوشتن</div>
+        {% else %}
+          <div class="metric-value">زیر حد</div>
+          <div class="metric-label">نیاز به تمرین بیشتر</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <h2 class="section-title mt-4 mb-2">نمرهٔ بخش‌ها</h2>
+    <table class="w-full text-sm">
+      <thead>
+        <tr><th class="text-start">بخش</th><th class="text-start">نقطه</th><th class="text-start">درست</th><th class="text-start">وضعیت</th></tr>
+      </thead>
+      <tbody>
+        {% for section in sections %}
+          <tr>
+            <td>{{ section.label_fa }}</td>
+            <td>{{ section.points_earned|fa_number }} از {{ section.points_max|fa_number }}</td>
+            <td>{{ section.correct_count|fa_number }} از {{ section.item_count|fa_number }}</td>
+            <td>{% if section.key == 'sprechen' %}اختیاری، بدون نمره{% elif section.status == 'expired' %}زمان تمام شد{% else %}تحویل‌شده{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if writing_tasks %}
+      <h2 class="section-title mt-6 mb-2">خودارزیابی نوشتن</h2>
+      <p class="text-sm muted mb-2">چک‌لیست هر تکلیف را فقط وقتی تیک بزن که واقعاً انجامش داده باشی؛ نصف نمرهٔ هر تکلیف به همین خودارزیابی وابسته است.</p>
+      <form method="post" action="{% url 'learning:exam_writing' run.id %}" class="space-y-3">
+        {% csrf_token %}
+        {% for task in writing_tasks %}
+          {% with task_index=forloop.counter0 %}
+          <fieldset class="prompt-block">
+            <legend class="font-semibold">{{ task.title_fa }} · {{ task.words|fa_number }} واژه{% if task.min_words %} (حداقل {{ task.min_words|fa_number }}){% endif %}</legend>
+            {% if not task.gate %}<p class="text-xs badge badge-warn">حداقل واژه رعایت نشده؛ بخش شمردن واژه صفر گرفت.</p>{% endif %}
+            {% for row in task.rows %}
+              <label class="option-row">
+                <input type="checkbox" name="check_{{ task_index }}_{{ forloop.counter0 }}"{% if row.checked %} checked{% endif %}>
+                <span>{{ row.label }}</span>
+              </label>
+            {% empty %}
+              <p class="text-sm muted">چک‌لیستی برای این تکلیف ثبت نشده؛ نمرهٔ نوشتن بر اساس وجود متن است.</p>
+            {% endfor %}
+          </fieldset>
+          {% endwith %}
+        {% endfor %}
+        <button type="submit" class="btn btn-primary">ثبت خودارزیابی نوشتن</button>
+      </form>
+    {% endif %}
+
+    {% if answers %}
+      <details class="mt-4">
+        <summary class="text-sm link-brand">پاسخ‌ها و توضیح آزمون</summary>
+        <ol class="space-y-2 mt-2">
+          {% for answer in answers %}
+            <li class="prompt-block">
+              <strong>{{ answer.title_fa }}</strong>
+              {% if answer.solution %}<p><bdi dir="auto">{{ answer.solution }}</bdi></p>{% endif %}
+              {% if answer.body_fa %}<p class="text-sm muted">{{ answer.body_fa }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </details>
+    {% endif %}
+
+    <div class="flex gap-3 flex-wrap mt-4">
+      <a href="{% url 'curriculum:starten_path' %}" class="btn btn-primary">نقشهٔ A1</a>
+      <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">امروز</a>
+    </div>
+  </div>
+</div>

@@ -75,7 +75,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge">{{ group.entries|length|fa_number }} واژه</span>
             {% if not group.chapter.lesson_id %}
-              <form method="post" action="{% url 'content:chapter_review' group.chapter.id %}">
+              <form method="post" action="{% url 'content:chapter_review' group.chapter.id %}" data-ajax-form data-api="{% url 'api:vocabulary_chapter_review' group.chapter.id %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-secondary btn-sm"
                         data-confirm="واژه‌های این درس به صف مرور تو اضافه شوند؟">

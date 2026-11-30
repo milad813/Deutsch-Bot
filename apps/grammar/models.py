@@ -10,6 +10,7 @@ class GrammarNote(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     slug = models.SlugField(max_length=120, unique=True)
+    topic_key = models.SlugField(max_length=120, unique=True, null=True, blank=True, db_index=True)
     title_fa = models.CharField(max_length=200)
     summary_fa = models.CharField(max_length=300, blank=True)
     body_fa = models.TextField(help_text="توضیح فارسی؛ هر پاراگراف با خط خالی.")

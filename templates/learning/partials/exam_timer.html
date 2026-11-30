@@ -1,0 +1,10 @@
+{% load fa_dates %}
+<div class="exam-timer" data-exam-timer
+     data-exam-deadline="{{ exam.deadline_ms }}"
+     data-exam-server-now="{{ exam.server_now_ms }}"
+     data-exam-expire-url="{{ exam.expire_url }}">
+  <span class="exam-timer-label">
+    زمان {{ exam.section_label }}{% if exam.section_index %} · بخش {{ exam.section_index|fa_number }} از {{ exam.section_count|fa_number }}{% endif %}
+  </span>
+  <span class="exam-timer-clock" data-exam-countdown dir="ltr" role="timer">--:--</span>
+</div>

@@ -11,6 +11,9 @@ from django.db import models
 from apps.learning.models import ResultCategory
 
 
+A1_GRAMMAR_SKILL = "a1_grammar"
+
+
 class ReviewTargetType(models.TextChoices):
     SENSE = "sense", "معنی واژه"
     PHRASE = "phrase", "عبارت"

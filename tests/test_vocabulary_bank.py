@@ -82,6 +82,20 @@ def test_import_creates_chapters_entries_and_structured_content(imported_bank):
     assert VocabularyEntry.objects.filter(german="Name").count() == 2
 
 
+def test_chapter_review_api_adds_cards_and_keeps_the_chapter_selected(client, user, imported_bank):
+    client.force_login(user)
+    chapter = imported_bank.chapters.get(order=2)
+    url = reverse("api:vocabulary_chapter_review", args=[chapter.pk])
+    response = client.post(url)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data"]["created"] > 0
+    assert "chapter=2" in body["redirect"]
+    assert ReviewCard.objects.filter(user=user).count() == body["data"]["created"]
+    assert client.post(url).json()["data"]["created"] == 0
+    assert client.post(reverse("content:chapter_review", args=[chapter.pk])).url == body["redirect"]
+
+
 def test_import_is_idempotent(db, tmp_path):
     path = str(_write_csv(tmp_path))
     call_command("import_vocabulary_csv", path, stdout=StringIO())

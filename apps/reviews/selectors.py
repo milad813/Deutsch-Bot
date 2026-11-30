@@ -4,9 +4,10 @@ No writes and no GET side effects. Items keep the ``card`` object for the
 page template; serializers must drop it (and it never carries answer keys).
 """
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from . import services
-from .models import ReviewDirection
+from .models import A1_GRAMMAR_SKILL, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent
 
 _DIRECTIONS = frozenset(ReviewDirection.values)
 
@@ -15,7 +16,8 @@ def review_queue_data(user, direction=None):
     # Untrusted query param: unknown values are ignored, never an error.
     direction = direction if direction in _DIRECTIONS else None
 
-    due = services.due_cards(user)
+    now = timezone.now()
+    due = services.due_cards(user, now=now)
     if direction is not None:
         due = due.filter(direction=direction)
     cards = list(due[:50])
@@ -31,11 +33,12 @@ def review_queue_data(user, direction=None):
         }
         for card in cards
     ]
-    all_due = services.due_cards(user)
-    counts = all_due.aggregate(
-        total=Count("id"),
-        recognition=Count("id", filter=Q(direction=ReviewDirection.RECOGNITION)),
-        production=Count("id", filter=Q(direction=ReviewDirection.PRODUCTION)),
+    due_now = Q(due_at__lte=now) & ~Q(state=ReviewCardState.SUSPENDED)
+    counts = ReviewCard.objects.filter(user=user).exclude(skill=A1_GRAMMAR_SKILL).aggregate(
+        total=Count("id", filter=due_now),
+        recognition=Count("id", filter=due_now & Q(direction=ReviewDirection.RECOGNITION)),
+        production=Count("id", filter=due_now & Q(direction=ReviewDirection.PRODUCTION)),
+        milestones=Count("id", filter=Q(suspended_reason="delayed_check_complete")),
     )
     return {
         "items": items,
@@ -43,4 +46,7 @@ def review_queue_data(user, direction=None):
         "recognition_count": counts["recognition"],
         "production_count": counts["production"],
         "direction": direction or "",
+        "retention_checks": list(ReviewEvent.objects.filter(
+            card__user=user, card__skill__in=["retention_7d", "retention_30d"],
+        ).select_related("card").order_by("-reviewed_at")[:12]) if counts["milestones"] else [],
     }

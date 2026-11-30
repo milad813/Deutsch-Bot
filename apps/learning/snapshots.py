@@ -1,8 +1,18 @@
 """Read-only learner snapshots for the web runner and session API."""
+from django.urls import reverse
+
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
 from apps.exercises.models import ExerciseKind
-from apps.learning.models import ActivityKind, ActivityState, ResultCategory, SessionActivity, SessionMode
+from apps.learning import exam as exam_services
+from apps.learning.models import (
+    ActivityKind,
+    ActivityState,
+    ExamRun,
+    ResultCategory,
+    SessionActivity,
+    SessionMode,
+)
 from apps.learning.session_state import get_session_or_404, open_presentation
 from apps.reviews.models import ReviewDirection
 
@@ -21,7 +31,7 @@ _STAGE_LABELS = {
 _PRODUCTION_KINDS = {"transform", "guided_production", "free_writing"}
 
 _PROMPT_DISPLAY_KEYS = {
-    "source_de", "template_de", "item_de", "question_fa", "audio_de", "listen_note_fa",
+    "a1_picture", "a1_picture_alt", "a1_audio", "source_de", "template_de", "item_de", "question_fa", "audio_de", "listen_note_fa",
     "text_de", "text_fa", "glossary", "task_fa", "situation_fa", "points_fa", "genre", "floor_plan",
 }
 
@@ -44,6 +54,8 @@ def _stage_for_activity(activity, mode, *, tutor_night=False):
     if activity.kind == ActivityKind.ASSESSMENT_ITEM:
         return "assessment"
     if activity.kind == ActivityKind.EXERCISE:
+        if activity.payload.get("a1_review") or activity.payload.get("a1_retry"):
+            return "review"
         if tutor_night and activity.exercise.skill == "listening":
             return "listening"
         if activity.exercise.skill == "writing" or activity.exercise.kind in _PRODUCTION_KINDS:
@@ -95,12 +107,23 @@ def get_snapshot(*, user, session_id) -> dict:
     current = next((activity for activity in activities if activity.id == session.current_activity_id), None)
     current_payload = None
     if current is not None:
+        current.session = session
         current_payload = _activity_snapshot(current)
 
     last_feedback = None
     if current is not None and current.state in {ActivityState.EVALUATED, ActivityState.FEEDBACK_SHOWN}:
         item = current_payload.get("exercise") or current_payload.get("review_item") or {}
         last_feedback = item.get("feedback")
+    recent_feedback = None
+    if current is not None and current_payload and last_feedback is None:
+        previous = next((row for row in reversed(activities) if row.order < current.order), None)
+        if previous is not None and (previous.payload or {}).get("inline_feedback"):
+            recent_feedback = _feedback_snapshot(previous)
+            if recent_feedback and previous.revision_id and previous.exercise.skill == "listening":
+                prompt = previous.revision.prompt
+                if prompt.get("reveal_transcript", True):
+                    asset = study_assets(user.pk, [prompt["media_ref"]], kind=MediaAsset.Kind.AUDIO).get(prompt["media_ref"]) if prompt.get("media_ref") else None
+                    recent_feedback["transcript_de"] = asset.transcript_de if asset else prompt.get("audio_de", "")
 
     stage = _stage_payload(activities, current, session.mode, tutor_night=session.night_number is not None)
     lesson = session.lesson
@@ -129,6 +152,9 @@ def get_snapshot(*, user, session_id) -> dict:
             "lesson_id": str(session.lesson_id) if session.lesson_id else "",
             "lesson_title_fa": lesson_title,
             "lesson_number": lesson_number,
+            "lesson_slug": lesson.slug if lesson else "",
+            "study_key": session.study_key,
+            "study_title": session.study_title,
             "night_number": session.night_number,
             "night_title_fa": night.title_fa if night is not None else "",
             "night_title_de": night.title_de if night is not None else "",
@@ -152,8 +178,12 @@ def get_snapshot(*, user, session_id) -> dict:
         ],
         "current": current_payload,
         "feedback": last_feedback,
+        "recent_feedback": recent_feedback,
         "summary": summary,
     }
+    run = getattr(session, "exam_run", None)
+    if run is not None and run.status == ExamRun.Status.ACTIVE and current is not None:
+        data["exam"] = exam_services.exam_snapshot(run, current)
     return data
 
 
@@ -244,6 +274,8 @@ def _exercise_snapshot(activity: SessionActivity) -> dict:
     if assessment or not prompt.get("reveal_translation", True) or (prompt.get("help_after_answer") and not answered):
         prompt_display.pop("text_fa", None)
         prompt_display.pop("glossary", None)
+    elif prompt.get("text_fa_after_answer") and not answered:
+        prompt_display.pop("text_fa", None)
     media_ref = str(prompt.get("media_ref") or "").strip()
     if media_ref:
         asset = study_assets(activity.session.user_id, [media_ref], kind=MediaAsset.Kind.AUDIO).get(media_ref)
@@ -265,6 +297,9 @@ def _exercise_snapshot(activity: SessionActivity) -> dict:
         "activity_id": str(activity.id),
         "state": activity.state,
         "assessment": assessment,
+        "a1_choice": activity.payload.get("a1_choice", False),
+        "a1_origin": activity.payload.get("a1_origin"),
+        "a1_retry": activity.payload.get("a1_retry", False),
         "title_fa": prompt.get("title_fa", ""),
         "prompt": prompt_display,
         "instructions_fa": revision.instructions_fa,
@@ -277,8 +312,16 @@ def _exercise_snapshot(activity: SessionActivity) -> dict:
         "feedback": None,
         "user_answer": None,
     }
-    presentation = open_presentation(activity)
-    if presentation is not None and activity.state == ActivityState.PRESENTED:
+    lesson = activity.session.lesson
+    if (
+        revision.exercise.skill == "grammar"
+        and lesson is not None
+        and lesson.unit_id
+        and activity.session.lesson_id
+    ):
+        data["grammar_url"] = f"{reverse('grammar:index')}?lesson={lesson.unit.order}"
+    presentation = open_presentation(activity) if activity.state == ActivityState.PRESENTED else None
+    if presentation is not None:
         data["presentation_id"] = str(presentation.id)
         data["rendered"] = presentation.rendered
     elif activity.state in {ActivityState.EVALUATED, ActivityState.FEEDBACK_SHOWN}:
@@ -300,6 +343,7 @@ def _review_snapshot(activity: SessionActivity) -> dict:
         "target": {
             "meaning_fa": target.get("meaning_fa", ""),
             "base_form": target.get("base_form", "") if show_target_form else "",
+            "speak_text": target.get("speak_text", "") if show_target_form else "",
         },
         "cloze_de": (payload.get("policy") or {}).get("cloze_de", ""),
         "presentation_id": None,
@@ -307,8 +351,8 @@ def _review_snapshot(activity: SessionActivity) -> dict:
         "feedback": None,
         "user_answer": None,
     }
-    presentation = open_presentation(activity)
-    if presentation is not None and activity.state == ActivityState.PRESENTED:
+    presentation = open_presentation(activity) if activity.state == ActivityState.PRESENTED else None
+    if presentation is not None:
         data["presentation_id"] = str(presentation.id)
         data["rendered"] = presentation.rendered
     elif answered:

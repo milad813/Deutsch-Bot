@@ -1,0 +1,18 @@
+{% load fa_dates %}
+<section class="card a1-review" aria-labelledby="a1-review-heading">
+  <div>
+    <h2 id="a1-review-heading">مرور امروز</h2>
+    {% if review.due %}
+      <p>{{ review.due|fa_number }} واژه یا موضوع گرامری آمادهٔ مرور است.</p>
+    {% elif review.next_due %}
+      <p class="muted">مرور بعدی <time datetime="{{ review.next_due|date:'c' }}">{{ review.next_due|fa_datetime }}</time></p>
+    {% else %}
+      <p class="muted">وقتی اولین تمرین واژه یا گرامر را جواب بدهی، مرور آن اینجا ظاهر می‌شود.</p>
+    {% endif %}
+  </div>
+  {% if review.running or review.due %}
+    <form method="post" action="{% url 'curriculum:a1_review_start' %}" data-ajax-form data-api="{% url 'api:a1_review_start' %}">{% csrf_token %}
+      <button class="btn btn-primary" type="submit">{% if review.running %}ادامهٔ مرور{% else %}شروع مرور{% endif %}</button>
+    </form>
+  {% endif %}
+</section>

@@ -4,7 +4,12 @@
   <div class="summary-hero">
     <span class="summary-mark" aria-hidden="true">{% include "partials/icon.html" with name="check" size=28 %}</span>
     <div>
-      {% if mode == 'review' %}
+      {% if summary.a1_title %}
+        <h2 class="text-xl font-bold">{{ summary.a1_title }} · پایان جلسه</h2>
+        {% if summary.a1_quiz %}
+          <p>{{ summary.a1_quiz.tested|fa_number }} از {{ summary.a1_quiz.words|fa_number }} واژه آزموده شد · {{ summary.a1_quiz.wrong|fa_number }} مورد برای تمرین دوباره</p>
+        {% endif %}
+      {% elif mode == 'review' %}
         <h2 class="text-xl font-bold">جلسهٔ مرور تمام شد</h2>
         <p class="text-sm muted">کارت‌های امروز را مرور کردی.</p>
       {% elif summary.night_number and summary.night_total %}
@@ -22,6 +27,31 @@
       {% endif %}
     </div>
   </div>
+  {% if summary.exam %}
+    <div class="my-3">
+      <p class="font-semibold">مینی‌ماک A1: {{ summary.exam.total_points|fa_number }} از ۱۰۰ ·
+        {% if summary.exam.passed %}قبول{% elif summary.exam.passed is None %}در انتظار خودارزیابی نوشتن{% else %}زیر حد قبولی{% endif %}
+      </p>
+      <a class="btn btn-secondary btn-sm mt-2" href="{{ summary.exam.result_url }}">کارنامهٔ آزمون و پاسخ‌ها</a>
+    </div>
+  {% endif %}
+  {% if summary.a1_title %}
+    <div class="progress-links-row">
+      {% if summary.a1_vocab_next %}
+        <form method="post" action="{% url 'curriculum:a1_study_start' summary.a1_lesson_slug 'vocab-path' 'continue' %}" data-ajax-form data-api="{% url 'api:a1_study_start' summary.a1_lesson_slug 'vocab-path' 'continue' %}">{% csrf_token %}
+          <button class="btn btn-primary" type="submit">ادامهٔ مسیر واژگان</button>
+        </form>
+      {% endif %}
+      {% if summary.a1_lesson_slug %}<a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' summary.a1_lesson_slug %}">برگشت به درس</a>{% endif %}
+      <a class="btn btn-secondary" href="{% url 'curriculum:starten_path' %}">نقشهٔ دوره</a>
+    </div>
+    {% if summary.a1_wrong_answers %}
+      <details class="a1-errors">
+        <summary>سؤال‌هایی که نیاز به تمرین دارند</summary>
+        <ul>{% for item in summary.a1_wrong_answers %}<li>{{ item.question }} {% if item.source %}<bdi lang="de">{{ item.source }}</bdi>{% endif %}</li>{% endfor %}</ul>
+      </details>
+    {% endif %}
+  {% endif %}
 
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-4">
     <div class="metric">
@@ -52,6 +82,13 @@
     </div>
   {% endif %}
 
+  {% if summary.has_extra_practice %}
+    <form method="post" action="{% url 'learning:extra_practice' summary.lesson_slug summary.night_number %}" data-ajax-form data-api="{% url 'api:archive_practice' summary.lesson_slug summary.night_number %}" class="my-3">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary">تمرین بیشتر همین موضوع</button>
+    </form>
+  {% endif %}
+
   {% if summary.next_night %}
     <div class="next-night-card">
       <div>
@@ -60,7 +97,7 @@
         <p class="text-sm muted de" lang="de">{{ summary.next_night.title_de }}</p>
         <p class="text-xs faint mt-1">حدود {{ summary.next_night.minutes|fa_number }} دقیقه</p>
       </div>
-      <form method="post" action="{% url 'learning:start_night' summary.next_night.lesson_slug summary.next_night.number %}">
+      <form method="post" action="{% url 'learning:start_night' summary.next_night.lesson_slug summary.next_night.number %}" data-ajax-form data-api="{% url 'api:archive_night' summary.next_night.lesson_slug summary.next_night.number %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-primary">
           {% include "partials/icon.html" with name="play" size=18 %}ادامه به شب {{ summary.next_night.number|fa_number }}
@@ -113,9 +150,30 @@
         </div>
       {% endif %}
     {% endif %}
+    {% if summary.assessment_answers %}
+      <details class="mt-4">
+        <summary class="text-sm link-brand">پاسخ‌ها و توضیح آزمون</summary>
+        <ol class="space-y-2 mt-2">
+          {% for answer in summary.assessment_answers %}
+            <li class="prompt-block">
+              <strong>{{ answer.title_fa }}</strong>
+              {% if answer.solution %}<p><bdi dir="auto">{{ answer.solution }}</bdi></p>{% endif %}
+              {% if answer.body_fa %}<p class="text-sm muted">{{ answer.body_fa }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </details>
+    {% endif %}
+    {% if summary.practice_evidence %}
+      <p class="text-sm mt-3">پاسخ‌های مستقل درست · تشخیص {{ summary.practice_evidence.recognition|fa_number }} · جمله‌سازی {{ summary.practice_evidence.construction|fa_number }} · یادآوری بدون گزینه {{ summary.practice_evidence.recall|fa_number }}</p>
+    {% endif %}
 
     {% if summary.spoken_recordings %}
       <p class="text-sm mt-4">{{ summary.spoken_recordings|fa_number }} تمرین گفتاری با ضبط ثبت شد · در انتظار بازبینی</p>
+    {% endif %}
+    {% if summary.exam_speaking is not None %}
+      <p class="text-sm mt-4">گفتار آزمون · {% if summary.exam_speaking %}تمرین و مرور با نمونه ثبت شد{% else %}انجام نشد{% endif %} · خودارزیابی</p>
+      <a href="{% url 'learning:goethe_sample' %}" class="text-link mt-2">نمونهٔ رسمی گوته و نتیجهٔ چهار مهارت</a>
     {% endif %}
 
     {% if summary.skills_tested %}

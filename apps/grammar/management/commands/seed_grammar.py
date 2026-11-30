@@ -5,6 +5,12 @@ from apps.curriculum.models import ContentStatus, Lesson
 from apps.grammar.content import NOTES
 from apps.grammar.models import GrammarNote
 
+LEGACY_TOPIC_KEYS = {
+    "verb-position": "sentences",
+    "haben-sein": "food-verbs",
+    "akkusativ-artikel": "accusative",
+}
+
 
 class Command(BaseCommand):
     help = "Create or update the authored grammar notes."
@@ -16,6 +22,7 @@ class Command(BaseCommand):
             _, was_created = GrammarNote.objects.update_or_create(
                 slug=note["slug"],
                 defaults={
+                    "topic_key": LEGACY_TOPIC_KEYS.get(note["slug"]),
                     "title_fa": note["title_fa"],
                     "summary_fa": note.get("summary_fa", ""),
                     "body_fa": note["body_fa"],

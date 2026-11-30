@@ -1,4 +1,4 @@
 {# Pause/resume German pronunciation. JS reveals it only when the browser supports speech synthesis. #}
-<button type="button" class="speak-btn" data-speak="{{ text }}" aria-label="پخش تلفظ: {{ text }}" title="پخش تلفظ" hidden>
+<button type="button" class="speak-btn" data-speak="{{ text }}" aria-label="{% if accessible_label %}{{ accessible_label }}{% else %}پخش تلفظ: {{ text }}{% endif %}" title="پخش تلفظ" hidden>
   {% include "partials/icon.html" with name="volume" size=size|default:18 %}
 </button>

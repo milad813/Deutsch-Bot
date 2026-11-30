@@ -24,7 +24,7 @@ from apps.curriculum.content.tutorpack import (
     validate_pack,
 )
 from apps.curriculum.models import LearningObjective, Lesson, LessonBeat, LessonNight, LessonObjective
-from apps.exercises.models import Exercise
+from apps.exercises.models import Exercise, LessonExercise
 from apps.speaking.models import SpeakingTask
 
 ORDER_OFFSET = 1000
@@ -99,7 +99,9 @@ class Command(BaseCommand):
             ))
             return
 
-        result = build_lesson(spec_from_pack(pack), course_slug=COURSE_SLUG, source_prefix=SOURCE_PREFIX)
+        spec = spec_from_pack(pack)
+        spec["exercises"] = self._reserve_exercise_orders(spec["slug"], spec["exercises"])
+        result = build_lesson(spec, course_slug=COURSE_SLUG, source_prefix=SOURCE_PREFIX)
         lesson = result.lesson
         if goal := pack.get("self_study_goal"):
             objective, _ = LearningObjective.objects.update_or_create(
@@ -110,14 +112,23 @@ class Command(BaseCommand):
         media_report = self._seed_media(pack, owner)
         beat_report = self._seed_nights(lesson, pack)
         self._verify_exercise_sources(pack)
+        speaking_tasks = []
         for night in pack["nights"]:
             for beat in night["beats"]:
                 payload = beat.get("payload", {})
+                if goal_code := payload.get("study_goal"):
+                    LearningObjective.objects.update_or_create(
+                        code=goal_code, defaults={"description_fa": f"{night['focus_fa']} · {payload['situation_fa']}"},
+                    )
                 if payload.get("speaking"):
-                    SpeakingTask.objects.update_or_create(slug=payload["task_slug"], defaults={
-                        "lesson": lesson, "title_fa": payload["title_fa"], "prompt_fa": payload["task_fa"],
-                        "prompt_de": payload["model_de"], "checklist": payload["checklist_fa"],
-                    })
+                    speaking_tasks.append(payload)
+        if pack.get("final_speaking"):
+            speaking_tasks.append(pack["final_speaking"])
+        for payload in speaking_tasks:
+            SpeakingTask.objects.update_or_create(slug=payload["task_slug"], defaults={
+                "lesson": lesson, "title_fa": payload["title_fa"], "prompt_fa": payload["task_fa"],
+                "prompt_de": payload["model_de"], "checklist": payload["checklist_fa"],
+            })
         self.stdout.write(self.style.SUCCESS(
             f"Lektion {pack['lektion']['number']} seed شد: "
             f"درس {'جدید' if result.created else 'موجود'}، {result.created_exercises} تمرین جدید، "
@@ -126,6 +137,31 @@ class Command(BaseCommand):
         ))
         if missing:
             self.stdout.write(self.style.WARNING("⚠ فایل غایب (status=processing): " + "، ".join(missing)))
+
+    def _reserve_exercise_orders(self, slug, exercises):
+        # Keep bank links for old revisions and sessions. A newly authored
+        # exercise may ask for an order already taken by an archived item.
+        existing = {
+            (source, kind, skill): order
+            for source, kind, skill, order in LessonExercise.objects.filter(lesson__slug=slug)
+            .values_list("exercise__source", "exercise__kind", "exercise__skill", "order")
+        }
+        if not existing:
+            return exercises
+        taken = set(existing.values())
+        overflow = max(max(taken), max((item.get("order", 0) for item in exercises), default=0)) + 1
+        planned = []
+        for item in exercises:
+            identifier = (f"{SOURCE_PREFIX}:{item['key']}", item["kind"], item["skill"])
+            order = item.get("order", 0)
+            if identifier in existing:
+                order = existing[identifier]
+            elif order in taken:
+                order = overflow
+                overflow += 1
+            planned.append({**item, "order": order})
+            taken.add(order)
+        return planned
 
     def _seed_media(self, pack: dict, owner) -> dict:
         report = {"created": 0, "updated": 0}

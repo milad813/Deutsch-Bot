@@ -54,6 +54,15 @@ def test_homework_post_is_idempotent(client, user, lesson, homework_night):
     assert HomeworkCompletion.objects.filter(user=user, lesson=lesson, night_number=1).count() == 1
 
 
+def test_homework_api_returns_updated_panel(client, user, lesson, homework_night):
+    client.force_login(user)
+    response = client.post(f"/api/v1/archive/lessons/{lesson.slug}/nights/1/homework/")
+    assert response.status_code == 200
+    assert "آخرین ثبت" in response.json()["ui"]["html"]
+    assert response.json()["redirect"] is None
+    assert HomeworkCompletion.objects.filter(user=user, lesson=lesson, night_number=1).exists()
+
+
 def test_homework_requires_login(client, lesson, homework_night):
     response = client.get(f"/learn/homework/{lesson.slug}/1/")
     assert response.status_code == 302

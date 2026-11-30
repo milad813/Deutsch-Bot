@@ -1,0 +1,6 @@
+<div id="session-feedback" tabindex="-1" class="focus:outline-none">
+  {% if feedback.user_answer_text %}
+    <p class="text-sm mb-2">پاسخ تو <bdi>{{ feedback.user_answer_text }}</bdi></p>
+  {% endif %}
+  {% include "learning/partials/feedback.html" with feedback=feedback compact=True %}
+</div>

@@ -1,8 +1,11 @@
+from django.conf import settings
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect
 
+from apps.accounts import reminders as reminder_services
 from apps.accounts.forms import SettingsForm
+from apps.accounts.models import PushSubscription
 from apps.curriculum.forms import DailyGoalForm
 from apps.curriculum.selectors import (
     completed_lesson_ids,
@@ -19,6 +22,7 @@ from apps.reviews.selectors import review_queue_data
 
 from .decorators import api_login_required, api_methods, json_body
 from .responses import error_response, ok_response
+from .session_views import runner_start_response
 
 
 @api_methods("GET")
@@ -46,7 +50,61 @@ def _settings_data(user):
         "tts_autoplay": user.tts_autoplay,
         "tts_voice_name": user.tts_voice_name,
         "tts_rate": user.tts_rate,
+        "reminder_enabled": user.reminder_enabled,
+        "reminder_time": user.reminder_time.strftime("%H:%M") if user.reminder_time else "",
+        "reminder_consent": reminder_services.has_reminder_consent(user),
+        "push_public_key": settings.VAPID_PUBLIC_KEY if reminder_services.push_configured() else "",
     }
+
+
+@api_methods("POST")
+@api_login_required
+@csrf_protect
+def reminder_subscribe(request):
+    if not reminder_services.push_configured():
+        return error_response("unavailable", "اعلان مرورگر روی این نصب تنظیم نشده است.", status=503)
+    try:
+        payload = json_body(request)
+    except ValueError as exc:
+        return error_response("invalid", str(exc), status=422)
+    if not reminder_services.has_reminder_consent(request.user):
+        return error_response(
+            "consent", "برای اعلان یادآور، ابتدا رضایت را در تنظیمات فعال کن.", status=422
+        )
+    endpoint = str(payload.get("endpoint") or "")[:1000]
+    keys = payload.get("keys") if isinstance(payload.get("keys"), dict) else {}
+    p256dh = str(keys.get("p256dh") or "")
+    auth = str(keys.get("auth") or "")
+    if not endpoint.startswith("https://") or not p256dh or not auth:
+        return error_response("invalid", "اشتراک اعلان معتبر نیست.", status=422)
+    PushSubscription.objects.update_or_create(
+        endpoint=endpoint,
+        defaults={
+            "user": request.user,
+            "p256dh": p256dh,
+            "auth": auth,
+            "revoked_at": None,
+            "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:200],
+        },
+    )
+    return ok_response({"subscribed": True}, message_fa="اعلان مرورگر فعال شد.")
+
+
+@api_methods("POST")
+@api_login_required
+@csrf_protect
+def reminder_unsubscribe(request):
+    from django.utils import timezone
+
+    try:
+        payload = json_body(request)
+    except ValueError as exc:
+        return error_response("invalid", str(exc), status=422)
+    endpoint = str(payload.get("endpoint") or "")[:1000]
+    PushSubscription.objects.filter(user=request.user, endpoint=endpoint).update(
+        revoked_at=timezone.now()
+    )
+    return ok_response({"subscribed": False}, message_fa="اعلان مرورگر حذف شد.")
 
 
 @api_methods("GET", "POST")
@@ -256,10 +314,9 @@ def reviews_start(request):
         session, created = learning_services.start_review_session(user=request.user)
     except learning_services.ServiceError as exc:
         return error_response(exc.code, exc.message_fa, status=exc.status)
-    return ok_response(
-        {"session_id": str(session.id), "created": created},
+    return runner_start_response(
+        request, session.id, data={"created": created},
         message_fa="جلسهٔ مرور نیمه‌تمام را ادامه دادی." if not created else None,
-        redirect=reverse("learning:runner", args=[session.id]),
     )
 
 
@@ -270,10 +327,7 @@ def mistakes_practice(request):
     session, _ = mistake_services.start_remediation_session(request.user)
     if session is None:
         return ok_response({}, message_fa="فعلاً خطایی برای تمرین آماده نیست.")
-    return ok_response(
-        {"session_id": str(session.id)},
-        redirect=reverse("learning:runner", args=[session.id]),
-    )
+    return runner_start_response(request, session.id)
 
 
 def _mistake_action_payload(request):

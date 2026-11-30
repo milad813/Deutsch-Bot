@@ -11,6 +11,7 @@ from pathlib import Path
 
 from apps.exercises.grading import validate_pattern
 from apps.exercises.models import ExerciseKind, Skill
+from .a1_mobile import MOBILE_VERSION, mobile_gaps
 
 SCHEMA_VERSION = 1
 SOURCE_PREFIX = "starten-a1:v1"
@@ -164,24 +165,57 @@ def _validate_media(pack: dict, errors: list[str]) -> dict[str, dict]:
     return by_ref
 
 
+def _validate_table(table, where: str, errors: list[str]) -> None:
+    if not isinstance(table, dict):
+        errors.append(f"{where}: table باید شیء باشد.")
+        return
+    headers = table.get("headers")
+    rows = table.get("rows")
+    if not isinstance(headers, list) or not headers:
+        errors.append(f"{where}: table.headers باید فهرست غیرخالی باشد.")
+    elif len(headers) > 7:
+        errors.append(f"{where}: table بیش از ۷ ستون دارد.")
+    if not isinstance(rows, list) or not rows:
+        errors.append(f"{where}: table.rows باید فهرست غیرخالی باشد.")
+    elif isinstance(headers, list):
+        for index, row in enumerate(rows):
+            if not isinstance(row, list) or len(row) != len(headers):
+                errors.append(f"{where}: table.rows[{index}] باید هم‌طول headers باشد.")
+
+
 def _validate_teach_payload(payload: dict, media_by_ref: dict[str, dict], where: str, errors: list[str]) -> None:
     table = payload.get("table")
     if table is not None:
-        if not isinstance(table, dict):
-            errors.append(f"{where}: table باید شیء باشد.")
+        _validate_table(table, where, errors)
+    tables = payload.get("tables")
+    if tables is not None:
+        if not isinstance(tables, list):
+            errors.append(f"{where}: tables باید فهرست باشد.")
         else:
-            headers = table.get("headers")
-            rows = table.get("rows")
-            if not isinstance(headers, list) or not headers:
-                errors.append(f"{where}: table.headers باید فهرست غیرخالی باشد.")
-            elif len(headers) > 7:
-                errors.append(f"{where}: table بیش از ۷ ستون دارد.")
-            if not isinstance(rows, list) or not rows:
-                errors.append(f"{where}: table.rows باید فهرست غیرخالی باشد.")
-            elif isinstance(headers, list):
-                for index, row in enumerate(rows):
-                    if not isinstance(row, list) or len(row) != len(headers):
-                        errors.append(f"{where}: table.rows[{index}] باید هم‌طول headers باشد.")
+            for index, extra_table in enumerate(tables):
+                _validate_table(extra_table, f"{where}.tables[{index}]", errors)
+    sections = payload.get("sections")
+    if sections is not None:
+        if not isinstance(sections, list):
+            errors.append(f"{where}: sections باید فهرست باشد.")
+        else:
+            for index, section in enumerate(sections):
+                if (
+                    not isinstance(section, dict)
+                    or not _text(section.get("title_fa"))
+                    or not _text(section.get("body_fa"))
+                ):
+                    errors.append(f"{where}: sections[{index}] باید title_fa و body_fa داشته باشد.")
+    pitfalls = payload.get("pitfalls")
+    if pitfalls is not None:
+        if not isinstance(pitfalls, list):
+            errors.append(f"{where}: pitfalls باید فهرست باشد.")
+        else:
+            for index, pitfall in enumerate(pitfalls):
+                if not isinstance(pitfall, dict) or not all(
+                    _text(pitfall.get(key)) for key in ("wrong_de", "right_de", "why_fa")
+                ):
+                    errors.append(f"{where}: pitfalls[{index}] باید wrong_de، right_de و why_fa داشته باشد.")
     words = payload.get("words")
     if words is not None:
         if not isinstance(words, list) or len(words) < 2:
@@ -277,7 +311,9 @@ def _validate_nights(
             seen_numbers.add(number)
         _require(_text(night.get("title_fa")), f"{where}: title_fa لازم است.", errors)
         minutes = night.get("estimated_minutes", 60)
-        _require(isinstance(minutes, int) and 30 <= minutes <= 120, f"{where}: estimated_minutes باید ۳۰..۱۲۰ باشد.", errors)
+        minimum_minutes = 20 if pack.get("learning_schema_version") == MOBILE_VERSION else 30
+        _require(isinstance(minutes, int) and minimum_minutes <= minutes <= 120,
+                 f"{where}: estimated_minutes خارج از بازهٔ مجاز است.", errors)
         beats = night.get("beats")
         if not isinstance(beats, list) or not beats:
             errors.append(f"{where}: beats باید فهرست غیرخالی باشد.")
@@ -316,7 +352,9 @@ def _validate_nights(
                 ok_lines = isinstance(lines, list) and len(lines) >= 2 and all(
                     isinstance(line, dict) and _text(line.get("de")) for line in lines
                 )
-                _require(_text(payload.get("title_fa")) and ok_lines, f"{bwhere}: input به title_fa و حداقل دو خط دیالوگ نیاز دارد.", errors)
+                is_monologue = payload.get("speaking_mode") == "talk" and _text(payload.get("model_de"))
+                _require(_text(payload.get("title_fa")) and (ok_lines or is_monologue),
+                         f"{bwhere}: input به عنوان و دیالوگ یا نمونهٔ تک‌گویی نیاز دارد.", errors)
             elif beat_type in {"drill", "production", "assessment"}:
                 exercise_key = str(beat.get("exercise_key") or "").strip()
                 _require(exercise_key in exercise_by_key, f"{bwhere}: exercise_key «{exercise_key}» در exercises نیست.", errors)
@@ -357,7 +395,9 @@ def validate_pack(pack: dict) -> list[str]:
         )
         _require(ok_objectives, "lektion.objectives باید ۲–۳ جفت (code، توضیح) باشد.", errors)
         minutes = lektion.get("minutes", 300)
-        _require(isinstance(minutes, int) and 240 <= minutes <= 360, "lektion.minutes باید ۲۴۰..۳۶۰ باشد.", errors)
+        minimum_minutes = 100 if pack.get("learning_schema_version") == MOBILE_VERSION else 240
+        _require(isinstance(minutes, int) and minimum_minutes <= minutes <= 360,
+                 "lektion.minutes خارج از بازهٔ مجاز است.", errors)
     vocab = pack.get("vocab")
     if not isinstance(vocab, list) or not vocab:
         errors.append("vocab باید فهرست غیرخالی باشد.")
@@ -381,6 +421,8 @@ def validate_pack(pack: dict) -> list[str]:
     _validate_nights(pack, exercise_by_key, media_by_ref, errors)
     _validate_listening_media(exercise_by_key, media_by_ref, errors)
     _validate_pedagogy(pack, exercise_by_key, errors)
+    if not errors and pack.get("learning_schema_version") == MOBILE_VERSION:
+        errors.extend(mobile_gaps(pack))
     return errors
 
 

@@ -1,6 +1,8 @@
 """Public/learner pages: landing, today, courses, lesson detail (spec 17.1)."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+
+from apps.accounts import reminders as reminder_services
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -12,13 +14,20 @@ from apps.curriculum.selectors import (
     lesson_detail_data,
     monthly_report_data,
     progress_data,
+    published_lesson,
+    starten_archive_unlocks,
     starten_path_data,
     today_data,
+    today_status,
+    starten_a1_lessons,
     weekly_report_data,
 )
 from apps.ai import services as ai_services
+from apps.learning import a1_course
+from apps.learning.models import LearningSession, SessionMode
 from apps.learning.services import ServiceError, start_lesson_session
 
+from . import a1_views
 from .models import ContentStatus, Lesson
 
 
@@ -39,8 +48,24 @@ def home(request):
 @login_required
 def today(request):
     """Home of the day: real numbers only, no invented streaks (spec 16.1)."""
-    data = today_data(request.user)
+    lessons = list(starten_a1_lessons().select_related("unit").order_by("unit__order"))
+    lesson_list = a1_course.progress(request.user, lessons) if lessons else []
+    if any(lesson.study["words"] for lesson in lesson_list):
+        data = today_status(request.user)
+        data["a1_today"] = {
+            "lesson": next((lesson for lesson in lesson_list if not lesson.study["done"]), None),
+            "session": LearningSession.objects.filter(user=request.user, mode=SessionMode.A1_COURSE,
+                                                       state__in=a1_course.OPEN).order_by("-last_active_at").first(),
+            "review": a1_course.review_status(request.user),
+        }
+    else:
+        data = today_data(request.user)
     data["ai_available"] = ai_services.available()
+    data["reminder"] = (
+        reminder_services.reminder_content(request.user)
+        if reminder_services.is_due(request.user)
+        else None
+    )
     if wants_partial(request):
         return partial_json(
             request, template="curriculum/_today_body.html", context=data,
@@ -131,8 +156,19 @@ def monthly_report(request):
 
 @login_required
 def starten_path(request):
-    """A1 map: 12 Lektionen × 5 nights, real states, no locks."""
-    context = starten_path_data(request.user)
+    """Twelve course lessons and the archived nightly route."""
+    if request.GET.get("archive") == "1":
+        context = starten_path_data(request.user)
+    else:
+        lessons = list(starten_a1_lessons().select_related("unit").order_by("unit__order"))
+        a1_course.progress(request.user, lessons)
+        complete = {lesson.unit.order for lesson in lessons if lesson.study["done"]}
+        context = {
+            **starten_archive_unlocks(request.user, lessons),
+            "lessons": lessons, "a1_course_map": True, "a1_review": a1_course.review_status(request.user),
+            "a1_completed": len(complete), "a1_first_four": set(range(1, 5)) <= complete,
+            "a1_all": set(range(1, 13)) <= complete,
+        }
     if wants_partial(request):
         return partial_json(
             request, template="curriculum/_starten_path_body.html", context=context,
@@ -154,11 +190,16 @@ def courses(request):
 
 @login_required
 def lesson_detail(request, slug):
-    data = lesson_detail_data(request.user, slug)
-    if data is None:
+    lesson = published_lesson(slug)
+    if lesson is None:
         raise Http404("درس پیدا نشد.")
+    if (lesson.unit.course.slug == a1_course.COURSE_SLUG and lesson.unit.order in a1_course.TOPICS
+            and request.GET.get("archive") != "1"):
+        context = a1_views.lesson_context(request.user, lesson)
+        return a1_views._render(request, context, "curriculum/_a1_lesson.html", lesson.title_fa)
+    data = lesson_detail_data(request.user, slug, lesson=lesson)
     context = {
-        "lesson": data["lesson"],
+        "lesson": lesson,
         "objectives": data["objectives"],
         "prerequisites": data["prerequisites"],
         "key_vocab": data["key_vocab"],

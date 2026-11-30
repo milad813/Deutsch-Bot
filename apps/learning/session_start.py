@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from apps.curriculum.models import Lesson
 from apps.exercises.models import ExerciseKind, ExerciseRevision, LessonExercise
-from apps.learning.models import ActivityKind, LearningSession, SessionActivity, SessionMode, SessionState
+from apps.learning.models import ActivityKind, ActivityState, LearningSession, SessionActivity, SessionMode, SessionState
 from apps.learning.review_items import (
     add_review_activity,
     first_published_sense,
@@ -16,6 +16,12 @@ from apps.learning.session_state import InvalidError, NotFoundError, existing_op
 from apps.reviews import services as review_services
 
 MAX_WARMUP_ITEMS = 3
+LEGACY_STARTEN_UNITS = {
+    "stell-dich-vor": 1, "zahlen-und-buchstabieren": 1, "meine-familie": 2,
+    "essen-und-trinken": 3, "kaufen-und-preise": 3, "arbeit-und-alltag": 4,
+    "zeit-und-termine": 5, "wohnen-und-zimmer": 6, "stadt-und-weg": 8,
+    "verkehr-und-fahrkarten": 8, "gesundheit-basics": 11, "nachricht-und-anfrage": 12,
+}
 
 
 def _vocab_item_payload(item) -> dict:
@@ -100,6 +106,16 @@ def start_lesson_session(*, user, lesson: Lesson, time_budget_minutes: int | Non
     """Start (or resume) a lesson session for the user (spec 10.1)."""
     if not lesson.is_published:
         raise NotFoundError("این درس منتشر نشده است.")
+    existing = existing_open_session(user, lesson=lesson)
+    if existing is not None:
+        return existing, False
+    if lesson.slug in LEGACY_STARTEN_UNITS and lesson.unit.course.slug == "a1-foundation":
+        replacement = Lesson.objects.filter(
+            unit__course__slug="starten-wir-a1", unit__order=LEGACY_STARTEN_UNITS[lesson.slug],
+            status="published", nights__beats__payload__has_key="mobile_version",
+        ).distinct().first()
+        if replacement:
+            lesson = replacement
     night_numbers = list(lesson.nights.order_by("number").values_list("number", flat=True))
     if night_numbers:
         from . import tutor as tutor_services
@@ -117,10 +133,6 @@ def start_lesson_session(*, user, lesson: Lesson, time_budget_minutes: int | Non
         if next_night is None:
             raise InvalidError("این درس کامل شده؛ از نقشهٔ A1 یک شب انتخاب کن.")
         return tutor_services.start_night_session(user=user, lesson=lesson, night_number=next_night)
-    existing = existing_open_session(user, lesson=lesson)
-    if existing is not None:
-        return existing, False
-
     now = timezone.now()
     try:
         # Savepoint: a concurrent start wins the partial unique constraint
@@ -293,6 +305,6 @@ def start_review_session(*, user, limit: int = 10):
         )
     make_activity(session, order=order, kind=ActivityKind.SUMMARY, payload={"schema_version": 1}, buffer=pending)
     SessionActivity.objects.bulk_create(pending)
-    session.current_activity = pending[0]
+    session.current_activity = next(row for row in pending if row.state != ActivityState.UNAVAILABLE)
     session.save(update_fields=["current_activity", "updated_at"])
     return session, True

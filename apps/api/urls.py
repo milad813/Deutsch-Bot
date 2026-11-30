@@ -1,12 +1,32 @@
+from functools import wraps
+
+from django.http import Http404
 from django.urls import path
 
 from apps.ai import api as ai_api
 from apps.content import views as content_views
+from apps.learning import views as learning_views
 from apps.reviews import views as review_views
 
 from . import session_views, views
+from .decorators import api_login_required, api_methods
+from .responses import error_response
 
 app_name = "api"
+
+
+def post_action(view):
+    @api_methods("POST")
+    @api_login_required
+    @wraps(view)
+    def action(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except Http404:
+            return error_response("not_found", "مورد درخواستی پیدا نشد.", status=404)
+
+    return action
+
 
 urlpatterns = [
     path("me/", views.me, name="me"),
@@ -21,12 +41,16 @@ urlpatterns = [
     path("reviews/cards/<uuid:card_id>/reset/", review_views.card_reset, name="review_card_reset"),
     path("vocabulary/entries/<uuid:entry_id>/known/", content_views.entry_known, name="vocabulary_entry_known"),
     path("vocabulary/entries/<uuid:entry_id>/reset/", content_views.entry_reset, name="vocabulary_entry_reset"),
+    path("vocabulary/chapters/<uuid:chapter_id>/review/", post_action(content_views.chapter_review),
+         {"api": True}, name="vocabulary_chapter_review"),
     path("mistakes/", views.mistakes, name="mistakes"),
     path("mistakes/practice/", views.mistakes_practice, name="mistakes_practice"),
     path("mistakes/<uuid:error_id>/archive/", views.mistakes_archive, name="mistakes_archive"),
     path("mistakes/<uuid:error_id>/ignore/", views.mistakes_ignore, name="mistakes_ignore"),
     path("mistakes/<uuid:error_id>/report/", views.mistakes_report, name="mistakes_report"),
     path("settings/", views.settings, name="settings"),
+    path("reminders/subscribe/", views.reminder_subscribe, name="reminder_subscribe"),
+    path("reminders/unsubscribe/", views.reminder_unsubscribe, name="reminder_unsubscribe"),
     path("ai/status/", ai_api.status, name="ai_status"),
     path("ai/connection/", ai_api.connection, name="ai_connection"),
     path("ai/test/", ai_api.test_connection, name="ai_test"),
@@ -41,6 +65,17 @@ urlpatterns = [
     path("ai/roleplay/<uuid:conversation_id>/reply/", ai_api.roleplay_reply, name="ai_roleplay_reply"),
     path("ai/roleplay/<uuid:conversation_id>/finish/", ai_api.roleplay_finish, name="ai_roleplay_finish"),
     path("sessions/", session_views.start, name="session_start"),
+    path("a1/review/", session_views.a1_start, {"action": "review"}, name="a1_review_start"),
+    path("a1/lessons/<slug:slug>/quiz/", session_views.a1_start, {"action": "vocab-quiz"}, name="a1_quiz_start"),
+    path("a1/lessons/<slug:slug>/study/<slug:action>/<slug:part>/", session_views.a1_start, name="a1_study_start"),
+    path("archive/exam/", post_action(learning_views.a1_exam_start), {"api": True}, name="archive_exam"),
+    path("archive/check/", post_action(learning_views.l1_l4_check_start), {"api": True}, name="archive_check"),
+    path("archive/lessons/<slug:slug>/nights/<int:night_number>/", post_action(learning_views.start_night),
+         {"api": True}, name="archive_night"),
+    path("archive/lessons/<slug:slug>/nights/<int:night_number>/practice/", post_action(learning_views.extra_practice),
+         {"api": True}, name="archive_practice"),
+    path("archive/lessons/<slug:slug>/nights/<int:night_number>/homework/", post_action(learning_views.homework),
+         {"api": True}, name="archive_homework"),
     path("sessions/<uuid:session_id>/", session_views.snapshot, name="session_snapshot"),
     path("sessions/<uuid:session_id>/present/<int:order>/", session_views.present, name="session_present"),
     path("sessions/<uuid:session_id>/attempts/<int:order>/", session_views.attempt, name="session_attempt"),
@@ -52,4 +87,5 @@ urlpatterns = [
     path("sessions/<uuid:session_id>/resume/", session_views.resume, name="session_resume"),
     path("sessions/<uuid:session_id>/cancel/", session_views.cancel, name="session_cancel"),
     path("sessions/<uuid:session_id>/finish/", session_views.finish, name="session_finish"),
+    path("sessions/<uuid:session_id>/exam/expire/", session_views.exam_expire, name="exam_expire"),
 ]

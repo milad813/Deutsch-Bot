@@ -36,13 +36,15 @@ def existing_open_session(user, *, lesson=None):
     if lesson is not None:
         qs = qs.filter(mode=SessionMode.LESSON, lesson=lesson)
     else:
-        qs = qs.exclude(mode=SessionMode.LESSON)
+        qs = qs.filter(mode__in=[SessionMode.REVIEW, SessionMode.REMEDIATION])
     return qs.select_for_update().first()
 
 
 def get_session_or_404(user, session_id) -> LearningSession:
     session = (
-        LearningSession.objects.filter(pk=session_id).select_related("lesson", "current_activity").first()
+        LearningSession.objects.filter(pk=session_id)
+        .select_related("lesson__unit", "current_activity", "exam_run")
+        .first()
     )
     if session is None or session.user_id != user.id:
         # Ownership probes must not distinguish "exists but not yours" (AC24).

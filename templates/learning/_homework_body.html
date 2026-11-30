@@ -39,7 +39,7 @@
 
     <div class="flex gap-2 flex-wrap mt-5">
       <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">مرور واژه‌ها</a>
-      <form method="post">
+      <form method="post" action="{% url 'learning:homework' lesson.slug night.number %}" data-ajax-form data-api="{% url 'api:archive_homework' lesson.slug night.number %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-primary">
           {% if completion %}به‌روزرسانی ثبت انجام{% else %}تکلیف را انجام دادم{% endif %}

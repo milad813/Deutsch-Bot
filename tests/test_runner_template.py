@@ -72,7 +72,7 @@ def test_runner_partial_keeps_single_root(client, user, lesson):
     assert body["data"]["html"].count('id="runner-root"') == 1
 
 
-def test_evaluated_exercise_shows_feedback_before_collapsed_prompt(client, user, lesson):
+def test_evaluated_exercise_shows_feedback_with_visible_prompt(client, user, lesson):
     session, _ = services.start_lesson_session(user=user, lesson=lesson)
     _drive_to_first_exercise(user, session)
     _present_and_submit(session, 2, _answer_for(session, 2))
@@ -80,16 +80,15 @@ def test_evaluated_exercise_shows_feedback_before_collapsed_prompt(client, user,
 
     html = client.get(reverse("learning:runner", args=[session.id])).content.decode()
 
-    assert html.index('id="session-feedback"') < html.index('<div class="card">')
-    assert '<details class="prompt-review">' in html
-    assert "نمایش سؤال" in html
+    assert html.index('class="answered-prompt"') < html.index('id="session-feedback"')
+    assert "نمایش سؤال" not in html
     assert 'name="option_id"' not in html
     assert "ارسال پاسخ" not in html
     assert "data-runner-form" in html
     assert f'/api/v1/sessions/{session.id}/advance/' in html
 
 
-def test_evaluated_review_item_collapses_prompt_and_offers_advance(
+def test_evaluated_review_item_keeps_prompt_visible_and_offers_advance(
     client, user, finished_lesson_session
 ):
     ReviewCard.objects.filter(user=user).update(due_at=timezone.now() - timedelta(minutes=5))
@@ -117,7 +116,7 @@ def test_evaluated_review_item_collapses_prompt_and_offers_advance(
 
     html = client.get(reverse("learning:runner", args=[session.id])).content.decode()
 
-    assert '<details class="prompt-review">' in html
+    assert 'class="answered-prompt"' in html
     assert 'name="option_id"' not in html
     assert 'name="answer"' not in html
     assert f'/api/v1/sessions/{session.id}/advance/' in html
@@ -176,7 +175,7 @@ def test_no_javascript_token_order_form_completes_exercise(client, user, lesson)
     assert activity.result == "correct_independent"
 
 
-def test_text_answer_input_receives_focus(client, user, lesson):
+def test_text_answer_input_does_not_force_open_mobile_keyboard(client, user, lesson):
     session, _ = services.start_lesson_session(user=user, lesson=lesson)
     while True:
         activity = session.current_activity
@@ -210,4 +209,4 @@ def test_text_answer_input_receives_focus(client, user, lesson):
     answer_input = re.search(r'<input\b[^>]*name="answer"[^>]*>', html)
 
     assert answer_input is not None
-    assert "autofocus" in answer_input.group(0)
+    assert "autofocus" not in answer_input.group(0)

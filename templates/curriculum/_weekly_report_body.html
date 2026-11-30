@@ -54,7 +54,7 @@
       <p class="hero-lesson">{{ next_night.lesson.title_fa }} — شب {{ next_night.night.number|fa_number }}</p>
       <p class="muted de" lang="de">{{ next_night.night.title_de|default:next_night.lesson.title_de }}</p>
       <div class="progress-links-row mt-3">
-        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}">
+        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}" data-ajax-form data-api="{% url 'api:archive_night' next_night.lesson.slug next_night.night.number %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-primary">
             {% include "partials/icon.html" with name="play" size=20 %}

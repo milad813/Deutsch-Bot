@@ -155,6 +155,18 @@ def test_start_night_view_redirects_to_runner(client, user, starten_lesson):
 
 
 @pytest.mark.django_db
+def test_archive_api_starts_night_and_renders_runner(client, user, starten_lesson):
+    client.force_login(user)
+    response = client.post(f"/api/v1/archive/lessons/{starten_lesson.slug}/nights/1/")
+    assert response.status_code == 200
+    body = response.json()
+    session = LearningSession.objects.get(user=user, night_number=1)
+    assert body["redirect"] == f"/learn/sessions/{session.pk}/"
+    assert 'id="runner-root"' in body["ui"]["html"]
+    assert client.post("/api/v1/archive/exam/").json()["error"]["code"] == "locked"
+
+
+@pytest.mark.django_db
 def test_today_lists_starten_nights(client, user, starten_lesson):
     client.force_login(user)
     body = client.get("/today/").content.decode("utf-8")

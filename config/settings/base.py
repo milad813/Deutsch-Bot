@@ -219,6 +219,11 @@ AI_REQUEST_THROTTLE = {"limit": 6, "window": 60}
 # DJANGO_SECRET_KEY; set an explicit Fernet key in production.
 AI_CREDENTIALS_KEY = env_str("AI_CREDENTIALS_KEY", "")
 
+# Web Push (optional): absent keys hide the reminder feature gracefully.
+VAPID_PUBLIC_KEY = env_str("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = env_str("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = env_str("VAPID_SUBJECT", "mailto:admin@localhost")
+
 # Pagination for the vocabulary bank and long lists.
 VOCAB_PAGE_SIZE = 100
 

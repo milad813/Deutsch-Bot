@@ -1,40 +1,47 @@
+{% load fa_dates %}
 <div data-nav-key="grammar">
   <header class="page-header">
     <div>
       <h1>گرامر A1</h1>
-      <p class="muted">توضیح کوتاه فارسی، الگوی آلمانی و چند مثال. هر قاعده به درس مربوطش وصل است.</p>
+      <p class="muted">همهٔ ۴۶ قاعدهٔ دوره در ۱۲ درس: توضیح فارسی، جدول، مثال و خطاهای رایج. {{ total|fa_number }} موضوع.</p>
     </div>
   </header>
 
-  <form class="card grammar-search" action="{% url 'grammar:index' %}" method="get" role="search">
-    <label for="grammar-query">جست‌وجوی قاعده</label>
+  <form class="card grammar-search" action="{% url 'grammar:index' %}" method="get" role="search" data-ajax-search>
+    <label for="grammar-query">جست‌وجوی قاعده (فارسی یا آلمانی)</label>
     <div class="grammar-search-controls">
-      <input class="field-input" type="search" id="grammar-query" name="q" value="{{ query }}" maxlength="100" placeholder="مثلاً حالت مفعولی یا جای فعل">
+      <input class="field-input" type="search" id="grammar-query" name="q" value="{{ query }}" maxlength="100" placeholder="مثلاً حالت مفعولی یا Perfekt">
       <button class="btn btn-primary" type="submit">جست‌وجو</button>
-      {% if query %}<a class="btn btn-ghost" href="{% url 'grammar:index' %}">پاک کردن</a>{% endif %}
+      {% if query or lesson %}<a class="btn btn-ghost" href="{% url 'grammar:index' %}">پاک کردن</a>{% endif %}
+    </div>
+    <div class="word-chips mt-2" role="list" aria-label="فیلتر درس">
+      {% for number, title in lesson_titles.items %}
+        <a role="listitem" class="word-chip{% if lesson == number %} word-chip-active{% endif %}" href="{% url 'grammar:index' %}?lesson={{ number }}">Lektion {{ number|fa_number }}</a>
+      {% endfor %}
     </div>
   </form>
 
-  {% if notes %}
-    <div class="grammar-grid">
-      {% for note in notes %}
-        <article class="card">
-          <h2 class="text-lg font-bold"><a class="link-brand" href="{% url 'grammar:detail' note.slug %}">{{ note.title_fa }}</a></h2>
-          {% if note.summary_fa %}<p class="muted text-sm mt-1">{{ note.summary_fa }}</p>{% endif %}
-          {% if note.lesson %}
-            <p class="text-xs muted mt-2">درس: <a class="link-brand" href="{% url 'curriculum:lesson_detail' note.lesson.slug %}">{{ note.lesson.title_fa }}</a></p>
-          {% endif %}
-        </article>
-      {% endfor %}
-    </div>
+  {% if rows %}
+    {% for row in rows %}
+      <section class="page-section" aria-label="Lektion {{ row.number|fa_number }}">
+        <h2 class="section-title mb-2">Lektion {{ row.number|fa_number }} · {{ row.title }}</h2>
+        <div class="grammar-grid">
+          {% for entry in row.topics %}
+            <article class="card">
+              <h3 class="text-lg font-bold"><a class="link-brand" href="{% url 'grammar:detail' entry.topic.key %}">{{ entry.topic.title }}</a></h3>
+              <p class="muted text-sm mt-1">{{ entry.topic.situation }}</p>
+              {% for de, fa in entry.examples %}
+                <p class="mt-2 text-sm"><bdi class="de" lang="de">{{ de }}</bdi>{% if fa %}<span class="muted block">{{ fa }}</span>{% endif %}</p>
+              {% endfor %}
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
   {% else %}
     <div class="card empty-state">
-      {% if query %}
-        <h2>برای «{{ query }}» قاعده‌ای پیدا نشد</h2>
-        <a class="btn btn-secondary" href="{% url 'grammar:index' %}">همهٔ قاعده‌ها</a>
-      {% else %}
-        <h2>قاعده‌ای ثبت نشده</h2>
-      {% endif %}
+      <h2>{% if query %}برای «{{ query }}» قاعده‌ای پیدا نشد{% else %}قاعده‌ای در این درس نیست{% endif %}</h2>
+      <a class="btn btn-secondary" href="{% url 'grammar:index' %}">همهٔ قاعده‌ها</a>
     </div>
   {% endif %}
 </div>

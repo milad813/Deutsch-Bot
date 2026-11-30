@@ -27,14 +27,15 @@
       </figure>
     {% endif %}
     {% if data.prompt.glossary %}
-      <details class="mt-2">
-        <summary class="cursor-pointer text-sm link-brand">واژه‌نامهٔ متن</summary>
-        <ul class="mt-2 space-y-1 text-sm">
-          {% for item in data.prompt.glossary %}
-            <li><span class="de" lang="de">{{ item.de }}</span>{% if item.fa %} — <span class="muted">{{ item.fa }}</span>{% endif %}</li>
-          {% endfor %}
-        </ul>
-      </details>
+      <p class="text-xs muted mt-2">واژه‌نامهٔ متن</p>
+      <div class="word-chips mt-2" aria-label="واژه‌نامهٔ متن">
+        {% for item in data.prompt.glossary %}
+          <details class="word-chip">
+            <summary><bdi class="de" lang="de">{{ item.de }}</bdi></summary>
+            <p class="text-sm muted">{{ item.fa }}</p>
+          </details>
+        {% endfor %}
+      </div>
     {% endif %}
     {% if data.prompt.text_fa %}
       <details class="mt-2">

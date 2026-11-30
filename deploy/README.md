@@ -99,3 +99,19 @@ docker compose up -d web
 `deutsch.miladpaykar.ir` در Cloudflare فقط-DNS است و مستقیم به 185.191.79.93
 می‌رسد؛ اگر `deutsch.miladpaykar.ir` proxied (ابر نارنجی) بماند، صدور گواهی
 Let's Encrypt در edge ممکن است شکست بخورد — در آن صورت رکورد را DNS-only کن.
+
+## یادآور روزانه (اختیاری، Web Push)
+
+برای اعلان مرورگر، سه متغیر را در `.env` سرور بگذار: `VAPID_PUBLIC_KEY`،
+`VAPID_PRIVATE_KEY` و اختیاری `VAPID_SUBJECT`. بدون این کلیدها یادآور فقط
+به‌صورت بنر داخل صفحهٔ «امروز» نمایش داده می‌شود و اشتراک push غیرفعال است.
+
+ارسال زمان‌بندی‌شده بدون Celery انجام می‌شود؛ روی هاست یک cron هر ۵ دقیقه:
+
+```
+*/5 * * * * cd /path/to/deploy && docker compose exec -T web python manage.py send_reminders
+```
+
+دستور برای هر کاربر یک‌بار در روز (به تاریخ محلی خودش) رکورد `ReminderDelivery`
+می‌سازد و فقط اگر امروز فعالیتی ثبت نشده باشد اعلان می‌فرستد. برای آزمون دستی:
+`manage.py send_reminders --dry-run --now=2026-05-01T08:30:00+03:30`.

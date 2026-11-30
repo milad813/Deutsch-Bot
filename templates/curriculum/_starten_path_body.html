@@ -1,10 +1,13 @@
+{% if a1_course_map %}
+  {% include "curriculum/_a1_path.html" %}
+{% else %}
 {% load fa_dates %}
 <div class="path-page" data-nav-key="courses">
   <header class="page-header">
     <div>
       <p class="eyebrow">Starten Wir! A1</p>
       <h1>نقشهٔ A1</h1>
-      <p class="muted">۱۲ Lektion در ۶۰ شب. بیشتر جلسه‌ها حدود ۵۰ دقیقه‌اند.</p>
+      <p class="muted">۱۲ Lektion در ۶۰ شب. تمرین اصلی هر شب حدود {{ core_min_minutes|fa_number }} تا {{ core_max_minutes|fa_number }} دقیقه است.</p>
     </div>
     <a href="{% url 'curriculum:courses' %}" class="text-link">همهٔ دوره‌ها</a>
   </header>
@@ -30,20 +33,20 @@
       <div class="section-heading">
         <div>
           <h2 id="a1-next-title">قدم بعدی</h2>
-          <p class="muted">نزدیک‌ترین شبِ ناتمام؛ می‌توانی هر شب دیگری را هم انتخاب کنی.</p>
+          <p class="muted">اولین شب ناتمام مسیر. شب‌های قبلی را هم می‌توانی دوباره تمرین کنی.</p>
         </div>
       </div>
       <p class="hero-lesson">{{ next_night.lesson.title_fa }} — شب {{ next_night.night.number|fa_number }}</p>
       <p class="muted de" lang="de">{{ next_night.night.title_de|default:next_night.lesson.title_de }}</p>
       <div class="progress-links-row mt-3">
-        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}">
+        <form method="post" action="{% url 'learning:start_night' next_night.lesson.slug next_night.night.number %}" data-ajax-form data-api="{% url 'api:archive_night' next_night.lesson.slug next_night.night.number %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-primary">
             {% include "partials/icon.html" with name="play" size=20 %}
             {% if next_night.night.is_active %}ادامهٔ{% else %}شروع{% endif %} شب {{ next_night.night.number|fa_number }}
           </button>
         </form>
-        <a href="{% url 'curriculum:lesson_detail' next_night.lesson.slug %}" class="btn btn-secondary">جزئیات درس</a>
+        <a href="{% url 'curriculum:lesson_detail' next_night.lesson.slug %}?archive=1" class="btn btn-secondary">جزئیات درس</a>
       </div>
     </section>
   {% endif %}
@@ -80,7 +83,7 @@
               <span class="badge">{{ lesson.completed_count|fa_number }} از {{ lesson.night_rows|length|fa_number }} شب</span>
             {% endif %}
           </div>
-          <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+          <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}?archive=1">{{ lesson.title_fa }}</a></h3>
           <p class="de muted" lang="de">{{ lesson.title_de }}</p>
           <details class="path-night-list">
             <summary>شب‌های این درس</summary>
@@ -95,7 +98,7 @@
                 {% if night.is_active %}
                   <span class="badge badge-brand">در جریان</span>
                 {% elif night.is_done %}
-                  <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}">
+                  <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}" data-ajax-form data-api="{% url 'api:archive_night' lesson.slug night.number %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-ghost btn-sm" aria-label="تمرین دوبارهٔ شب {{ night.number|fa_number }}">تمرین دوباره</button>
                   </form>
@@ -105,9 +108,9 @@
             </ul>
           </details>
           <div class="lesson-card-footer">
-            <a href="{% url 'curriculum:lesson_detail' lesson.slug %}" class="text-link">جزئیات</a>
+            <a href="{% url 'curriculum:lesson_detail' lesson.slug %}?archive=1" class="text-link">جزئیات</a>
             {% if lesson.next_night %}
-              <form method="post" action="{% url 'learning:start_night' lesson.slug lesson.next_night.number %}">
+              <form method="post" action="{% url 'learning:start_night' lesson.slug lesson.next_night.number %}" data-ajax-form data-api="{% url 'api:archive_night' lesson.slug lesson.next_night.number %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-secondary btn-sm">
                   {% if lesson.next_night.is_active %}ادامه{% else %}شروع{% endif %} شب {{ lesson.next_night.number|fa_number }}
@@ -137,12 +140,12 @@
         <div>
           <p class="eyebrow">سنجش تجمعی</p>
           <h2 id="a1-exam-title">آزمون جامع A1</h2>
-          <p class="muted">۳۷ آیتم از مهارت‌های شنیدن، خواندن، گرامر، واژگان و نوشتن؛ بدون کمک AI، بدون نمایش پاسخ و بدون اثر روی FSRS یا دفترچهٔ اشتباهات.</p>
+          <p class="muted">مینی‌ماک زمان‌دار A1 — نه آزمون رسمی گوته. بخش‌های شنیدن، خواندن و نوشتن با زمان‌سنج جدا می‌شوند؛ بدون کمک AI، بدون نمایش پاسخ و بدون اثر روی FSRS یا دفترچهٔ اشتباهات.</p>
         </div>
       </div>
-      <form method="post" action="{% url 'learning:a1_exam' %}" class="mt-3">
+      <form method="post" action="{% url 'learning:a1_exam' %}" data-ajax-form data-api="{% url 'api:archive_exam' %}" class="mt-3">
         {% csrf_token %}
-        <button type="submit" class="btn btn-secondary">شروع آزمون جامع (۳۷ آیتم)</button>
+        <button type="submit" class="btn btn-secondary">شروع مینی‌ماک A1</button>
       </form>
     </section>
   {% elif first_four_complete %}
@@ -155,7 +158,7 @@
         </div>
         <span class="badge">{{ first_four_completed|fa_number }} / ۲۰</span>
       </div>
-      <form method="post" action="{% url 'learning:l1_l4_check' %}" class="mt-3">
+      <form method="post" action="{% url 'learning:l1_l4_check' %}" data-ajax-form data-api="{% url 'api:archive_check' %}" class="mt-3">
         {% csrf_token %}
         <button type="submit" class="btn btn-secondary">شروع ارزیابی Lektion 1-4</button>
       </form>
@@ -182,6 +185,9 @@
         </div>
         {% if last_exam.percent is not None %}<span class="badge badge-brand">{{ last_exam.percent|fa_number }}٪</span>{% endif %}
       </div>
+      {% if last_exam.run_id %}
+        <a class="btn btn-secondary mt-3" href="{% url 'learning:exam_result' last_exam.run_id %}">کارنامهٔ مینی‌ماک</a>
+      {% endif %}
     </section>
   {% endif %}
 
@@ -198,3 +204,5 @@
     </article>
   </section>
 </div>
+
+{% endif %}

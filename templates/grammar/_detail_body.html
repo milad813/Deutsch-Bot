@@ -1,34 +1,66 @@
+{% load fa_dates %}
 <div data-nav-key="grammar">
   <nav class="breadcrumb" aria-label="مسیر صفحه">
     <a href="{% url 'grammar:index' %}">گرامر</a>
     <span aria-hidden="true">/</span>
-    <span aria-current="page">{{ note.title_fa }}</span>
+    <span aria-current="page">{{ topic.title }}</span>
   </nav>
 
   <article class="card page-section">
     <header class="mb-4">
-      <span class="badge badge-brand">سطح {{ note.level }}</span>
-      <h1 class="text-2xl font-bold mt-2">{{ note.title_fa }}</h1>
-      {% if note.summary_fa %}<p class="muted mt-1">{{ note.summary_fa }}</p>{% endif %}
+      <span class="badge badge-brand">Lektion {{ number|fa_number }} · {{ lesson_title }}</span>
+      <h1 class="text-2xl font-bold mt-2">{{ topic.title }}</h1>
+      <p class="muted mt-1">{{ topic.situation }}</p>
     </header>
 
-    <div class="grammar-body">{{ note.body_fa|linebreaks }}</div>
+    <div class="grammar-body">
+      {% for step in topic.steps %}<p>{{ step }}</p>{% endfor %}
+    </div>
 
-    {% if note.examples %}
+    {% if table %}{% include "learning/partials/grammar_table.html" with table=table %}{% endif %}
+
+    {% if topic.examples %}
       <h2 class="section-title mt-5 mb-2">مثال‌ها</h2>
       <ul class="stack gap-2">
-        {% for example in note.examples %}
+        {% for de, fa in topic.examples %}
           <li class="prompt-block">
-            <span class="de text-lg" lang="de">{{ example.de }}</span>
-            {% include "partials/speak_button.html" with text=example.de %}
-            {% if example.fa %}<span class="muted block text-sm mt-1">{{ example.fa }}</span>{% endif %}
+            <span class="de text-lg" lang="de">{{ de }}</span>
+            {% include "partials/speak_button.html" with text=de %}
+            {% if fa %}<span class="muted block text-sm mt-1">{{ fa }}</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
     {% endif %}
 
-    {% if note.lesson %}
-      <p class="mt-5"><a class="link-brand" href="{% url 'curriculum:lesson_detail' note.lesson.slug %}">رفتن به درس «{{ note.lesson.title_fa }}»</a></p>
+    {% if topic.drills %}
+      <h2 class="section-title mt-5 mb-2">خطاهای رایج</h2>
+      <ul class="stack gap-2">
+        {% for drill in topic.drills %}
+          <li class="prompt-block">
+            <span class="de" lang="de">{{ drill.de }}</span>
+            {% if drill.fa %}<span class="muted block text-sm">{{ drill.fa }}</span>{% endif %}
+            {% if drill.why %}<span class="text-xs faint block mt-1">{{ drill.why }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
     {% endif %}
+
+    {% if supplement %}
+      <h2 class="section-title mt-5 mb-2">{{ supplement.title_fa }}</h2>
+      {% if supplement.summary_fa %}<p class="muted">{{ supplement.summary_fa }}</p>{% endif %}
+      <div class="grammar-body">{{ supplement.body_fa|linebreaks }}</div>
+      {% if supplement.examples %}
+        <ul class="stack gap-2 mt-2">
+          {% for example in supplement.examples %}
+            <li class="prompt-block"><span class="de" lang="de">{{ example.de }}</span>{% if example.fa %}<span class="muted block text-sm">{{ example.fa }}</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+
+    <p class="mt-5 flex gap-3 flex-wrap">
+      {% if lesson_slug %}<a class="link-brand" href="{% url 'curriculum:lesson_detail' lesson_slug %}">درس Lektion {{ number|fa_number }}</a>{% endif %}
+      {% if lesson_slug %}<a class="link-brand" href="{% url 'curriculum:a1_section' lesson_slug 'grammar' %}">تمرین و کارت‌های گرامر این درس</a>{% endif %}
+    </p>
   </article>
 </div>

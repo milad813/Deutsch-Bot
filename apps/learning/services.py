@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.exercises.grading import grade as grade_exercise
 from apps.exercises.models import ExerciseKind, RevisionOption
+from apps.learning import exam as exam_services
 from apps.learning.completion import finish as finish
 from apps.learning.models import (
     ActivityEvent,
@@ -15,11 +16,13 @@ from apps.learning.models import (
     ActivityState,
     Attempt,
     AttemptEvaluation,
+    ExamRun,
     LearningSession,
     OBSERVATION_KINDS,
     Presentation,
     ResultCategory,
     SessionActivity,
+    SessionMode,
     SessionState,
 )
 from apps.learning.review_items import review_remediation_payload as review_remediation_payload
@@ -40,16 +43,45 @@ from apps.reviews.grading import grade_review_item
 from apps.reviews.models import ReviewDirection
 
 
+ANSWER_KINDS = {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM, ActivityKind.REVIEW_WARMUP_ITEM}
+
+
+def _exam_run(session):
+    """Load the exam run once and cache it on the instance (review mode only)."""
+    if session.mode != SessionMode.REVIEW:
+        return None
+    run = ExamRun.objects.filter(session=session).first()
+    if run is not None:
+        session.exam_run = run
+    return run
+
+
+def _exam_guard(session, now):
+    """Enforce exam section deadlines before mutating (no-op outside exams)."""
+    run = _exam_run(session)
+    if run is None:
+        return
+    exam_services.sync_exam(session, now)
+    if run.status != ExamRun.Status.ACTIVE:
+        raise ConflictError("زمان آزمون تمام شده است؛ کارنامه را ببین.")
+
+
 @transaction.atomic
 def present_activity(*, user, session_id, order: int) -> Presentation:
     """Open one showing of the current item (spec 11.1). Mutating POST."""
     session = locked_session(user, session_id)
+    _exam_guard(session, timezone.now())
     if session.state != SessionState.ACTIVE:
         raise ConflictError("این جلسه فعال نیست.")
     activity = session.current_activity
     if activity is None or activity.order != order:
         raise ConflictError("این فعالیت دیگر فعالیت جاری نیست.")
-    if activity.kind not in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM, ActivityKind.REVIEW_WARMUP_ITEM}:
+    return _present_current(session, activity)
+
+
+def _present_current(session, activity):
+    """Present the current activity while its session is locked."""
+    if activity.kind not in ANSWER_KINDS:
         raise InvalidError("این فعالیت با مشاهده تکمیل می‌شود، نه بازنمایش.")
 
     if activity.state == ActivityState.UNAVAILABLE:
@@ -204,6 +236,19 @@ def _grading_answer(activity: SessionActivity, presentation: Presentation, answe
         order = [token_order_map[token_id] for token_id in answer.get("order", [])]
     except (KeyError, TypeError):
         raise InvalidError("توکن ارسالی به این بازنمایش تعلق ندارد.") from None
+    policy = activity.revision.answer_policy.payload
+    variant_index = presentation.rendered.get("variant_index", 0)
+    if variant_index:
+        variants = policy.get("variants") or []
+        if variant_index <= len(variants):
+            policy = {**policy, **(variants[variant_index - 1].get("policy") or {})}
+    expected = policy.get("correct_order")
+    if expected and order != expected:
+        surfaces = {token_order_map[item["token_id"]]: item["text"] for item in presentation.rendered["items"]}
+        if all(index in surfaces for index in expected) and [surfaces[index] for index in order] == [
+            surfaces[index] for index in expected
+        ]:
+            order = expected
     return {"type": "tokens", "order": order}
 
 
@@ -223,6 +268,7 @@ def submit_attempt(
     idempotency_key: str,
     answer: dict,
     help_flags: dict | None = None,
+    smooth: bool = False,
 ) -> tuple[AttemptEvaluation, bool]:
     """Submit one attempt for the current item.
 
@@ -253,6 +299,7 @@ def submit_attempt(
             return duplicate_key.evaluation, True  # AC09
         raise ConflictError("این کلید ارسال با payload متفاوت استفاده شده است؛ دادهٔ قبلی محفوظ ماند.")
 
+    _exam_guard(session, timezone.now())
     if session.state != SessionState.ACTIVE:
         raise ConflictError("این جلسه فعال نیست؛ ادامه را بزن یا جلسه را بازیابی کن.")
     activity = session.current_activity
@@ -357,12 +404,49 @@ def submit_attempt(
     # versioned resolution policy (never instant resolution, AC07).
     _record_mistake_outcome(session, activity, attempt, evaluation, flags, now)
 
-    if activity.kind == ActivityKind.REVIEW_WARMUP_ITEM and activity.card_id:
-        from apps.reviews.services import apply_result as apply_review_result
+    if activity.card_id:
+        from apps.learning.study_goals import complete_card_attempt
 
-        apply_review_result(activity.card, outcome.category, attempt=attempt, now=now)
+        complete_card_attempt(activity.card_id, outcome.category, attempt=attempt, now=now)
+    elif session.mode == SessionMode.A1_COURSE:
+        from apps.learning.a1_course import record_practice_result
+
+        record_practice_result(session, activity, outcome.category, attempt=attempt, now=now)
+    elif activity.kind == ActivityKind.EXERCISE and outcome.category == ResultCategory.INCORRECT:
+        from apps.learning.study_goals import append_repair
+
+        append_repair(session, activity)
+
+    if session.mode == SessionMode.A1_COURSE and outcome.category == ResultCategory.INCORRECT:
+        from apps.learning.a1_course import append_review_repair
+
+        append_review_repair(session, activity)
+
+    if (smooth or activity.payload.get("a1_choice")) and (
+        activity.kind == ActivityKind.ASSESSMENT_ITEM
+        or outcome.category == ResultCategory.CORRECT_INDEPENDENT
+    ):
+        if activity.kind != ActivityKind.ASSESSMENT_ITEM:
+            activity.payload = {**activity.payload, "inline_feedback": True}
+            activity.save(update_fields=["payload"])
+        next_activity = _advance_current(session)
+        if next_activity is not None and next_activity.state == ActivityState.READY:
+            if next_activity.kind in ANSWER_KINDS:
+                _present_current(session, next_activity)
+            elif next_activity.kind == ActivityKind.SUMMARY:
+                finish(user=user, session_id=session_id)
 
     return evaluation, False
+
+
+def prepare_activity(*, user, session_id, activity, finalize=True):
+    """Prepare the next actionable screen after a successful runner POST."""
+    if activity is None or activity.state != ActivityState.READY:
+        return
+    if activity.kind in ANSWER_KINDS:
+        present_activity(user=user, session_id=session_id, order=activity.order)
+    elif finalize and activity.kind == ActivityKind.SUMMARY:
+        finish(user=user, session_id=session_id)
 
 
 def _mistake_source(activity: SessionActivity):
@@ -473,6 +557,10 @@ def observe_activity(*, user, session_id, order: int, payload: dict | None = Non
     answer, XP or review success.
     """
     session = locked_session(user, session_id)
+    previous = session.activities.filter(order=order, state=ActivityState.COMPLETED, kind__in=OBSERVATION_KINDS).first()
+    if previous is not None:
+        return previous
+    _exam_guard(session, timezone.now())
     if session.state != SessionState.ACTIVE:
         raise ConflictError("این جلسه فعال نیست.")
     activity = session.current_activity
@@ -513,6 +601,7 @@ def mark_unavailable(*, user, session_id, order: int, reason: str = "audio_unava
     SRS), and the pointer moves to the next activity. Idempotent for retries.
     """
     session = locked_session(user, session_id)
+    _exam_guard(session, timezone.now())
     if session.state != SessionState.ACTIVE:
         raise ConflictError("این جلسه فعال نیست.")
     previous = session.activities.filter(order=order).first()
@@ -542,18 +631,25 @@ def mark_unavailable(*, user, session_id, order: int, reason: str = "audio_unava
 
 
 @transaction.atomic
-def advance(*, user, session_id) -> SessionActivity:
+def advance(*, user, session_id, expected_order: int | None = None) -> SessionActivity:
     """Move past the current (already answered/evaluated) activity (spec 21.2).
 
     Submission and advancing are separate: clicking continue without an
     evaluation never scores the next item.
     """
     session = locked_session(user, session_id)
+    _exam_guard(session, timezone.now())
+    return _advance_current(session, expected_order)
+
+
+def _advance_current(session, expected_order=None):
     if session.state != SessionState.ACTIVE:
         raise ConflictError("این جلسه فعال نیست.")
     activity = session.current_activity
     if activity is None:
         raise ConflictError("فعالیتی برای ادامه وجود ندارد.")
+    if expected_order is not None and activity.order != expected_order:
+        return activity
     if activity.kind == ActivityKind.SUMMARY:
         raise ConflictError("برای پایان جلسه از «پایان و جمع‌بندی» استفاده کن.")
     if activity.kind in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM, ActivityKind.REVIEW_WARMUP_ITEM}:
@@ -573,7 +669,8 @@ def advance(*, user, session_id) -> SessionActivity:
 
 def _advance_pointer(session: LearningSession, now) -> None:
     next_activity = (
-        session.activities.filter(order__gt=session.current_activity.order).order_by("order").first()
+        session.activities.filter(order__gt=session.current_activity.order)
+        .exclude(state=ActivityState.UNAVAILABLE).order_by("order").first()
         if session.current_activity
         else None
     )
@@ -590,6 +687,9 @@ def pause(*, user, session_id) -> LearningSession:
         return session
     if session.state != SessionState.ACTIVE:
         raise ConflictError("فقط جلسهٔ فعال قابل توقف است.")
+    run = _exam_run(session)
+    if run is not None and run.status == ExamRun.Status.ACTIVE:
+        raise InvalidError("آزمون زمان‌دار است؛ توقف ممکن نیست. تا پایان زمان ادامه بده.")
     session.state = SessionState.PAUSED
     session.state_version += 1
     session.save(update_fields=["state", "state_version", "updated_at"])
@@ -619,8 +719,24 @@ def cancel(*, user, session_id) -> LearningSession:
         return session
     if session.state not in {SessionState.ACTIVE, SessionState.PAUSED}:
         raise ConflictError("این جلسه قابل لغو نیست.")
+    now = timezone.now()
     session.state = SessionState.ABANDONED
-    session.closed_at = timezone.now()
+    session.closed_at = now
     session.state_version += 1
     session.save(update_fields=["state", "closed_at", "state_version", "updated_at"])
+    run = _exam_run(session)
+    if run is not None and run.status == ExamRun.Status.ACTIVE:
+        run.status = ExamRun.Status.ABANDONED
+        run.submitted_at = now
+        run.save(update_fields=["status", "submitted_at"])
+    return session
+
+
+@transaction.atomic
+def expire_exam(*, user, session_id) -> LearningSession:
+    """Client countdown hook: force deadline checks (also enforced on mutations)."""
+    session = locked_session(user, session_id)
+    if _exam_run(session) is None:
+        raise InvalidError("این جلسه آزمون زمان‌دار نیست.")
+    _exam_guard(session, timezone.now())
     return session

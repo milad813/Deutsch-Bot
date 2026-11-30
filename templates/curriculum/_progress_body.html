@@ -118,6 +118,31 @@
     </div>
   </section>
 
+  <section class="card page-section" aria-labelledby="calendar-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="calendar-title">تقویم ۱۲ هفته</h2>
+        <p class="muted">هر خانه یک روز؛ رنگ پررنگ‌تر یعنی تلاش سنجیده و مشاهدهٔ بیشتر. بهترین استریک: {{ best_streak|fa_number }} روز.</p>
+      </div>
+    </div>
+    <div class="streak-heatmap" role="img" aria-label="تقویم فعالیت ۱۲ هفتهٔ گذشته">
+      {% for week in calendar_weeks %}
+        <div class="streak-week">
+          {% for cell in week %}
+            <span class="streak-cell is-level-{{ cell.level }}{% if cell.future %} is-future{% endif %}" title="{{ cell.label }}"></span>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="week-labels muted text-xs" aria-hidden="true"><span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span></div>
+    <details class="mt-3">
+      <summary class="text-sm link-brand">جزئیات ماه‌های اخیر</summary>
+      <ul class="text-sm muted mt-2">
+        {% for month in monthly_totals %}<li>{{ month.label }}: {{ month.days|fa_number }} روز فعال</li>{% endfor %}
+      </ul>
+    </details>
+  </section>
+
   <section class="goal-card card page-section" aria-labelledby="goal-title">
     <div class="goal-card-head">
       <div>

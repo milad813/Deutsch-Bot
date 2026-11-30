@@ -164,6 +164,14 @@ def review_remediation_payload(card: ReviewCard) -> dict | None:
 def add_review_activity(session, card, order: int, *, pool=None, detail=None, buffer=None) -> int:
     """One review activity from a card; insufficient distractors become an
     honestly UNAVAILABLE item (spec 9.1) — never a degraded question."""
+    if card.target_type == ReviewTargetType.OBJECTIVE:
+        from apps.learning.study_goals import add_goal_review
+
+        rows = buffer if buffer is not None else []
+        result = add_goal_review(session, card, order, rows)
+        if buffer is None and rows:
+            rows[0].save()
+        return result
     if detail is None:
         detail = review_services.review_target_detail(card)
     if pool is None:

@@ -42,7 +42,7 @@
       {% elif next_night %}
         <h2>شب {{ next_night.number|fa_number }} · {{ next_night.title_fa }}</h2>
         <p class="muted">حدود {{ next_night.estimated_minutes|fa_number }} دقیقه</p>
-        <form method="post" action="{% url 'learning:start_night' lesson.slug next_night.number %}">
+        <form method="post" action="{% url 'learning:start_night' lesson.slug next_night.number %}" data-ajax-form data-api="{% url 'api:archive_night' lesson.slug next_night.number %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-primary">{% include "partials/icon.html" with name="play" size=20 %}شروع شب {{ next_night.number|fa_number }}</button>
         </form>
@@ -83,7 +83,13 @@
               {% if night.is_done and night.homework %}
                 <a class="btn btn-ghost btn-sm" href="{% url 'learning:homework' lesson.slug night.number %}">تکلیف</a>
               {% endif %}
-              <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}">
+              {% if night.practice_ready %}
+                <form method="post" action="{% url 'learning:extra_practice' lesson.slug night.number %}" data-ajax-form data-api="{% url 'api:archive_practice' lesson.slug night.number %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-ghost btn-sm">تمرین بیشتر</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'learning:start_night' lesson.slug night.number %}" data-ajax-form data-api="{% url 'api:archive_night' lesson.slug night.number %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-secondary btn-sm">
                   {% if night.is_active %}ادامهٔ{% elif night.is_done %}تکرار{% else %}شروع{% endif %} شب {{ night.number|fa_number }}

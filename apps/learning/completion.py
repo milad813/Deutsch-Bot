@@ -6,6 +6,7 @@ from apps.learning.models import (
     ActivityEvent,
     ActivityKind,
     ActivityState,
+    Attempt,
     LearningSession,
     ResultCategory,
     SessionActivity,
@@ -13,6 +14,7 @@ from apps.learning.models import (
     SessionState,
 )
 from apps.learning.session_state import ConflictError, activity_title, locked_session
+from apps.learning.study_goals import ensure_study_cards
 from apps.reviews import services as review_services
 
 
@@ -105,7 +107,15 @@ def finish(*, user, session_id, force: bool = False) -> dict:
 
     cards_created = 0
     answered = [r for r in results if r and r not in {ResultCategory.SKIPPED, ResultCategory.UNAVAILABLE}]
-    if session.mode == SessionMode.LESSON and session.lesson_id and answered:
+    mobile_teaching = [activity for activity in activities if activity.kind == ActivityKind.TEACH_CARD
+                       and activity.payload.get("study_goal")]
+    if session.mode == SessionMode.LESSON and session.lesson_id and answered and mobile_teaching:
+        cards_created = ensure_study_cards(user, session.lesson, [
+            activity for activity in mobile_teaching if activity.state == ActivityState.COMPLETED
+        ], now=now)
+    elif session.mode == SessionMode.LESSON and session.lesson_id and answered and not any(
+        activity.payload.get("mobile_version") for activity in activities
+    ):
         if session.night_number:
             cards_created = review_services.ensure_cards_for_night(
                 user,
@@ -141,6 +151,32 @@ def finish(*, user, session_id, force: bool = False) -> dict:
                 entry["correct_independent"] += 1
 
     summary["assessment"] = assessment
+    assessments = {activity.pk: activity for activity in activities if activity.kind == ActivityKind.ASSESSMENT_ITEM}
+    assessment_attempts = Attempt.objects.filter(
+        activity_id__in=assessments, evaluation__isnull=False,
+    ).select_related("evaluation").order_by("activity__order")
+    summary["assessment_answers"] = [
+        {"title_fa": activity_title(assessments[attempt.activity_id]), "result": attempt.evaluation.result,
+         "body_fa": attempt.evaluation.feedback.get("body_fa", ""),
+         "solution": attempt.evaluation.feedback.get("correct_form_de") or attempt.evaluation.feedback.get("model_de", "")}
+        for attempt in assessment_attempts
+    ]
+    summary["has_extra_practice"] = any(
+        activity.state == ActivityState.COMPLETED and activity.payload.get("extra_practice")
+        for activity in mobile_teaching
+    )
+    summary["practice_evidence"] = {"recognition": 0, "construction": 0, "recall": 0}
+    for activity in activities:
+        if activity.result != ResultCategory.CORRECT_INDEPENDENT or activity.kind not in {
+            ActivityKind.EXERCISE, ActivityKind.REVIEW_WARMUP_ITEM,
+        }:
+            continue
+        if activity.revision_id:
+            form = activity.revision.prompt.get("practice_format")
+        else:
+            form = "recognition" if activity.payload.get("direction") == "recognition" else "recall"
+        if form in summary["practice_evidence"]:
+            summary["practice_evidence"][form] += 1
     spoken_tasks = [
         activity.payload["task_slug"] for activity in activities
         if activity.kind == ActivityKind.DIALOG_READING and activity.payload.get("task_slug")
@@ -151,6 +187,9 @@ def finish(*, user, session_id, force: bool = False) -> dict:
         summary["spoken_recordings"] = SpeakingAttempt.objects.filter(
             user=user, task__slug__in=spoken_tasks, asset__isnull=False, created_at__gte=session.started_at,
         ).values("task_id").distinct().count()
+    final_speaking = next((activity for activity in activities if activity.payload.get("exam_speaking")), None)
+    if final_speaking:
+        summary["exam_speaking"] = final_speaking.state == ActivityState.COMPLETED
     # Versioned threshold (policy, not science): a tested skill under 50%
     # independent success gets a *recommendation*, never a failure label.
     summary["assessment_recommendations"] = [
@@ -207,7 +246,26 @@ def finish(*, user, session_id, force: bool = False) -> dict:
                 "words": words,
             }
 
+    if session.mode == SessionMode.A1_COURSE:
+        summary["a1_title"] = session.study_title
+        summary["a1_wrong_answers"] = [
+            {"question": row.revision.prompt["question_fa"], "source": row.revision.prompt.get("source_de", "")}
+            for row in activities if row.revision_id and row.result == ResultCategory.INCORRECT
+        ]
+        if session.lesson_id:
+            summary["a1_lesson_slug"] = session.lesson.slug
+            summary["a1_vocab_next"] = ":vocab-path:" in session.study_key and not session.study_key.endswith(":recap")
+            if any(row.payload.get("a1_quiz") for row in activities):
+                from apps.learning.a1_course import progress
+
+                study = progress(user, [session.lesson])[0].study
+                summary["a1_quiz"] = {key: study[key] for key in ("words", "tested", "wrong")}
     summary["review_cards_new"] = cards_created
+    from apps.learning.exam import finalize_exam
+
+    exam_summary = finalize_exam(session, activities, now)
+    if exam_summary:
+        summary["exam"] = exam_summary
     summary_activity = next((a for a in activities if a.kind == ActivityKind.SUMMARY), None)
     if summary_activity is None:  # defensive: complete without a summary card
         session.state = SessionState.COMPLETED

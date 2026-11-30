@@ -154,6 +154,10 @@ def test_settings_api_reads_and_updates_profile(client, user):
         "tts_autoplay": False,
         "tts_voice_name": "",
         "tts_rate": "0.9",
+        "reminder_enabled": False,
+        "reminder_time": "",
+        "reminder_consent": False,
+        "push_public_key": "",
     }
 
     client.get(reverse("settings"))
@@ -181,6 +185,10 @@ def test_settings_api_reads_and_updates_profile(client, user):
         "tts_autoplay": False,
         "tts_voice_name": "",
         "tts_rate": "0.9",
+        "reminder_enabled": False,
+        "reminder_time": "",
+        "reminder_consent": False,
+        "push_public_key": "",
     }
     user.refresh_from_db()
     assert user.display_name == "میlad"

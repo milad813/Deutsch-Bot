@@ -1,4 +1,22 @@
 {% load fa_dates %}
+{% if retention_checks %}
+  <details class="card mb-4">
+    <summary class="font-semibold">نتیجهٔ سنجش ماندگاری</summary>
+    <ul class="space-y-2 mt-3">
+      {% for check in retention_checks %}
+        <li><span>{% if check.card.skill == 'retention_7d' %}مرور پس از ۷ روز{% else %}مرور پس از ۳۰ روز{% endif %}</span>
+          <span class="muted">· {{ check.reviewed_at|date:"Y/m/d" }} ·
+            {% if check.result == 'correct_independent' %}درست و مستقل
+            {% elif check.result == 'correct_assisted' %}درست با کمک
+            {% elif check.result == 'partially_correct' %}تا حدی درست
+            {% elif check.result == 'revealed' %}با نمایش پاسخ
+            {% else %}نیاز به مرور{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </details>
+{% endif %}
 <div data-nav-key="reviews">
   <header class="page-header">
     <div>
@@ -7,6 +25,8 @@
       <p class="muted">کارت‌های موعددار را یک‌جا ببین و جلسهٔ امروز را شروع کن.</p>
     </div>
   </header>
+
+  {% if a1_review %}{% include "curriculum/_a1_review.html" with review=a1_review %}{% endif %}
 
   <section class="review-summary card" aria-label="خلاصهٔ مرورهای موعددار">
     <div class="review-summary-copy">

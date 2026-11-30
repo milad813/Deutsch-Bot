@@ -8,7 +8,9 @@ from django.views.decorators.http import require_POST
 
 from apps.api.partials import partial_json, wants_partial
 from apps.api.responses import ok_response
-from apps.learning.services import InvalidError, ServiceError, start_review_session
+from apps.learning.a1_course import review_status
+from apps.learning.models import SessionState
+from apps.learning.services import ServiceError, prepare_activity, start_review_session
 
 from . import services
 from .models import ReviewCard, ReviewCardState
@@ -44,12 +46,15 @@ def _response(request, *, changed: int, message: str):
 @login_required
 def queue(request):
     data = review_queue_data(request.user, request.GET.get("direction"))
+    review = review_status(request.user)
     context = {
+        "a1_review": review if review["due"] or review["running"] or review["next_due"] else None,
         "items": data["items"],
         "total_due": data["total_due"],
         "recognition_count": data["recognition_count"],
         "production_count": data["production_count"],
         "direction": data["direction"],
+        "retention_checks": data["retention_checks"],
     }
     if wants_partial(request):
         return partial_json(
@@ -64,7 +69,9 @@ def queue(request):
 def start(request):
     try:
         session, created = start_review_session(user=request.user)
-    except (InvalidError, ServiceError) as exc:
+        if session.state == SessionState.ACTIVE:
+            prepare_activity(user=request.user, session_id=session.id, activity=session.current_activity, finalize=False)
+    except ServiceError as exc:
         messages.error(request, exc.message_fa)
         return redirect("reviews:queue")
     if not created:

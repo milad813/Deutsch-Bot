@@ -451,23 +451,21 @@ def export_csv(request):
 
 @login_required
 @require_POST
-def chapter_review(request, chapter_id):
+def chapter_review(request, chapter_id, *, api=False):
     chapter = get_object_or_404(
         VocabularyChapter.objects.select_related("book"), pk=chapter_id
     )
     created = review_services.ensure_cards_for_chapter(request.user, chapter, start_now=True)
-    if created:
-        messages.success(
-            request,
-            f"{created} کارت مرور برای واژه‌های «{chapter.title_fa}» ساخته شد و در صف مرور قرار گرفت.",
-        )
-    else:
-        messages.info(
-            request,
-            "کارت تازه‌ای ساخته نشد؛ واژه‌های این درس از قبل در صف مرور تو هستند.",
-        )
-    url = reverse("content:vocabulary")
-    return redirect(f"{url}?{urlencode({'book': chapter.book.slug, 'chapter': chapter.order})}")
+    message = (
+        f"{created} کارت مرور برای واژه‌های «{chapter.title_fa}» ساخته شد و در صف مرور قرار گرفت."
+        if created else "کارت تازه‌ای ساخته نشد؛ واژه‌های این درس از قبل در صف مرور تو هستند."
+    )
+    filters = urlencode({"book": chapter.book.slug, "chapter": chapter.order})
+    url = f"{reverse('content:vocabulary')}?{filters}"
+    if api:
+        return ok_response({"created": created}, message_fa=message, redirect=url)
+    messages.add_message(request, messages.SUCCESS if created else messages.INFO, message)
+    return redirect(url)
 
 
 @login_required

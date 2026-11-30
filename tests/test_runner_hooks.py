@@ -160,7 +160,8 @@ def test_runner_submit_builds_payloads_replaces_root_and_recovers():
         removeAttribute(name) { delete this.attrs[name]; }
         hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name); }
         querySelector(selector) { return this.fields[selector] || null; }
-        querySelectorAll() { return this.buttons; }
+        querySelectorAll(selector) { return selector === "input[type='radio']" ? [] : this.buttons; }
+        closest() { return null; }
         getElementById(id) { return id === "session-feedback" ? this.feedback : null; }
         focus() { document.activeElement = this; }
       }
@@ -239,7 +240,7 @@ def test_runner_submit_builds_payloads_replaces_root_and_recovers():
           assert.strictEqual(request.options.headers["X-CSRFToken"], "csrf-token");
           assert.deepStrictEqual(request.payload, {
             presentation_id: "presentation-1", idempotency_key: "key-1", answer: item[2],
-            used_hint: item[3], revealed: item[0] === "text",
+            used_hint: item[3], revealed: item[0] === "text", used_transcript: false, smooth: true,
           });
           assert.strictEqual(form.getAttribute("aria-busy"), null);
           assert.strictEqual(form.buttons[0].disabled, false);

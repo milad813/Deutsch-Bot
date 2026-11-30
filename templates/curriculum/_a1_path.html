@@ -1,0 +1,40 @@
+{% load fa_dates %}
+<div data-nav-key="courses" class="a1-page">
+  <header class="a1-hero">
+    <p class="eyebrow" lang="de" dir="ltr">Starten wir! A1</p>
+    <h1>نقشهٔ A1</h1>
+    <p>۱۲ درس کتاب، با واژه‌نامه، گرامر و تمرین چهارگزینه‌ای.</p>
+    {% if lessons %}<p>{{ a1_completed|fa_number }} از {{ lessons|length|fa_number }} درس کامل شده</p>{% endif %}
+  </header>
+  {% include "curriculum/_a1_review.html" with review=a1_review %}
+  <section aria-labelledby="a1-lessons-heading">
+    <h2 id="a1-lessons-heading">درس‌های کتاب</h2>
+    <div class="a1-lesson-list">
+      {% for lesson in lessons %}
+        <article class="card a1-lesson-tile">
+          <span class="a1-lesson-number" aria-label="درس {{ lesson.unit.order|fa_number }}">{{ lesson.unit.order|fa_number }}</span>
+          <div>
+            <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+            <p lang="de" dir="ltr" class="a1-de">{{ lesson.title_de }}</p>
+            {% if lesson.study.done %}<p>درس کامل شده</p>{% endif %}
+          </div>
+          <nav aria-label="بخش‌های {{ lesson.title_fa }}">
+            <a href="{% url 'curriculum:a1_section' lesson.slug 'vocabulary' %}">واژگان <span>{{ lesson.study.tested|fa_number }} از {{ lesson.study.words|fa_number }}</span></a>
+            <a href="{% url 'curriculum:a1_section' lesson.slug 'grammar' %}">گرامر <span>{{ lesson.study.grammar_done|fa_number }} از {{ lesson.study.topics|fa_number }}</span></a>
+          </nav>
+        </article>
+      {% empty %}
+        <p class="muted">هنوز درس‌های این دوره منتشر نشده‌اند.</p>
+      {% endfor %}
+    </div>
+  </section>
+  <div class="progress-links-row">
+    {% if a1_first_four or first_four_complete %}
+      <a class="btn btn-secondary" href="{% url 'learning:l1_l4_check' %}">آزمون تجمعی درس‌های ۱ تا ۴</a>
+    {% endif %}
+    {% if a1_all or a1_complete %}
+      <a class="btn btn-secondary" href="{% url 'learning:a1_exam' %}">آزمون پایانی A1</a>
+    {% endif %}
+    <a class="text-link" href="{% url 'curriculum:starten_path' %}?archive=1">آرشیو مسیر شب‌ها</a>
+  </div>
+</div>

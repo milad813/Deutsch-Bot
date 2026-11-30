@@ -61,6 +61,13 @@ class SettingsForm(forms.ModelForm):
         required=False,
         label="سرعت خواندن",
     )
+    reminder_enabled = forms.BooleanField(required=False, label="یادآور روزانه")
+    reminder_time = forms.TimeField(
+        required=False,
+        label="ساعت یادآور",
+        widget=forms.TimeInput(attrs={"type": "time", "class": "field-input"}),
+    )
+    reminder_consent = forms.BooleanField(required=False, label="رضایت برای یادآور روزانه")
 
     class Meta:
         model = User
@@ -72,6 +79,8 @@ class SettingsForm(forms.ModelForm):
             "tts_autoplay",
             "tts_voice_name",
             "tts_rate",
+            "reminder_enabled",
+            "reminder_time",
         ]
         # Persian labels are explicit: model-derived labels would be English
         # field names in the middle of a Persian RTL form.
@@ -81,6 +90,8 @@ class SettingsForm(forms.ModelForm):
             "daily_goal_new_words": "واژهٔ جدید در روز",
             "tts_autoplay": "پخش خودکار تلفظ واژه",
             "tts_voice_name": "صدای آلمانی",
+            "reminder_enabled": "یادآور روزانه",
+            "reminder_time": "ساعت یادآور",
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "field-input", "autocomplete": "name"}),
@@ -119,6 +130,31 @@ class SettingsForm(forms.ModelForm):
         if not value:
             return self.instance.tts_rate if self.instance and self.instance.pk else "0.9"
         return value
+
+    def clean(self):
+        data = super().clean()
+        if data.get("reminder_enabled"):
+            from apps.accounts import reminders
+
+            if not data.get("reminder_time"):
+                self.add_error("reminder_time", "برای یادآور روزانه، ساعت را انتخاب کن.")
+            if not data.get("reminder_consent") and not reminders.has_reminder_consent(self.instance):
+                self.add_error("reminder_consent", "برای فعال‌کردن یادآور، رضایت لازم است.")
+        return data
+
+    def save(self, commit=True):
+        user = super().save(commit=commit)
+        if commit:
+            from apps.accounts import reminders
+
+            enabled = bool(self.cleaned_data.get("reminder_enabled")) and bool(
+                self.cleaned_data.get("reminder_time")
+            )
+            if not enabled and user.reminder_enabled:
+                user.reminder_enabled = False
+                user.save(update_fields=["reminder_enabled"])
+            reminders.set_reminder_consent(user, enabled)
+        return user
 
     # Same bounds as curriculum DailyGoalForm: the two pages edit the same
     # fields, so the server-side rule must not differ between them (the

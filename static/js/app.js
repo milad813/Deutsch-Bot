@@ -32,7 +32,7 @@
         answer.querySelectorAll("[data-token-id]").forEach(function (btn) {
           btn.setAttribute("aria-pressed", "true");
         });
-        if (submitBtn) submitBtn.disabled = chosen.length === 0;
+        if (submitBtn) submitBtn.disabled = chosen.length !== initialOrder.length;
       }
 
       function move(btn, from, to) {
@@ -130,7 +130,8 @@
     document.addEventListener("submit", function (event) {
       var form = event.target;
       if (!form || form.getAttribute("data-no-busy") === "1") return;
-      if (form.hasAttribute("data-runner-form") || form.hasAttribute("data-ajax-form")) return;
+      if (form.hasAttribute("data-runner-form") || form.hasAttribute("data-ajax-form")
+          || form.hasAttribute("data-ajax-search")) return;
       if (form.getAttribute("data-busy") === "1") return; // already sending
       form.setAttribute("data-busy", "1");
       form.setAttribute("aria-busy", "true");
@@ -191,10 +192,11 @@
     return field ? field.value : "";
   }
 
-  function buildAnswer(form) {
+  function buildAnswer(form, submitter) {
     var type = form.getAttribute("data-answer-type");
     if (type === "option") {
-      return { type: "option", option_id: runnerField(form, "input[name='option_id']:checked") };
+      return { type: "option", option_id: submitter && submitter.name === "option_id"
+        ? submitter.value : runnerField(form, "input[name='option_id']:checked") };
     }
     if (type === "tokens") {
       var raw = runnerField(form, "input[name='token_order']");
@@ -204,20 +206,22 @@
     return { type: "text", value: runnerField(form, "input[name='answer']") };
   }
 
-  function runnerPayload(form) {
+  function runnerPayload(form, submitter) {
     if (form.hasAttribute("data-answer-type")) {
       return {
         presentation_id: runnerField(form, "input[name='presentation_id']"),
         idempotency_key: runnerField(form, "input[name='idempotency_key']"),
-        answer: buildAnswer(form),
+        answer: buildAnswer(form, submitter),
         used_hint: runnerField(form, "input[name='used_hint']") === "1",
         revealed: runnerField(form, "input[name='reveal']") === "1",
+        used_transcript: runnerField(form, "input[name='used_transcript']") === "1",
+        smooth: true,
       };
     }
     var rawPayload = runnerField(form, "input[name='payload']");
     if (rawPayload) {
       try {
-        return { payload: JSON.parse(rawPayload) };
+        return { payload: JSON.parse(rawPayload), smooth: true };
       } catch (error) {
         return { payload: {} };
       }
@@ -233,7 +237,7 @@
     if (!nextRoot) throw new Error("runner root missing");
     window.deutschApp.initAll(nextRoot);
     var feedback = document.getElementById("session-feedback");
-    var answer = nextRoot.querySelector("[autofocus]");
+    var answer = nextRoot.querySelector("[data-a1-question], [autofocus]");
     (feedback || answer || nextRoot).focus({ preventScroll: false });
   }
 
@@ -247,10 +251,19 @@
 
     var buttons = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])"));
     var disabledStates = buttons.map(function (button) { return button.disabled; });
+    var options = Array.from(form.querySelectorAll("input[type='radio']"));
+    var payload = runnerPayload(form, event.submitter);
+    if (form.hasAttribute("data-advance-order")) {
+      payload.expected_order = Number(form.getAttribute("data-advance-order"));
+      payload.smooth = true;
+    }
+    var activeRoot = form.closest("#runner-root");
 
+    if (form.runnerErrorToast) form.runnerErrorToast.remove();
     form.setAttribute("data-runner-sending", "1");
     form.setAttribute("aria-busy", "true");
     buttons.forEach(function (button) { button.disabled = true; });
+    options.forEach(function (option) { option.disabled = true; });
     return fetch(api, {
       method: "POST",
       credentials: "same-origin",
@@ -260,7 +273,7 @@
         "X-CSRFToken": window.deutschApp.csrfToken(),
         "X-Requested-With": "XMLHttpRequest",
       },
-      body: JSON.stringify(runnerPayload(form)),
+      body: JSON.stringify(payload),
     })
       .then(function (response) {
         return response.json().catch(function () {
@@ -272,6 +285,7 @@
             failure.userMessage = message || "درخواست انجام نشد؛ دوباره تلاش کن.";
             throw failure;
           }
+          if (activeRoot && activeRoot !== document.getElementById("runner-root")) return;
           if (body.message_fa) window.deutschApp.toast(body.message_fa, "success");
           if (body.redirect) return window.deutschApp.navigateTo(body.redirect);
           if (body.ui && body.ui.html) {
@@ -282,7 +296,7 @@
         });
       })
       .catch(function (error) {
-        window.deutschApp.toast(
+        form.runnerErrorToast = window.deutschApp.toast(
           error && error.userMessage ? error.userMessage : "ارتباط برقرار نشد؛ دوباره تلاش کن.",
           "error"
         );
@@ -291,10 +305,29 @@
         form.removeAttribute("data-runner-sending");
         form.removeAttribute("aria-busy");
         buttons.forEach(function (button, index) { button.disabled = disabledStates[index]; });
+        options.forEach(function (option) { option.disabled = false; });
       });
   }
 
   document.addEventListener("submit", submitRunnerForm);
+  var pointerOption = null;
+  function optionAt(node) {
+    var row = node.closest("label.option-row");
+    return row && row.querySelector("input[type='radio'][name='option_id']");
+  }
+  document.addEventListener("pointerdown", function (event) {
+    pointerOption = optionAt(event.target);
+  });
+  document.addEventListener("click", function (event) {
+    var option = optionAt(event.target);
+    var form = option && option.form;
+    if (!form || !(event.detail || pointerOption === option)
+        || !form.matches("[data-runner-form][data-answer-type='option']") || !form.requestSubmit) return;
+    pointerOption = null;
+    window.requestAnimationFrame(function () {
+      if (option.checked && !option.disabled && option.isConnected) form.requestSubmit();
+    });
+  });
 
   function clearFieldErrors(form) {
     form.querySelectorAll("[data-ajax-error-for]").forEach(function (node) {
@@ -347,6 +380,7 @@
     if (!api) return;
     event.preventDefault();
     if (form.getAttribute("data-ajax-sending") === "1") return;
+    var fromNavigation = navigationSequence;
 
     var payload = {};
     new FormData(form).forEach(function (value, key) {
@@ -384,6 +418,7 @@
         return response.json().catch(function () {
           throw new Error("invalid response");
         }).then(function (body) {
+          if (!form.isConnected || fromNavigation !== navigationSequence) return;
           if (!response.ok || !body || !body.ok) {
             if (body && body.error) showFieldErrors(form, body.error.field_errors);
             var message = body && body.error ? body.error.message_fa : "";
@@ -392,11 +427,12 @@
             throw failure;
           }
           if (body.message_fa) window.deutschApp.toast(body.message_fa, "success");
+          if (body.ui && body.ui.html && window.deutschApp.swapMain(body.ui, body.redirect)) return;
           if (body.redirect) return window.deutschApp.navigateTo(body.redirect);
-          if (body.ui && body.ui.html) window.deutschApp.swapMain(body.ui, null);
         });
       })
       .catch(function (error) {
+        if (!form.isConnected || fromNavigation !== navigationSequence) return;
         var message = error && error.name === "AbortError"
           ? "زمان درخواست تمام شد؛ دوباره تلاش کن."
           : "ارتباط برقرار نشد؛ دوباره تلاش کن.";
@@ -473,6 +509,7 @@
     });
     region.appendChild(node);
     startTimer();
+    return node;
   }
 
   function swapMain(payload, url) {
@@ -481,7 +518,9 @@
     main.innerHTML = payload.html;
     if (payload.title) document.title = payload.title;
     if (payload.nav_key) setNav(payload.nav_key);
-    if (url) window.history.pushState({ url: url }, "", url);
+    if (url && new URL(url, window.location.href).href !== window.location.href) {
+      window.history.pushState({ url: url }, "", url);
+    }
     var hash = window.location.hash.slice(1);
     var fragment = hash ? document.getElementById(hash) : null;
     if (fragment) {
@@ -497,7 +536,9 @@
 
   function navigateTo(url, options) {
     options = options || {};
-    var target = new URL(url, window.location.origin);
+    var target = new URL(url, window.location.href);
+    target.searchParams.delete("partial");
+    url = target.href;
     var requestId = ++navigationSequence;
     if (navigationRequest) navigationRequest.abort();
     var request = new AbortController();
@@ -536,12 +577,22 @@
       });
   }
 
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (event.defaultPrevented || !form.matches("form[data-ajax-search][method='get']")) return;
+    var url = new URL(form.action);
+    url.search = new URLSearchParams(new FormData(form)).toString();
+    event.preventDefault();
+    navigateTo(url.href);
+  });
+
   function isInternalLink(anchor) {
     if (!anchor || !anchor.getAttribute("href") || anchor.getAttribute("href").startsWith("#")) return false;
     if (anchor.target === "_blank" || anchor.hasAttribute("download")) return false;
     if (anchor.origin !== window.location.origin) return false;
     var path = anchor.pathname;
-    if (path.startsWith("/api/") || path.startsWith("/admin/") || path.startsWith("/static/")) return false;
+    if (path.startsWith("/api/") || path.startsWith("/admin/") || path.startsWith("/static/")
+        || path.startsWith("/media/") || path === "/settings/export/") return false;
     if (path.startsWith("/accounts/")) return false;
     return true;
   }
@@ -1034,14 +1085,10 @@
   function initAutopresent(root) {
     var form = root.querySelector("form[data-autopresent]");
     if (!form) return;
-    var key = "autopresent:" + (form.getAttribute("action") || "");
-    try {
-      if (window.sessionStorage.getItem(key) === "1") return;
-      window.sessionStorage.setItem(key, "1");
-    } catch (error) {
-      return;
-    }
+    if (form.dataset.autopresentStarted) return;
+    form.dataset.autopresentStarted = "1";
     window.setTimeout(function () {
+      if (!form.isConnected) return;
       if (form.requestSubmit) form.requestSubmit();
       else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     }, 60);

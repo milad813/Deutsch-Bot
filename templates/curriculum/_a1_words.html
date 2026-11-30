@@ -1,0 +1,35 @@
+{% load fa_dates %}
+<div class="a1-page" data-nav-key="courses">
+  <nav class="breadcrumb" aria-label="مسیر صفحه"><a href="{% url 'curriculum:a1_section' lesson.slug 'vocabulary' %}">واژگان درس {{ lesson.unit.order|fa_number }}</a></nav>
+  <header class="a1-hero">
+    <h1>واژه‌نامهٔ درس {{ lesson.unit.order|fa_number }}</h1>
+    <p>{{ lesson.title_fa }}</p>
+  </header>
+  <section class="card">
+    <form method="get" action="{% url 'curriculum:a1_word_list' lesson.slug %}" class="a1-search" role="search" data-ajax-search>
+      <label for="a1-word-search">جست‌وجوی فارسی یا آلمانی</label>
+      <input type="search" class="field-input" id="a1-word-search" name="q" value="{{ query }}" maxlength="150" dir="auto">
+      <button class="btn btn-secondary" type="submit">جست‌وجو</button>
+    </form>
+    <p class="muted">{{ entries|length|fa_number }} مدخل</p>
+    <ul class="a1-unit-list">
+    {% for word in entries %}
+      <li>
+        <details class="a1-word-list-row">
+          <summary><bdi lang="de" dir="ltr">{{ word.spoken_german }}</bdi><span>{{ word.meaning_fa }}</span></summary>
+          <div>
+            {% include "partials/speak_button.html" with text=word.spoken_german %}
+            <p>{{ word.word_type_fa }}{% if word.plural %} · جمع <bdi lang="de">{{ word.plural }}</bdi>{% endif %}</p>
+            {% if word.verb_forms %}<p><bdi lang="de">{{ word.verb_forms }}</bdi></p>{% endif %}
+            <p lang="de" dir="ltr">{{ word.example_de }}</p>
+            <p>{{ word.example_fa }}</p>
+            {% if word.collocation_de %}<p><bdi lang="de">{{ word.collocation_de }}</bdi> · {{ word.collocation_fa }}</p>{% endif %}
+          </div>
+        </details>
+      </li>
+    {% empty %}
+      <li>واژه‌ای پیدا نشد.</li>
+    {% endfor %}
+    </ul>
+  </section>
+</div>

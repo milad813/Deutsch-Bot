@@ -27,7 +27,7 @@
   {% endif %}
 
   <section class="card mt-4" aria-label="فیلتر واژه‌ها">
-    <form method="get" class="flex flex-wrap items-end gap-3">
+    <form method="get" action="{% url 'content:manage_list' %}" class="flex flex-wrap items-end gap-3" data-ajax-search>
       <input type="hidden" name="book" value="{{ book.slug }}">
       <label class="flex-1 min-w-[12rem]">
         <span class="block text-sm font-semibold mb-1">جست‌وجو</span>

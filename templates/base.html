@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="{% static 'css/app.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
   <link rel="stylesheet" href="{% static 'css/learning-v2.css' %}">
-  <link rel="stylesheet" href="{% static 'css/study-ui.css' %}">
+  <link rel="stylesheet" href="{% static 'css/study-ui.css' %}?v=8">
   <script>
     (function () {
       var t;
@@ -119,7 +119,9 @@
   {% endif %}
 
   <script src="{% static 'js/speaking-recorder.js' %}" defer></script>
-  <script src="{% static 'js/app.js' %}?v=5" defer></script>
+  <script src="{% static 'js/app.js' %}?v=8" defer></script>
+  <script src="{% static 'js/exam-timer.js' %}" defer></script>
   <script src="{% static 'js/install.js' %}" defer></script>
+  <script src="{% static 'js/push.js' %}" defer></script>
 </body>
 </html>

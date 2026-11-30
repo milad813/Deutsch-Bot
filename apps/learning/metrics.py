@@ -8,6 +8,7 @@ returns ``None`` and the UI must show «دادهٔ کافی نداریم» — n
 from datetime import timedelta
 
 from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from apps.learning.models import (
@@ -36,14 +37,12 @@ def activity_dates(user, *, days=180):
     since = timezone.now() - timedelta(days=days)
     attempt_dates = (
         Attempt.objects.filter(user=user, submitted_at__gte=since)
-        .values_list("submitted_at", flat=True)
+        .order_by().annotate(day=TruncDate("submitted_at")).values_list("day", flat=True).distinct()
     )
     event_dates = ActivityEvent.objects.filter(
         user=user, kind=ActivityEvent.KIND_OBSERVATION, created_at__gte=since
-    ).values_list("created_at", flat=True)
-    dates = {timezone.localdate(d) for d in attempt_dates}
-    dates |= {timezone.localdate(d) for d in event_dates}
-    return dates
+    ).order_by().annotate(day=TruncDate("created_at")).values_list("day", flat=True).distinct()
+    return set(attempt_dates).union(event_dates)
 
 
 def streak(user, *, dates=None) -> int:
@@ -153,8 +152,6 @@ def weekly_activity(user, *, days: int = 7) -> list[dict]:
     """Per-day real counts for the last N local days (text table + accessible
     tooltip, spec 16.2) — attempts, observations, finished sessions.
     Three grouped queries total, not three per day."""
-    from django.db.models.functions import TruncDate
-
     today = timezone.localdate()
     week_start = today - timedelta(days=days - 1)
     week_start_dt = timezone.make_aware(timezone.datetime(week_start.year, week_start.month, week_start.day))
@@ -192,6 +189,83 @@ def weekly_activity(user, *, days: int = 7) -> list[dict]:
             }
         )
     return out
+
+
+def _daily_activity_counts(user, start_dt, end_dt) -> dict:
+    def counts_by_day(qs, field):
+        return {
+            row["day"]: row["n"]
+            for row in qs.annotate(day=TruncDate(field)).values("day").annotate(n=Count("id"))
+        }
+
+    attempts = counts_by_day(
+        Attempt.objects.filter(user=user, submitted_at__gte=start_dt, submitted_at__lt=end_dt),
+        "submitted_at",
+    )
+    observations = counts_by_day(
+        ActivityEvent.objects.filter(
+            user=user, kind=ActivityEvent.KIND_OBSERVATION,
+            created_at__gte=start_dt, created_at__lt=end_dt,
+        ),
+        "created_at",
+    )
+    totals = dict(attempts)
+    for day, count in observations.items():
+        totals[day] = totals.get(day, 0) + count
+    return totals
+
+
+def calendar_weeks(user, *, weeks: int = 12) -> list[list[dict]]:
+    """12 weeks of real local activity (Saturday→Friday), future cells blank."""
+    today = timezone.localdate()
+    grid_start = (
+        today - timedelta(days=(today.weekday() + 2) % 7) - timedelta(weeks=weeks - 1)
+    )
+    start_dt = timezone.make_aware(timezone.datetime(grid_start.year, grid_start.month, grid_start.day))
+    counts = _daily_activity_counts(user, start_dt, start_dt + timedelta(days=weeks * 7))
+    rows: list[list[dict]] = []
+    week: list[dict] = []
+    for offset in range(weeks * 7):
+        day = grid_start + timedelta(days=offset)
+        future = day > today
+        count = 0 if future else counts.get(day, 0)
+        level = 0 if future or count == 0 else 1 if count < 5 else 2 if count < 10 else 3 if count < 20 else 4
+        week.append(
+            {"date": day, "count": count, "level": level, "future": future,
+             "label": f"{day.isoformat()} · {count}"}
+        )
+        if len(week) == 7:
+            rows.append(week)
+            week = []
+    return rows
+
+
+def best_streak(user, *, days: int = 365) -> int:
+    best = run = 0
+    previous = None
+    for day in sorted(activity_dates(user, days=days)):
+        run = run + 1 if previous is not None and (day - previous).days == 1 else 1
+        best = max(best, run)
+        previous = day
+    return best
+
+
+def monthly_totals(user, *, months: int = 6) -> list[dict]:
+    from apps.learning.jalali import JALALI_MONTHS, fa_digits, to_jalali
+
+    buckets: dict[tuple, int] = {}
+    for day in activity_dates(user, days=400):
+        jy, jm, _ = to_jalali(day.year, day.month, day.day)
+        buckets[(jy, jm)] = buckets.get((jy, jm), 0) + 1
+    today = timezone.localdate()
+    jy, jm, _ = to_jalali(today.year, today.month, today.day)
+    out = []
+    for _ in range(months):
+        out.append({"label": f"{JALALI_MONTHS[jm - 1]} {fa_digits(jy)}", "days": buckets.get((jy, jm), 0)})
+        jm -= 1
+        if jm == 0:
+            jm, jy = 12, jy - 1
+    return list(reversed(out))
 
 
 def weekly_stats(user, *, days: int = 7) -> dict:

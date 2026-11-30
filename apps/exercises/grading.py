@@ -196,7 +196,8 @@ def _grade_option(revision, answer: dict, policy: dict) -> GradingOutcome:
     feedback = {
         "title_fa": "پاسخ درست نبود.",
         "body_fa": policy.get("wrong_note_fa", ""),
-        "correct_form_de": correct.content.get("de", "") if correct else policy.get("display_answer", ""),
+        "correct_form_de": (correct.content.get("de") or correct.content.get("fa") or policy.get("display_answer", ""))
+        if correct else policy.get("display_answer", ""),
     }
     return GradingOutcome(INCORRECT, (Dimension("meaning", WRONG),), feedback)
 

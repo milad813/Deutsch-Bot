@@ -1,0 +1,24 @@
+{% if visual == "desk" %}
+  <figure class="study-visual">
+    <figcaption>روی میز کلاس</figcaption>
+    <div class="study-visual-items" lang="de" dir="ltr">
+      <span><span aria-hidden="true">💻</span><b>der Computer</b></span>
+      <span><span aria-hidden="true">📕</span><b>das Buch</b></span>
+      <span><span aria-hidden="true">🍕</span><b>die Pizza</b></span>
+    </div>
+  </figure>
+{% elif visual == "contact" %}
+  <figure class="study-visual">
+    <figcaption>کارت تماس مینا</figcaption>
+    <dl lang="de" dir="ltr"><dt>Name</dt><dd>Mina Wolf</dd><dt>Adresse</dt><dd>Hauptstraße 5</dd></dl>
+  </figure>
+{% elif visual == "route" %}
+  <figure class="study-visual">
+    <figcaption>از جای تو تا ایستگاه</figcaption>
+    <div class="study-visual-items" lang="de" dir="ltr">
+      <span><span aria-hidden="true">▣</span><b>Bahnhof</b></span>
+      <span><span aria-hidden="true">↰</span><b>links</b></span>
+      <span><span aria-hidden="true">↑</span><b>geradeaus</b></span>
+    </div>
+  </figure>
+{% endif %}

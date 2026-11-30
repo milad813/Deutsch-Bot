@@ -30,6 +30,8 @@ class User(AbstractUser):
     tts_autoplay = models.BooleanField(default=False)
     tts_voice_name = models.CharField(max_length=120, blank=True)
     tts_rate = models.CharField(max_length=4, default="0.9")
+    reminder_enabled = models.BooleanField(default=False)
+    reminder_time = models.TimeField(null=True, blank=True, help_text="ساعت محلی یادآور روزانه")
     has_onboarded = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -79,3 +81,52 @@ class ConsentRecord(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} · {self.kind} · granted={self.granted}"
+
+
+class PushSubscription(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    user_agent = models.CharField(max_length=200, blank=True)
+    failure_count = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.endpoint[:40]}"
+
+
+class ReminderDelivery(models.Model):
+    CHANNEL_PUSH = "push"
+
+    class Status(models.TextChoices):
+        SENT = "sent", "ارسال‌شده"
+        FAILED = "failed", "ناموفق"
+        SKIPPED = "skipped", "ردشده"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="reminder_deliveries")
+    local_date = models.DateField()
+    channel = models.CharField(max_length=16, default=CHANNEL_PUSH)
+    status = models.CharField(max_length=16, choices=Status.choices)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "local_date", "channel"], name="unique_reminder_delivery_per_day"
+            )
+        ]
+        indexes = [models.Index(fields=["local_date", "status"])]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.local_date} · {self.status}"

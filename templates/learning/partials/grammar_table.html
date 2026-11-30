@@ -1,0 +1,11 @@
+<div class="grammar-table-wrap mt-3">
+  <table class="grammar-table">
+    <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in table.rows %}
+        <tr>{% for cell in row %}<td dir="auto">{{ cell }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if table.note_fa %}<p class="text-xs muted mt-2">{{ table.note_fa }}</p>{% endif %}
+</div>

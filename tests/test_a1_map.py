@@ -31,8 +31,8 @@ def test_map_and_lesson_keep_completed_night_after_cancelled_replay(client, user
         LearningSession.objects.create(user=user, lesson=lesson, night_number=1, state=state)
     client.force_login(user)
 
-    path = client.get(reverse("curriculum:starten_path"))
-    detail = client.get(reverse("curriculum:lesson_detail", args=[lesson.slug]))
+    path = client.get(reverse("curriculum:starten_path"), {"archive": "1"})
+    detail = client.get(reverse("curriculum:lesson_detail", args=[lesson.slug]), {"archive": "1"})
 
     assert path.context["completed_nights"] == 1
     assert path.context["next_night"]["night"].number == 2

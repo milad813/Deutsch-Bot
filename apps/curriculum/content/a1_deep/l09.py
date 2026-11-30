@@ -1,0 +1,398 @@
+"""Lektion 9 — Unter Freunden (KB S.101–110): wollen/mögen, compounds, ordering."""
+
+G1 = {
+    "title_fa": "پیشنهاد دادن — Wollen wir …?",
+    "title_de": "Wollen wir zum Flohmarkt gehen?",
+    "situation_fa": "جمعه است. مینا و لئو برنامه می‌ریزند: به بازار دست‌دوم بروند، کیف و کفش ببینند و شاید چیز خوبی بخرند.",
+    "body_fa": "برای پیشنهاد کاری با هم از Wollen wir …? استفاده می‌کنیم: Wollen wir zum Flohmarkt gehen? — Ja, gerne! / Gute Idee! فعل wollen بی‌قاعده است: ich will، du willst، er will، wir wollen، ihr wollt، sie wollen. فعل اصلی در پایان جمله به‌صورت مصدر می‌آید.",
+    "sections": [
+        {
+            "title_fa": "صرف wollen",
+            "body_fa": "ich will، du willst، er/sie will، wir wollen، ihr wollt، sie/Sie wollen. پس از wollen فعل دوم مصدر است: Ich will heute zum Markt gehen.",
+        },
+        {
+            "title_fa": "پیشنهاد و پاسخ",
+            "body_fa": "Wollen wir ins Kino gehen? — Ja, gerne. / Gute Idee. / Nein, das finde ich nicht gut. / Vielleicht später. این پاسخ‌ها را با لحن مؤدبانه تمرین کن.",
+        },
+        {
+            "title_fa": "بازار دست‌دوم",
+            "body_fa": "der Flohmarkt (بازار دست‌دوم)، der Markt، der Besucher، die Handtasche، die Tasche، der Schuh، die Geldbörse، das Geld. مثال: Auf dem Flohmarkt bekommst du eine Handtasche für zehn Euro.",
+        },
+        {
+            "title_fa": "خرید و مقدار",
+            "body_fa": "bekommen (گرفتن/خریدن)، alle (همه)، viele (زیاد)، wenige (کم)، bald (به‌زودی)، wieder (دوباره)، vielleicht (شاید). مثال: Viele Besucher kommen, aber wenige kaufen.",
+        },
+    ],
+    "table": {
+        "headers": ["ضمیر", "wollen", "مثال"],
+        "rows": [
+            ["ich", "will", "Ich will gehen."],
+            ["du", "willst", "Willst du kommen?"],
+            ["er / sie", "will", "Sie will kaufen."],
+            ["wir", "wollen", "Wollen wir gehen?"],
+            ["ihr", "wollt", "Wollt ihr mitkommen?"],
+            ["sie / Sie", "wollen", "Sie wollen bezahlen."],
+        ],
+        "note_fa": "فعل اصلی بعد از wollen به‌صورت مصدر در پایان می‌آید.",
+    },
+    "examples": [
+        ("Wollen wir zum Flohmarkt gehen?", "برویم بازار دست‌دوم؟"),
+        ("Ja, gerne! Ich will eine Tasche kaufen.", "بله، با میل! می‌خواهم کیف بخرم."),
+        ("Willst du mitkommen?", "می‌خواهی با هم بیاییم؟"),
+        ("Viele Besucher kommen am Sonntag.", "یکشنبه بازدیدکنندگان زیادی می‌آیند."),
+        ("Ich bekomme eine schöne Handtasche für zwanzig Euro.", "یک کیف دستی زیبا به بیست یورو می‌گیرم."),
+        ("Vielleicht gehen wir bald wieder hin.", "شاید به‌زودی دوباره برویم."),
+        ("Alle wollen den Markt sehen, aber wenige kaufen.", "همه می‌خواهند بازار را ببینند، ولی کم می‌خرند."),
+    ],
+    "pitfalls": [
+        ("Ich wolle gehen.", "Ich will gehen.", "wollen با ich به will تبدیل می‌شود."),
+        ("Ich will gehe.", "Ich will gehen.", "بعد از wollen مصدر می‌آید."),
+        ("Wollen wir gehen zum Markt?", "Wollen wir zum Markt gehen?", "مصدر در پایان جمله."),
+    ],
+    "worked": {
+        "task_fa": "پیشنهاد بده به بازار برویم.",
+        "de": "Wollen wir zum Markt gehen?",
+        "why_fa": "Wollen wir + … + مصدر در پایان.",
+    },
+    "tip_fa": "سه پیشنهاد برای آخر هفته بده و یکی را بپذیر.",
+    "common_error_fa": "بعد از wollen فعل را صرف نکن؛ مصدر بیاور.",
+    "words": [
+        ("der Flohmarkt", "بازار دست‌دوم", "core"),
+        ("der Markt", "بازار", "core"),
+        ("der Besucher", "بازدیدکننده", "core"),
+        ("die Handtasche", "کیف دستی", "core"),
+        ("die Tasche", "کیف", "core"),
+        ("der Schuh", "کفش", "core"),
+        ("die Geldbörse", "کیف پول", "core"),
+        ("das Geld", "پول", "core"),
+        ("bekommen", "گرفتن", "core"),
+        ("bald", "به‌زودی", "recognition"),
+        ("wieder", "دوباره", "recognition"),
+        ("vielleicht", "شاید", "recognition"),
+        ("alle", "همه", "recognition"),
+        ("viele", "زیاد", "recognition"),
+        ("wenige", "کم", "recognition"),
+    ],
+    "practice": {
+        "match": ("Wollen wir zum Flohmarkt gehen?", "برویم بازار دست‌دوم؟", ("بازار دست‌دوم کجاست؟", "قیمت کیف چقدر است؟"), "Wollen wir …? پیشنهاد است."),
+        "word": ("der Flohmarkt", "بازار دست‌دوم", ("بازار", "کیف پول"), "der Flohmarkt یعنی بازار دست‌دوم."),
+        "choice": ("Ich ___ eine Tasche kaufen.", "will", ("wolle", "willst"), "wollen با ich: will."),
+        "build": ("Wollen wir ins Kino gehen?", "برویم سینما؟", "مصدر در پایان."),
+        "build2": ("Ich will eine Handtasche kaufen.", "می‌خواهم یک کیف دستی بخرم.", "wollen + مصدر."),
+        "fix": ("Ich will gehe zum Markt.", "Ich will zum Markt gehen.", ("Ich wolle zum Markt gehen.", "Ich will zum Markt gehe."), "بعد از wollen مصدر."),
+        "word2": ("بازار", "der Markt", ("der Flohmarkt", "der Besucher"), "der Markt یعنی بازار."),
+        "recall": ("جمله را کامل کن: «می‌خواهم این کیف را بخرم.»", "Ich will diese Tasche ___.", ("kaufen",), "مصدر در پایان."),
+        "extra_build": ("Viele Besucher kommen.", "بازدیدکنندگان زیادی می‌آیند.", "viele + جمع."),
+        "transfer": ("Vielleicht gehen wir bald wieder hin.", "شاید به‌زودی دوباره برویم.", "vielleicht یعنی شاید."),
+    },
+    "tts": ("Wollen wir am Sonntag zum Flohmarkt gehen? Ich will eine Tasche kaufen.", "پیشنهاد چیست؟", "رفتن به بازار دست‌دوم و خرید کیف", ("رفتن به سینما و خرید بلیت", "ماندن در خانه"), "Wollen wir …? و eine Tasche kaufen."),
+}
+
+G2 = {
+    "title_fa": "دوست داشتن و ترکیب اسم‌ها — mögen و Komposita",
+    "title_de": "Ich mag … / der Fotoapparat",
+    "situation_fa": "دوستان دربارهٔ چیزهایی که دوست دارند حرف می‌زنند: دوربین عکاسی، ماشین قهوه، کاپشن زمستانی و کتاب کمیک. یاد می‌گیرند اسم‌ها را با هم ترکیب کنند.",
+    "body_fa": "فعل mögen یعنی دوست داشتن: ich mag، du magst، er mag، wir mögen، ihr mögt، sie mögen. در آلمانی می‌توان دو اسم را ترکیب کرد: der Foto + der Apparat → der Fotoapparat. جنس و آرتیکل ترکیب از اسم دوم می‌آید: das Musikinstrument، die Kaffeemaschine، die Winterjacke.",
+    "sections": [
+        {
+            "title_fa": "mögen",
+            "body_fa": "Ich mag Musik. / Magst du Kaffee? — Ja, sehr. / Ich mag keine Kaffeemaschinen. برای علاقه به کارها از gern استفاده کن: Ich koche gern.",
+        },
+        {
+            "title_fa": "ترکیب اسم‌ها",
+            "body_fa": "اسم اول نوع/کاربرد را می‌گوید و اسم دوم جنس و معنای اصلی را: das Foto + der Apparat = der Fotoapparat. der Kaffee + die Maschine = die Kaffeemaschine. die Winter + die Jacke = die Winterjacke. der Comic + das Heft = das Comicheft.",
+        },
+        {
+            "title_fa": "اشیا و خرید",
+            "body_fa": "das Musikinstrument، das Foto، der Apparat، das Heft، der Online-Shop. مثال: Ich kaufe im Online-Shop ein Heft und ein Comicheft.",
+        },
+    ],
+    "table": {
+        "headers": ["ترکیب", "آرتیکل", "معنی"],
+        "rows": [
+            ["das Foto + der Apparat", "der Fotoapparat", "دوربین عکاسی"],
+            ["der Kaffee + die Maschine", "die Kaffeemaschine", "ماشین قهوه"],
+            ["der Winter + die Jacke", "die Winterjacke", "کاپشن زمستانی"],
+            ["der Comic + das Heft", "das Comicheft", "کتاب کمیک"],
+            ["die Musik + das Instrument", "das Musikinstrument", "ساز موسیقی"],
+        ],
+        "note_fa": "آرتیکل ترکیب از اسم دوم می‌آید.",
+    },
+    "examples": [
+        ("Ich mag Musik und lese gern Comics.", "موسیقی را دوست دارم و کمیک می‌خوانم."),
+        ("Magst du Kaffee? — Ja, sehr.", "قهوه دوست داری؟ — بله، خیلی."),
+        ("Der Fotoapparat ist neu.", "دوربین عکاسی جدید است."),
+        ("Die Kaffeemaschine steht in der Küche.", "ماشین قهوه در آشپزخانه است."),
+        ("Im Winter trage ich eine Winterjacke.", "زمستان کاپشن زمستانی می‌پوشم."),
+        ("Ich kaufe ein Comicheft im Online-Shop.", "یک کتاب کمیک از فروشگاه اینترنتی می‌خرم."),
+        ("Das Musikinstrument ist teuer.", "ساز موسیقی گران است."),
+    ],
+    "pitfalls": [
+        ("Ich magst Musik.", "Ich mag Musik.", "mögen با ich: mag."),
+        ("Das Fotoapparat ist neu.", "Der Fotoapparat ist neu.", "Apparat مذکر است؛ آرتیکل ترکیب از اسم دوم."),
+        ("Die Kaffeemaschinen ist neu.", "Die Kaffeemaschine ist neu.", "Maschine مفرد مؤنث است."),
+    ],
+    "worked": {
+        "task_fa": "بگو دوربین عکاسی را دوست داری.",
+        "de": "Ich mag den Fotoapparat.",
+        "why_fa": "mögen + مفعول مستقیم؛ Fotoapparat مذکر است.",
+    },
+    "tip_fa": "پنج ترکیب اسم بساز و آرتیکلشان را بگو.",
+    "common_error_fa": "آرتیکل ترکیب را از اسم آخر بگیر.",
+    "words": [
+        ("das Musikinstrument", "ساز موسیقی", "core"),
+        ("die Winterjacke", "کاپشن زمستانی", "core"),
+        ("der Fotoapparat", "دوربین عکاسی", "core"),
+        ("das Foto", "عکس", "core"),
+        ("der Apparat", "دستگاه", "core"),
+        ("das Comicheft", "کتاب کمیک", "core"),
+        ("der Comic", "کمیک", "core"),
+        ("das Heft", "دفتر", "core"),
+        ("die Kaffeemaschine", "ماشین قهوه", "core"),
+        ("die Maschine", "ماشین، دستگاه", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich mag den Fotoapparat.", "دوربین عکاسی را دوست دارم.", ("دوربین عکاسی ندارم.", "دوربین عکاسی گران است."), "mögen یعنی دوست داشتن."),
+        "word": ("das Musikinstrument", "ساز موسیقی", ("دوربین", "دفتر"), "das Musikinstrument یعنی ساز."),
+        "choice": ("Ich ___ Kaffee.", "mag", ("magst", "mögt"), "mögen با ich: mag."),
+        "build": ("Die Kaffeemaschine steht in der Küche.", "ماشین قهوه در آشپزخانه است.", "ترکیب die Kaffeemaschine."),
+        "build2": ("Der Fotoapparat ist neu.", "دوربین عکاسی جدید است.", "آرتیکل از Apparat."),
+        "fix": ("Das Fotoapparat ist neu.", "Der Fotoapparat ist neu.", ("Die Fotoapparat ist neu.", "Den Fotoapparat ist neu."), "Apparat مذکر است."),
+        "word2": ("دوربین عکاسی", "der Fotoapparat", ("das Foto", "der Apparat"), "der Fotoapparat یعنی دوربین."),
+        "recall": ("جمله را کامل کن: «قهوه دوست داری؟»", "___ du Kaffee?", ("Magst",), "mögen با du: magst."),
+        "extra_build": ("Ich kaufe ein Comicheft.", "یک کتاب کمیک می‌خرم.", "das Comicheft."),
+        "transfer": ("Im Winter trage ich eine Winterjacke.", "زمستان کاپشن می‌پوشم.", "ترکیب die Winterjacke."),
+    },
+    "tts": ("Ich mag Musik. Der Fotoapparat und die Kaffeemaschine sind neu.", "گوینده چه چیزی را دوست دارد و چه چیزهایی جدید است؟", "موسیقی؛ دوربین و ماشین قهوه", ("قهوه؛ دفتر و کیف", "کمیک؛ کاپشن و کیف"), "Musik، Fotoapparat و Kaffeemaschine."),
+}
+
+G3 = {
+    "title_fa": "در رستوران سفارش بده — Ich nehme …",
+    "title_de": "Die Nachspeise, bitte.",
+    "situation_fa": "مینا و لئو در رستوران نشسته‌اند. گارسون می‌آید، سفارش می‌گیرند، دسر و قهوه می‌خواهند و در پایان حساب می‌کنند.",
+    "body_fa": "برای سفارش از Ich nehme … یا Ich möchte …, bitte استفاده می‌کنیم. اسم بعد از nehme مفعول مستقیم است: Ich nehme einen Espresso. / Ich nehme eine Nachspeise. / Ich nehme ein Wasser. گارسون: der Kellner / die Kellnerin. در پایان: Zahlen, bitte!",
+    "sections": [
+        {
+            "title_fa": "سفارش",
+            "body_fa": "Ich nehme einen Espresso. / Ich möchte eine Nachspeise, bitte. / Für mich bitte ein Glas Wasser. در رستوران مؤدبانه از möchte استفاده کن.",
+        },
+        {
+            "title_fa": "گارسون و میز",
+            "body_fa": "Der Kellner kommt. / Die Kellnerin bringt die Nachspeise. / Das Restaurant ist geöffnet. / Zahlen, bitte!",
+        },
+        {
+            "title_fa": "گرسنگی و تشنگی",
+            "body_fa": "Ich habe Hunger. / Ich habe Durst. / Ich möchte etwas trinken. در رستوران می‌توانی بگویی: Ich habe großen Hunger.",
+        },
+        {
+            "title_fa": "پرداخت و انعام",
+            "body_fa": "در پایان غذا می‌گویی: Zahlen, bitte! اگر با هم پرداخت می‌کنید: Zusammen, bitte. اگر جدا: Getrennt, bitte. انعام در آلمان معمولاً ۵ تا ۱۰ درصد است؛ می‌توانی بگویی: Stimmt so. یعنی باقی‌اش برای شما.",
+        },
+    ],
+    "table": {
+        "headers": ["سفارش", "الگو", "مثال"],
+        "rows": [
+            ["مذکر", "einen", "Ich nehme einen Espresso."],
+            ["مؤنث", "eine", "Ich nehme eine Nachspeise."],
+            ["خنثی", "ein", "Ich nehme ein Wasser."],
+            ["مؤدبانه", "möchte", "Ich möchte einen Kaffee, bitte."],
+            ["حساب", "zahlen", "Zahlen, bitte!"],
+        ],
+        "note_fa": "پس از nehme، اسم مفعول مستقیم است.",
+    },
+    "examples": [
+        ("Der Kellner kommt und fragt: Was möchten Sie?", "گارسون می‌آید و می‌پرسد: چه میل دارید؟"),
+        ("Ich nehme einen Espresso.", "یک اسپرسو می‌گیرم."),
+        ("Ich möchte eine Nachspeise, bitte.", "یک دسر می‌خواهم، لطفاً."),
+        ("Für mich bitte ein Glas Wasser.", "برای من لطفاً یک لیوان آب."),
+        ("Ich habe Hunger und Durst.", "گرسنه و تشنه‌ام."),
+        ("Das Restaurant ist heute geöffnet.", "رستوران امروز باز است."),
+        ("Zahlen, bitte! — Zusammen oder getrennt?", "حساب، لطفاً! — با هم یا جدا؟"),
+    ],
+    "pitfalls": [
+        ("Ich nehme ein Espresso.", "Ich nehme einen Espresso.", "Espresso مذکر است؛ einen."),
+        ("Ich nehme eine Wasser.", "Ich nehme ein Wasser.", "Wasser خنثی است؛ ein."),
+        ("Ich bin Hunger.", "Ich habe Hunger.", "گرسنگی با haben گفته می‌شود، نه sein."),
+    ],
+    "worked": {
+        "task_fa": "یک اسپرسو سفارش بده.",
+        "de": "Ich nehme einen Espresso.",
+        "why_fa": "Espresso مذکر است؛ در Akkusativ einen.",
+    },
+    "tip_fa": "یک منوی کوچک بساز و برای هر dish سفارش کامل بده.",
+    "common_error_fa": "پس از nehme آرتیکل مذکر را einen کن.",
+    "words": [
+        ("der Kellner", "گارسون", "core"),
+        ("die Kellnerin", "گارسون (زن)", "core"),
+        ("die Nachspeise", "دسر", "core"),
+        ("der Espresso", "اسپرسو", "core"),
+        ("zahlen", "پرداخت کردن", "core"),
+        ("der Durst", "تشنگی", "core"),
+        ("der Hunger", "گرسنگی", "core"),
+        ("geöffnet", "باز", "core"),
+        ("das Glas", "لیوان", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich nehme einen Espresso.", "یک اسپرسو می‌گیرم.", ("یک اسپرسو دارم.", "یک اسپرسو می‌آورم."), "nehmen + einen Espresso."),
+        "word": ("die Nachspeise", "دسر", ("اسپرسو", "لیوان"), "die Nachspeise یعنی دسر."),
+        "choice": ("Ich nehme ___ Wasser.", "ein", ("einen", "eine"), "Wasser خنثی؛ ein."),
+        "build": ("Ich möchte eine Nachspeise, bitte.", "یک دسر می‌خواهم، لطفاً.", "möchte + eine."),
+        "build2": ("Zahlen, bitte!", "حساب، لطفاً!", "در پایان غذا."),
+        "fix": ("Ich nehme ein Espresso.", "Ich nehme einen Espresso.", ("Ich nehme eine Espresso.", "Ich nehme einen Wasser."), "Espresso مذکر؛ einen."),
+        "word2": ("گارسون", "der Kellner", ("die Kellnerin", "die Nachspeise"), "der Kellner یعنی گارسون."),
+        "recall": ("جمله را کامل کن: «یک اسپرسو می‌گیرم.»", "Ich nehme ___ Espresso.", ("einen",), "Espresso مذکر؛ einen."),
+        "extra_build": ("Das Restaurant ist geöffnet.", "رستوران باز است.", "geöffnet صفت."),
+        "transfer": ("Ich habe Hunger und Durst.", "گرسنه و تشنه‌ام.", "Hunger/Durst با haben."),
+    },
+    "tts": ("Ich nehme einen Espresso und eine Nachspeise. Zahlen, bitte!", "مشتری چه سفارش می‌دهد؟", "اسپرسو و دسر", ("قهوه و کیک", "آب و سالاد"), "einen Espresso و eine Nachspeise."),
+}
+
+G4 = {
+    "title_fa": "گپ دوستانه — Echt? Wirklich?",
+    "title_de": "Smalltalk — Echt? Wirklich?",
+    "situation_fa": "در مهمانی، دوستان دربارهٔ کار، بازار و برنامه‌های آینده گپ می‌زنند. هر کس با یک واکنش کوتاه علاقه نشان می‌دهد و بعد سؤال می‌پرسد.",
+    "body_fa": "برای نشان دادن تعجب یا علاقه از واکنش‌های کوتاه استفاده می‌کنیم: Echt? (واقعاً؟)، Wirklich? (جداً؟)، Wahnsinn! (عجب!)، Cool! سپس با یک سؤال یا جملهٔ کوتاه گفتگو را ادامه بده. denn دلیل می‌آورد و oder گزینه می‌دهد: Ich jobbe am Wochenende, denn ich brauche Geld. / Kommst du mit oder bleibst du hier?",
+    "sections": [
+        {
+            "title_fa": "واکنش‌های کوتاه",
+            "body_fa": "Echt? / Wirklich? / Wahnsinn! / Cool! / Ach so! این‌ها را با لحن مناسب بگو و بعد سؤال کن: Echt? Wo warst du?",
+        },
+        {
+            "title_fa": "ادامهٔ گفتگو",
+            "body_fa": "بعد از واکنش، یک جزئیات از حرف طرف مقابل را دنبال کن: Du jobbst am Wochenende? Wo denn? یا Und du? این کار گفتگو را زنده نگه می‌دارد.",
+        },
+        {
+            "title_fa": "زمان و تکرار",
+            "body_fa": "vielleicht (شاید)، bald (به‌زودی)، wieder (دوباره)، genau (دقیقاً). مثال: Vielleicht sehen wir uns bald wieder. / Genau, das ist der Kontakt.",
+        },
+    ],
+    "table": {
+        "headers": ["واکنش", "معنی", "مثال"],
+        "rows": [
+            ["Echt?", "واقعاً؟", "Echt? Du jobbst?"],
+            ["Wirklich?", "جداً؟", "Wirklich? Das ist toll."],
+            ["Wahnsinn!", "عجب!", "Wahnsinn! So viel Geld!"],
+            ["Cool!", "باحال!", "Cool! Ich komme auch."],
+        ],
+        "note_fa": "بعد از واکنش، یک سؤال کوتاه بپرس.",
+    },
+    "examples": [
+        ("Echt? Du jobbst am Wochenende?", "واقعاً؟ آخر هفته کار می‌کنی؟"),
+        ("Wirklich? Das ist ja toll!", "جداً؟ این عالی است!"),
+        ("Wahnsinn! Der Flohmarkt ist so groß.", "عجب! بازار دست‌دوم این‌قدر بزرگ است."),
+        ("Cool! Ich komme auch mit.", "باحال! من هم می‌آیم."),
+        ("Vielleicht sehen wir uns bald wieder.", "شاید به‌زودی دوباره ببینیم."),
+        ("Genau, das ist der Kontakt.", "دقیقاً، این همان تماس است."),
+        ("Ich jobbe, denn ich brauche Geld.", "کار می‌کنم، چون پول لازم دارم."),
+        ("Ein soziales Netzwerk ist wichtig für den Kontakt.", "یک شبکهٔ اجتماعی برای ارتباط مهم است."),
+    ],
+    "pitfalls": [
+        ("Echt? Du jobben?", "Echt? Du jobbst?", "با du فعل jobben به jobbst تبدیل می‌شود."),
+        ("Ich jobbe, aber ich brauche Geld.", "Ich jobbe, denn ich brauche Geld.", "denn دلیل را می‌آورد؛ aber تضاد."),
+        ("Vielleicht wir sehen uns bald.", "Vielleicht sehen wir uns bald.", "با vielleicht در ابتدا، فعل دوم می‌آید."),
+    ],
+    "worked": {
+        "task_fa": "واکنش تعجب نشان بده و بپرس آیا طرف آخر هفته کار می‌کند.",
+        "de": "Echt? Du jobbst am Wochenende?",
+        "why_fa": "Echt? علاقه را نشان می‌دهد و بعد سؤال می‌آید.",
+    },
+    "tip_fa": "سه واکنش کوتاه را با لحن‌های مختلف تمرین کن.",
+    "common_error_fa": "بعد از واکنش ساکت نمان؛ یک سؤال کوتاه بپرس.",
+    "words": [
+        ("Echt?", "واقعاً؟", "core"),
+        ("Wahnsinn!", "عجب!", "core"),
+        ("Cool!", "باحال!", "core"),
+        ("Wirklich?", "جداً؟", "core"),
+        ("der Kontakt", "تماس، ارتباط", "core"),
+        ("vielleicht", "شاید", "core"),
+        ("bald", "به‌زودی", "core"),
+        ("wieder", "دوباره", "core"),
+        ("jobben", "کار کردن (موقت)", "core"),
+        ("genau", "دقیقاً", "recognition"),
+        ("denn", "چون", "recognition"),
+    ],
+    "practice": {
+        "match": ("Echt? Du jobbst am Wochenende?", "واقعاً؟ آخر هفته کار می‌کنی؟", ("آخر هفته کار می‌کنی؟", "آخر هفته چه می‌کنی؟"), "Echt? تعجب را نشان می‌دهد."),
+        "word": ("der Kontakt", "تماس، ارتباط", ("شاید", "دوباره"), "der Kontakt یعنی تماس."),
+        "choice": ("Ich jobbe, ___ ich brauche Geld.", "denn", ("aber", "oder"), "denn دلیل می‌آورد."),
+        "build": ("Vielleicht sehen wir uns bald wieder.", "شاید به‌زودی دوباره ببینیم.", "vielleicht + فعل دوم."),
+        "build2": ("Du jobbst am Wochenende?", "آخر هفته کار می‌کنی؟", "jobben با du: jobbst."),
+        "fix": ("Vielleicht wir sehen uns bald.", "Vielleicht sehen wir uns bald.", ("Vielleicht wir uns sehen bald.", "Vielleicht sehen bald wir uns."), "با vielleicht در ابتدا، فعل دوم."),
+        "word2": ("شاید", "vielleicht", ("bald", "wieder"), "vielleicht یعنی شاید."),
+        "recall": ("جمله را کامل کن: «دقیقاً، این همان تماس است.»", "Genau, das ist der ___.", ("Kontakt",), "der Kontakt."),
+        "extra_build": ("Wirklich? Das ist toll!", "جداً؟ این عالی است!", "Wirklich? تعجب."),
+        "transfer": ("Cool! Ich komme auch mit.", "باحال! من هم می‌آیم.", "auch mitkommen."),
+    },
+    "tts": ("Echt? Du jobbst am Wochenende? Vielleicht sehen wir uns bald wieder.", "چه چیزی پرسیده می‌شود؟", "آیا طرف آخر هفته کار می‌کند", ("آیا طرف به بازار می‌رود", "آیا طرف پول دارد"), "jobben am Wochenende و vielleicht."),
+}
+
+SUMMARY = {
+    "title_fa": "جمع‌بندی Lektion 9 — Unter Freunden",
+    "title_de": "Unter Freunden — Wiederholung",
+    "situation_fa": "با دوستان برنامه می‌ریزی، به بازار دست‌دوم می‌روی، در رستوران سفارش می‌دهی و در مهمانی گپ می‌زنی.",
+    "body_fa": "چهار ابزار این درس: پیشنهاد با Wollen wir، علاقه با mögen و ترکیب اسم‌ها، سفارش رستوران با nehmen/möchten، و گپ با واکنش‌های کوتاه و denn/oder.",
+    "sections": [
+        {"title_fa": "۱) پیشنهاد", "body_fa": "Wollen wir zum Flohmarkt gehen? — Ja, gerne!"},
+        {"title_fa": "۲) علاقه و ترکیب", "body_fa": "Ich mag Musik. / der Fotoapparat، die Kaffeemaschine."},
+        {"title_fa": "۳) سفارش", "body_fa": "Ich nehme einen Espresso. / Die Nachspeise, bitte."},
+        {"title_fa": "۴) گپ", "body_fa": "Echt? Wirklich? / Ich jobbe, denn ich brauche Geld."},
+    ],
+    "table": {
+        "headers": ["موضوع", "الگو", "مثال", "اشتباه رایج"],
+        "rows": [
+            ["پیشنهاد", "Wollen wir …?", "Wollen wir gehen?", "Wollen wir gehen zum Markt?"],
+            ["علاقه", "mögen", "Ich mag Musik.", "Ich magst Musik."],
+            ["ترکیب", "اسم دوم آرتیکل", "der Fotoapparat", "das Fotoapparat"],
+            ["سفارش", "einen/eine/ein", "einen Espresso", "ein Espresso"],
+            ["گپ", "denn/oder", "denn ich brauche Geld", "denn ich Geld brauche"],
+        ],
+    },
+    "examples": [
+        ("Wollen wir am Sonntag zum Flohmarkt gehen?", "یکشنبه برویم بازار دست‌دوم؟"),
+        ("Ich mag den Fotoapparat.", "دوربین عکاسی را دوست دارم."),
+        ("Ich nehme einen Espresso und eine Nachspeise.", "یک اسپرسو و یک دسر می‌گیرم."),
+        ("Echt? Du jobbst am Wochenende?", "واقعاً؟ آخر هفته کار می‌کنی؟"),
+        ("Ich jobbe, denn ich brauche Geld.", "کار می‌کنم، چون پول لازم دارم."),
+        ("Ein soziales Netzwerk ist wichtig für den Kontakt.", "یک شبکهٔ اجتماعی برای ارتباط مهم است."),
+        ("Vielleicht sehen wir uns bald wieder.", "شاید به‌زودی دوباره ببینیم."),
+    ],
+    "pitfalls": [
+        ("Ich will gehe.", "Ich will gehen.", "بعد از wollen مصدر."),
+        ("Das Fotoapparat ist neu.", "Der Fotoapparat ist neu.", "آرتیکل از اسم دوم."),
+        ("Ich nehme ein Espresso.", "Ich nehme einen Espresso.", "Espresso مذکر."),
+        ("Vielleicht wir sehen uns.", "Vielleicht sehen wir uns.", "فعل دوم."),
+    ],
+    "tip_fa": "یک گفتگوی کوتاه رستوران و یک گپ مهمانی را با هم ترکیب کن.",
+    "common_error_fa": "آرتیکل ترکیب را از اسم آخر بگیر.",
+    "practice": [
+        {"kind": "order", "de": "Wollen wir zum Flohmarkt gehen?", "fa": "برویم بازار دست‌دوم؟", "note": "پیشنهاد با wollen."},
+        {"kind": "option", "question": "کدام جمله درست است؟", "answer": "Ich mag Musik.", "wrong": ["Ich magst Musik.", "Ich mögt Musik."], "note": "mögen با ich: mag."},
+        {"kind": "option", "question": "آرتیکل درست «___ Fotoapparat» کدام است؟", "answer": "der", "wrong": ["das", "die"], "note": "آرتیکل ترکیب از Apparat."},
+        {"kind": "order", "de": "Ich nehme einen Espresso.", "fa": "یک اسپرسو می‌گیرم.", "note": "Akkusativ مذکر."},
+        {"kind": "option", "question": "«Echt?» چه معنایی دارد؟", "answer": "واقعاً؟", "wrong": ["خداحافظ", "لطفاً"], "note": "Echt? تعجب."},
+        {"kind": "order", "de": "Ich jobbe, denn ich brauche Geld.", "fa": "کار می‌کنم، چون پول لازم دارم.", "note": "denn دلیل."},
+        {"kind": "option", "question": "کدام سفارش درست است؟", "answer": "Ich nehme eine Nachspeise.", "wrong": ["Ich nehme einen Nachspeise.", "Ich nehme ein Nachspeise."], "note": "Nachspeise مؤنث."},
+        {"kind": "order", "de": "Vielleicht sehen wir uns bald wieder.", "fa": "شاید به‌زودی دوباره ببینیم.", "note": "vielleicht اول جمله."},
+    ],
+}
+
+EXTRA_READING = {
+    "title_fa": "متن کوتاه: در بازار دست‌دوم",
+    "text_de": (
+        "Der Flohmarkt\n"
+        "Am Sonntag gehen Mina und Leo zum Flohmarkt. Viele Besucher kommen. "
+        "Mina mag eine Handtasche, aber sie ist teuer. Leo kauft ein Comicheft und eine Winterjacke. "
+        "Später gehen sie ins Café und bestellen einen Espresso. «Wollen wir bald wieder kommen?» fragt Leo. «Ja, gerne!» sagt Mina."
+    ),
+    "text_fa": "بازار دست‌دوم — یکشنبه مینا و لئو به بازار دست‌دوم می‌روند. بازدیدکنندگان زیادی می‌آیند. مینا یک کیف دستی را دوست دارد، ولی گران است. لئو یک کتاب کمیک و یک کاپشن زمستانی می‌خرد. بعد به کافه می‌روند و اسپرسو سفارش می‌دهند. لئو می‌پرسد: «به‌زودی دوباره بیاییم؟» مینا می‌گوید: «بله، با میل!»",
+    "gist_question": "این متن دربارهٔ چیست؟",
+    "gist_answer": "یک روز در بازار دست‌دوم",
+    "gist_wrong": ["سفر به برلین", "روز کاری مینا"],
+    "gist_note": "متن دربارهٔ بازار دست‌دوم و خرید است.",
+    "detail_question": "لئو چه چیزی می‌خرد؟",
+    "detail_answer": "کتاب کمیک و کاپشن زمستانی",
+    "detail_wrong": ["کیف دستی و اسپرسو", "دوربین و دفتر"],
+    "detail_note": "در متن آمده: ein Comicheft und eine Winterjacke.",
+}
+
+LESSON = {"goals": [G1, G2, G3, G4], "summary": SUMMARY, "extra_reading": EXTRA_READING}

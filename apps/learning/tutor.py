@@ -6,10 +6,14 @@ from django.utils import timezone
 
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
+from apps.curriculum.content.a1_mobile import FINAL_SPEAKING, MOBILE_VERSION, final_assessment_items
+from apps.curriculum.content.tutorpack import SOURCE_PREFIX
 from apps.curriculum.models import BeatType, Lesson, LessonBeat
 from apps.exercises.models import Exercise, ExerciseRevision, LessonExercise
+from apps.learning import exam as exam_services
 from apps.learning.models import (
     ActivityKind,
+    ActivityState,
     LearningSession,
     SessionActivity,
     SessionMode,
@@ -18,6 +22,7 @@ from apps.learning.models import (
 from apps.learning.review_items import add_review_activity, lesson_sense_pool
 from apps.learning.session_start import published_revision_map
 from apps.learning.session_state import ConflictError, NotFoundError, existing_open_session, exercise_title
+from apps.learning.study_goals import mobile_warmup_cards
 from apps.mistakes.models import ErrorInstance, ErrorStatus
 from apps.reviews import services as review_services
 
@@ -133,6 +138,15 @@ def start_night_session(*, user, lesson, night_number: int):
     existing = existing_open_session(user, lesson=lesson)
     if existing is not None:
         return _resume_night(existing, night_number)
+    beats = list(night.beats.order_by("order"))
+    mobile = any(beat.payload.get("mobile_version") for beat in beats)
+    if mobile and night_number > 1:
+        completed = set(LearningSession.objects.filter(
+            user=user, lesson=lesson, mode=SessionMode.LESSON, state=SessionState.COMPLETED,
+        ).values_list("night_number", flat=True))
+        prior = set(lesson.nights.filter(number__lt=night_number).values_list("number", flat=True))
+        if not prior <= completed and night_number not in completed:
+            raise ConflictError("برای این شب ابتدا شب‌های قبلی همین درس را تمام کن.")
 
     now = timezone.now()
     try:
@@ -159,7 +173,6 @@ def start_night_session(*, user, lesson, night_number: int):
         pending.append(SessionActivity(session=session, order=order, kind=kind, **kwargs))
 
     order = 0
-    beats = list(night.beats.order_by("order"))
     assets = study_assets(user.pk, {ref for beat in beats for ref in (beat.media_refs or [])})
     exercise_keys = {beat.exercise_keys[0] for beat in beats if beat.exercise_keys}
     exercises = {}
@@ -167,7 +180,10 @@ def start_night_session(*, user, lesson, night_number: int):
         exercises.setdefault(exercise.source, exercise)
     revisions = published_revision_map(exercises.values())
     sample = any(beat.payload.get("goethe_sample") for beat in beats)
-    if not sample:
+    if mobile:
+        for card in mobile_warmup_cards(user, limit=5):
+            order = add_review_activity(session, card, order, buffer=pending)
+    elif not sample:
         order = _add_prior_night_retrieval(
             session=session, lesson=lesson, night_number=night_number, order=order, pending=pending
         )
@@ -219,16 +235,68 @@ def start_night_session(*, user, lesson, night_number: int):
         "lesson_title_fa": lesson.title_fa,
         "night_title_fa": night.title_fa,
         "next_preview_fa": wrap_payload.get("next_preview_fa", ""),
-        "minutes": 3,
+        "minutes": 2 if mobile else 3,
+        "mobile_version": MOBILE_VERSION if mobile else None,
     }
     if wrap_payload.get("summary_fa"):
         summary_payload["body_fa"] = wrap_payload["summary_fa"]
     add(order, ActivityKind.SUMMARY, payload=summary_payload)
 
     SessionActivity.objects.bulk_create(pending)
-    session.current_activity = pending[0]
+    session.current_activity = next(row for row in pending if row.state != ActivityState.UNAVAILABLE)
     session.save(update_fields=["current_activity", "updated_at"])
     return session, True
+
+
+@transaction.atomic
+def start_extra_practice(*, user, lesson, night_number):
+    session_filter = {
+        "user": user, "lesson": lesson, "night_number": night_number, "mode": SessionMode.PRACTICE,
+    }
+    open_sessions = LearningSession.objects.filter(
+        **session_filter, state__in=[SessionState.ACTIVE, SessionState.PAUSED],
+    )
+    existing = open_sessions.first()
+    if existing:
+        return existing
+    taught = SessionActivity.objects.filter(
+        session__user=user, session__lesson=lesson, session__night_number=night_number,
+        session__mode=SessionMode.LESSON, kind=ActivityKind.TEACH_CARD, state=ActivityState.COMPLETED,
+    ).values_list("payload", flat=True)
+    keys = list(dict.fromkeys(key for payload in taught for key in payload.get("extra_practice", [])))
+    if not keys:
+        raise ConflictError("تمرین بیشتر پس از دیدن آموزش همین شب باز می‌شود.")
+    exercises = {exercise.source: exercise for exercise in Exercise.objects.filter(
+        source__in=[f"{SOURCE_PREFIX}:{key}" for key in keys],
+    )}
+    revisions = published_revision_map(exercises.values())
+    ordered = [exercises.get(f"{SOURCE_PREFIX}:{key}") for key in keys]
+    available = [(item, revisions[item.id]) for item in ordered
+                 if item and item.id in revisions and not revisions[item.id].is_suspended]
+    if not available:
+        raise NotFoundError("تمرین بیشتری برای این شب پیدا نشد.")
+    now = timezone.now()
+    try:
+        with transaction.atomic():
+            session = LearningSession.objects.create(
+                **session_filter, state=SessionState.ACTIVE, time_budget_minutes=5,
+                started_at=now, last_active_at=now,
+            )
+    except IntegrityError:
+        existing = open_sessions.first()
+        if existing is None:
+            raise
+        return existing
+    activities = [
+        SessionActivity(session=session, kind=ActivityKind.EXERCISE, order=order,
+                        exercise=exercise, revision=revision, payload={"minutes": 1})
+        for order, (exercise, revision) in enumerate(available)
+    ]
+    activities.append(SessionActivity(session=session, kind=ActivityKind.SUMMARY, order=len(activities)))
+    SessionActivity.objects.bulk_create(activities)
+    session.current_activity = activities[0]
+    session.save(update_fields=["current_activity", "updated_at"])
+    return session
 
 
 def _pick_readiness_item(lesson, *, kind=None, skill=None, stage=None, predicate=None, used=None):
@@ -376,24 +444,7 @@ def start_l1_l4_check(*, user):
     return session, True
 
 
-@transaction.atomic
-def start_a1_exam(*, user):
-    """A cumulative A1 check: one assessment item per published Lektion.
-
-    Runs as a REVIEW session so it never schedules lesson cards; assessment
-    results stay separate from practice counts (ADR-0005).
-    """
-    existing = existing_open_session(user)
-    if existing is not None:
-        return existing, False
-
-    lessons = list(
-        Lesson.objects.filter(status="published", unit__course__slug="starten-wir-a1")
-        .order_by("unit__order")
-    )
-    if not lessons:
-        raise NotFoundError("Lektionهای A1 پیدا نشد.")
-
+def _legacy_a1_exam_items(lessons):
     used: set[str] = set()
     buckets: dict[str, list] = {
         "listening": [], "reading": [], "grammar": [], "vocabulary": [], "writing": []
@@ -428,12 +479,29 @@ def start_a1_exam(*, user):
             buckets["writing"].append((lesson, *writing))
             break
 
-    items = [
+    return [
         item
         for category in ("listening", "reading", "grammar", "vocabulary", "writing")
         for item in buckets[category]
     ]
-    if not items:
+
+
+@transaction.atomic
+def start_a1_exam(*, user):
+    """Start the timed A1 mini-mock; only one open flow session at a time."""
+    if existing_open_session(user) is not None:
+        raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.")
+
+    lessons = list(
+        Lesson.objects.filter(status="published", unit__course__slug="starten-wir-a1")
+        .select_related("unit")
+        .order_by("unit__order")
+    )
+    if not lessons:
+        raise NotFoundError("Lektionهای A1 پیدا نشد.")
+    plan = exam_services.build_mini_mock(user, lessons)
+    legacy_items = [] if plan is not None else _legacy_a1_exam_items(lessons)
+    if plan is None and not legacy_items:
         raise NotFoundError("آیتم ارزیابی برای آزمون جامع پیدا نشد.")
 
     now = timezone.now()
@@ -443,16 +511,22 @@ def start_a1_exam(*, user):
                 user=user,
                 mode=SessionMode.REVIEW,
                 state=SessionState.ACTIVE,
-                time_budget_minutes=60,
+                time_budget_minutes=exam_services.RUN_MINUTES,
                 started_at=now,
                 last_active_at=now,
             )
     except IntegrityError:
-        existing = existing_open_session(user)
-        if existing is None:
-            raise
-        return existing, False
+        raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.") from None
 
+    if plan is None:
+        intro_body = "شنیدن، خواندن، گرامر، واژگان و نوشتن؛ پاسخ‌ها در جمع‌بندی نمایش داده می‌شوند."
+    else:
+        counts = {row["key"]: len(row["items"]) for row in plan["sections"]}
+        intro_body = (
+            "مینی‌ماک A1 — نه آزمون رسمی گوته. هر بخش زمان‌سنج جدا دارد: "
+            f"شنیدن {counts.get('hoeren', 0)} آیتم، خواندن {counts.get('lesen', 0)} آیتم، "
+            f"نوشتن {counts.get('schreiben', 0)} تکلیف. پاسخ‌ها فقط در پایان باز می‌شوند."
+        )
     pending: list[SessionActivity] = [
         SessionActivity(
             session=session,
@@ -460,28 +534,44 @@ def start_a1_exam(*, user):
             kind=ActivityKind.TEACH_CARD,
             payload={
                 "schema_version": 1,
-                "title_fa": "آزمون جامع A1",
-                "title_de": "A1-Check",
-                "body_fa": "شنیدن، خواندن، گرامر، واژگان و نوشتن. در حالت آزمون کمک AI و نمایش پاسخ وجود ندارد؛ نتیجه روی کارت‌های مرور یا دفترچهٔ اشتباهات اثری نمی‌گذارد.",
+                "title_fa": "مینی‌ماک A1" if plan is not None else "آزمون جامع A1",
+                "title_de": "A1 Mini-Mock" if plan is not None else "A1-Check",
+                "body_fa": intro_body,
                 "tip_fa": "بدون عجله پاسخ بده؛ هدف سنجش واقعی است، نه نمره.",
             },
         )
     ]
     order = 1
-    for lesson, exercise, revision in items:
+
+    def add_item(lesson, exercise, revision, section_key=None):
+        nonlocal order
+        payload = {
+            "schema_version": 1,
+            "title_fa": exercise_title(revision),
+            "exam": True,
+            "lesson_ref": lesson.slug,
+        }
+        if section_key:
+            payload["exam_section"] = section_key
         pending.append(
             SessionActivity(
-                session=session,
-                order=order,
-                kind=ActivityKind.ASSESSMENT_ITEM,
-                exercise=exercise,
-                revision=revision,
-                payload={
-                    "schema_version": 1,
-                    "title_fa": exercise_title(revision),
-                    "exam": True,
-                    "lesson_ref": lesson.slug,
-                },
+                session=session, order=order, kind=ActivityKind.ASSESSMENT_ITEM,
+                exercise=exercise, revision=revision, payload=payload,
+            )
+        )
+        order += 1
+
+    if plan is None:
+        for lesson, exercise, revision in legacy_items:
+            add_item(lesson, exercise, revision)
+    else:
+        for row in plan["sections"]:
+            for lesson, exercise, revision in row["items"]:
+                add_item(lesson, exercise, revision, row["key"])
+        pending.append(
+            SessionActivity(
+                session=session, order=order, kind=ActivityKind.DIALOG_READING,
+                payload={**FINAL_SPEAKING, "minutes": 5, "exam_speaking": True, "exam_section": "sprechen"},
             )
         )
         order += 1
@@ -493,7 +583,7 @@ def start_a1_exam(*, user):
             payload={
                 "schema_version": 1,
                 "exam": True,
-                "next_preview_fa": "نتیجهٔ مهارت‌ها را در خلاصه و ارزیابی ۳۰ روزه ببین.",
+                "next_preview_fa": "کارنامه و پاسخ‌ها را در صفحهٔ نتیجه ببین.",
             },
         )
     )

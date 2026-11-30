@@ -1,0 +1,398 @@
+"""Lektion 10 — Ich war noch nie … (KB S.111–120): wishes, hotels, Perfekt, seasons."""
+
+G1 = {
+    "title_fa": "آرزو و سفر — Ich würde gern …",
+    "title_de": "Ich würde gern nach Wien fahren.",
+    "situation_fa": "مینا و لئو دربارهٔ سفرهای رویایی حرف می‌زنند: یکی دوست دارد به جزیره برود، یکی می‌خواهد در کوه پیاده‌روی کند و یکی آرزوی سفر به وین دارد.",
+    "body_fa": "برای بیان آرزو از würde gern + مصدر استفاده می‌کنیم: Ich würde gern nach Wien fahren. würde شکل Konjunktiv II از werden است و مصدر در پایان جمله می‌آید. صرف: ich würde، du würdest، er würde، wir würden، ihr würdet، sie würden. این ساختار مؤدبانه‌تر از wollen است.",
+    "sections": [
+        {
+            "title_fa": "würde gern",
+            "body_fa": "Ich würde gern ans Meer fahren. / Wir würden gern auf einer Insel übernachten. مصدر در پایان می‌آید و gern آرزو را نرم می‌کند.",
+        },
+        {
+            "title_fa": "مقصدهای سفر",
+            "body_fa": "der Urlaub، der Campingurlaub، die Wanderung، der Berg، die Insel، der Strand، der See، der Wald، das Meer. مثال: Im Urlaub wandern wir in den Bergen und schwimmen im See.",
+        },
+        {
+            "title_fa": "نظر دادن دربارهٔ سفر",
+            "body_fa": "Der Urlaubsort ist schön. / Mein Lieblingsort ist die Nordsee. / Ich war noch nie in Wien. für mich ist der Strand ideal.",
+        },
+    ],
+    "table": {
+        "headers": ["ضمیر", "würde", "مثال"],
+        "rows": [
+            ["ich", "würde", "Ich würde gern fahren."],
+            ["du", "würdest", "Würdest du mitkommen?"],
+            ["er / sie", "würde", "Sie würde gern fliegen."],
+            ["wir", "würden", "Wir würden gern reisen."],
+            ["ihr", "würdet", "Würdet ihr kommen?"],
+            ["sie / Sie", "würden", "Sie würden gern bleiben."],
+        ],
+        "note_fa": "würde + gern + مصدر در پایان.",
+    },
+    "examples": [
+        ("Ich würde gern nach Wien fahren.", "دوست دارم به وین بروم."),
+        ("Wir würden gern ans Meer fahren.", "دوست داریم به دریا برویم."),
+        ("Würdest du gern auf einer Insel übernachten?", "دوست داری روی یک جزیره شب بمانی؟"),
+        ("Im Urlaub wandern wir gern in den Bergen.", "در تعطیلات دوست داریم در کوه‌ها پیاده‌روی کنیم."),
+        ("Mein Lieblingsort ist der Strand.", "جای موردعلاقه‌ام ساحل است."),
+        ("Ich war noch nie in Wien.", "من هنوز هیچ‌وقت در وین نبوده‌ام."),
+        ("Der Campingurlaub ist billig, aber anstrengend.", "تعطیلات کمپی ارزان است، ولی خسته‌کننده."),
+    ],
+    "pitfalls": [
+        ("Ich würde gern fahre nach Wien.", "Ich würde gern nach Wien fahren.", "بعد از würde مصدر در پایان می‌آید."),
+        ("Ich werde gern nach Wien fahren.", "Ich würde gern nach Wien fahren.", "برای آرزو از würde استفاده کن، نه werde."),
+        ("Wir würden gern auf eine Insel übernachten.", "Wir würden gern auf einer Insel übernachten.", "در Dativ: auf einer Insel."),
+    ],
+    "worked": {
+        "task_fa": "بگو دوست داری به دریا بروی.",
+        "de": "Ich würde gern ans Meer fahren.",
+        "why_fa": "würde gern + مصدر در پایان.",
+    },
+    "tip_fa": "سه آرزوی سفر خودت را با würde gern بگو.",
+    "common_error_fa": "بعد از würde فعل را صرف نکن؛ مصدر بیاور.",
+    "words": [
+        ("der Urlaub", "تعطیلات", "core"),
+        ("der Campingurlaub", "تعطیلات کمپی", "core"),
+        ("die Wanderung", "پیاده‌روی", "core"),
+        ("der Berg", "کوه", "core"),
+        ("die Insel", "جزیره", "core"),
+        ("der Strand", "ساحل", "core"),
+        ("der See", "دریاچه", "core"),
+        ("der Wald", "جنگل", "core"),
+        ("das Meer", "دریا", "core"),
+        ("der Urlaubsort", "مقصد تعطیلات", "recognition"),
+        ("der Lieblingsort", "جای موردعلاقه", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich würde gern nach Wien fahren.", "دوست دارم به وین بروم.", ("به وین رفتم.", "به وین می‌روم."), "würde gern آرزو را نشان می‌دهد."),
+        "word": ("der Urlaub", "تعطیلات", ("جزیره", "ساحل"), "der Urlaub یعنی تعطیلات."),
+        "choice": ("Ich würde gern ans Meer ___.", "fahren", ("fahre", "gefahren"), "بعد از würde مصدر."),
+        "build": ("Wir würden gern auf einer Insel übernachten.", "دوست داریم روی یک جزیره شب بمانیم.", "würde + مصدر."),
+        "build2": ("Mein Lieblingsort ist der Strand.", "جای موردعلاقه‌ام ساحل است.", "der Strand."),
+        "fix": ("Ich würde gern fahre nach Wien.", "Ich würde gern nach Wien fahren.", ("Ich werde gern nach Wien fahren.", "Ich würde gern nach Wien fahre."), "بعد از würde مصدر."),
+        "word2": ("جزیره", "die Insel", ("der Strand", "der See"), "die Insel یعنی جزیره."),
+        "recall": ("جمله را کامل کن: «دوست دارم به دریا بروم.»", "Ich würde gern ans ___ fahren.", ("Meer",), "ans Meer."),
+        "extra_build": ("Ich war noch nie in Wien.", "من هنوز در وین نبوده‌ام.", "war گذشتهٔ sein."),
+        "transfer": ("Im Urlaub wandern wir gern.", "در تعطیلات دوست داریم پیاده‌روی کنیم.", "wandern یعنی پیاده‌روی کردن."),
+    },
+    "tts": ("Ich würde gern auf einer Insel übernachten und am Strand schwimmen.", "گوینده چه آرزویی دارد؟", "شب ماندن روی جزیره و شنا در ساحل", ("رفتن به کوه و پیاده‌روی", "سفر به وین و موزه"), "auf einer Insel و am Strand."),
+}
+
+G2 = {
+    "title_fa": "در هتل — Haben Sie ein Zimmer?",
+    "title_de": "Haben Sie ein Einzelzimmer?",
+    "situation_fa": "مینا برای سفر به هتل زنگ می‌زند: اتاق یک‌نفره می‌خواهد، قیمت و صبحانه را می‌پرسد و دو شب رزرو می‌کند.",
+    "body_fa": "برای رزرو اتاق می‌گوییم: Haben Sie ein Einzelzimmer? / Ich brauche ein Doppelzimmer für zwei Nächte. / Was kostet die Übernachtung? / Ist das Frühstücksbuffet inklusive? اتاق‌ها: das Einzelzimmer، das Doppelzimmer، die Suite، das Appartement. اقامتگاه‌ها: das Hotel، die Pension، die Jugendherberge.",
+    "sections": [
+        {
+            "title_fa": "رزرو اتاق",
+            "body_fa": "Haben Sie ein Einzelzimmer frei? — Ja, für zwei Nächte. / Ich brauche ein Doppelzimmer. / Ich möchte ein Appartement mit Terrasse.",
+        },
+        {
+            "title_fa": "قیمت و صبحانه",
+            "body_fa": "Was kostet die Übernachtung? — 80 Euro pro Nacht. / Ist das Frühstücksbuffet inklusive? — Ja, das Frühstück ist inklusive.",
+        },
+        {
+            "title_fa": "انواع اقامت",
+            "body_fa": "das Hotel، die Pension، die Jugendherberge، das Appartement، die Suite. der Hotelier = صاحب هتل. übernachten = شب ماندن: Wir übernachten in einer Pension.",
+        },
+        {
+            "title_fa": "دیدن شهر",
+            "body_fa": "das Museum besichtigen (از موزه دیدن کردن)، segeln (قایق‌رانی)، windsurfen، Ski fahren. مثال: Am Morgen besichtigen wir das Museum, am Nachmittag segeln wir.",
+        },
+    ],
+    "table": {
+        "headers": ["اتاق", "آلمانی", "مثال"],
+        "rows": [
+            ["یک‌نفره", "das Einzelzimmer", "Haben Sie ein Einzelzimmer?"],
+            ["دونفره", "das Doppelzimmer", "Ich brauche ein Doppelzimmer."],
+            ["سوئیت", "die Suite", "Die Suite ist teuer."],
+            ["آپارتمان", "das Appartement", "Wir nehmen ein Appartement."],
+        ],
+        "note_fa": "برای رزرو از haben Sie …? و brauchen استفاده کن.",
+    },
+    "examples": [
+        ("Guten Tag, haben Sie ein Einzelzimmer frei?", "روز بخیر، اتاق یک‌نفره خالی دارید؟"),
+        ("Ich brauche ein Doppelzimmer für zwei Nächte.", "یک اتاق دونفره برای دو شب لازم دارم."),
+        ("Was kostet die Übernachtung?", "شب اقامت چند است؟"),
+        ("Ist das Frühstücksbuffet inklusive?", "صبحانهٔ بوفه شامل قیمت است؟"),
+        ("Wir übernachten in einer Pension.", "ما در یک مهمان‌خانه شب می‌مانیم."),
+        ("Am Morgen besichtigen wir das Museum.", "صبح از موزه دیدن می‌کنیم."),
+        ("Im Sommer segeln wir auf dem See.", "تابستان روی دریاچه قایق‌رانی می‌کنیم."),
+    ],
+    "pitfalls": [
+        ("Ich brauche ein Doppelzimmer für zwei Nacht.", "Ich brauche ein Doppelzimmer für zwei Nächte.", "جمع Nacht: Nächte."),
+        ("Haben Sie ein Einzelzimmer?", "Haben Sie ein Einzelzimmer frei?", "frei یعنی خالی/آزاد؛ در رزرو طبیعی است."),
+        ("Wir übernachten in ein Pension.", "Wir übernachten in einer Pension.", "Pension مؤنث است؛ در Dativ einer."),
+    ],
+    "worked": {
+        "task_fa": "یک اتاق یک‌نفره برای دو شب بخواه.",
+        "de": "Ich brauche ein Einzelzimmer für zwei Nächte.",
+        "why_fa": "brauchen + Einzelzimmer + für + مدت.",
+    },
+    "tip_fa": "یک تماس تلفنی کوتاه با هتل را نقش‌بازی کن.",
+    "common_error_fa": "جمع Nacht را Nächte بنویس.",
+    "words": [
+        ("das Museum", "موزه", "core"),
+        ("besichtigen", "دیدن کردن (از جایی)", "core"),
+        ("segeln", "قایق‌رانی کردن", "core"),
+        ("windsurfen", "ویندسرفینگ", "core"),
+        ("Ski fahren", "اسکی کردن", "core"),
+        ("das Einzelzimmer", "اتاق یک‌نفره", "core"),
+        ("das Doppelzimmer", "اتاق دونفره", "core"),
+        ("die Suite", "سوئیت", "core"),
+        ("das Appartement", "آپارتمان", "core"),
+        ("die Terrasse", "تراس", "recognition"),
+        ("das Frühstücksbuffet", "بوفهٔ صبحانه", "recognition"),
+        ("die Pension", "مهمان‌خانه", "recognition"),
+        ("die Jugendherberge", "هاستل جوانان", "recognition"),
+        ("die Übernachtung", "شب‌ماندن", "recognition"),
+        ("übernachten", "شب ماندن", "recognition"),
+        ("der Hotelier", "صاحب هتل", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich brauche ein Einzelzimmer.", "یک اتاق یک‌نفره لازم دارم.", ("یک اتاق دونفره دارم.", "اتاق را پیدا کردم."), "Einzelzimmer اتاق یک‌نفره است."),
+        "word": ("das Einzelzimmer", "اتاق یک‌نفره", ("اتاق دونفره", "تراس"), "das Einzelzimmer یعنی اتاق یک‌نفره."),
+        "choice": ("Ich brauche ein ___ für zwei Nächte.", "Doppelzimmer", ("Doppelzimmers", "Doppelzimmere"), "برای یک اتاق از Doppelzimmer استفاده کن."),
+        "build": ("Haben Sie ein Einzelzimmer frei?", "اتاق یک‌نفره خالی دارید؟", "رزرو با haben Sie …?"),
+        "build2": ("Wir übernachten in einer Pension.", "ما در یک مهمان‌خانه شب می‌مانیم.", "in einer Pension."),
+        "fix": ("Wir übernachten in ein Pension.", "Wir übernachten in einer Pension.", ("Wir übernachten in einem Pension.", "Wir übernachten in die Pension."), "Pension مؤنث؛ Dativ einer."),
+        "word2": ("اتاق دونفره", "das Doppelzimmer", ("das Einzelzimmer", "die Suite"), "das Doppelzimmer یعنی اتاق دونفره."),
+        "recall": ("جمله را کامل کن: «شب اقامت چند است؟»", "Was kostet die ___?", ("Übernachtung",), "die Übernachtung."),
+        "extra_build": ("Am Morgen besichtigen wir das Museum.", "صبح از موزه دیدن می‌کنیم.", "besichtigen + Akkusativ."),
+        "transfer": ("Im Sommer segeln wir auf dem See.", "تابستان روی دریاچه قایق‌رانی می‌کنیم.", "segeln auf dem See."),
+    },
+    "tts": ("Guten Tag, ich brauche ein Doppelzimmer für zwei Nächte. Ist das Frühstücksbuffet inklusive?", "چه اتاقی و برای چند شب لازم است؟", "اتاق دونفره برای دو شب", ("اتاق یک‌نفره برای یک شب", "سوئیت برای سه شب"), "Doppelzimmer و zwei Nächte."),
+}
+
+G3 = {
+    "title_fa": "گذشتهٔ سفر — Perfekt با haben و sein",
+    "title_de": "Ich bin ans Meer gefahren.",
+    "situation_fa": "مینا از سفر تابستانی‌اش تعریف می‌کند: با قطار به کلن رفته، در دریا شنا کرده، عکس گرفته و فیلم دیده است. می‌گوید هر روز چه کرده.",
+    "body_fa": "در Perfekt بیشتر فعل‌ها با haben می‌آیند: Ich habe Fotos gemacht. / Wir haben ein Museum besichtigt. فعل‌های حرکت و تغییر حالت با sein می‌آیند: Ich bin nach Köln gefahren. / Wir sind ans Meer gefahren. / Sie ist nach Berlin geflogen. Partizip II در پایان جمله است.",
+    "sections": [
+        {
+            "title_fa": "haben یا sein؟",
+            "body_fa": "بیشتر فعل‌ها با haben: machen → gemacht، besichtigen → besichtigt، sehen → gesehen، essen → gegessen. حرکت/تغییر: fahren → gefahren، fliegen → geflogen، gehen → gegangen، kommen → gekommen. این‌ها با sein می‌آیند.",
+        },
+        {
+            "title_fa": "جمله‌های سفر",
+            "body_fa": "Ich bin ans Meer gefahren. / Wir sind in den Bergen gewandert. / Sie hat im Hotel übernachtet. / Ich habe viele Fotos gemacht.",
+        },
+        {
+            "title_fa": "روزمرگی و زمان",
+            "body_fa": "der Alltag (روزمرگی)، jeden Tag (هر روز)، früh (زود)، allein (تنها)، schon (قبلاً/همین حالا)، gerade (همین حالا). مثال: Im Alltag stehe ich früh auf. / Ich bin gerade aus dem Urlaub gekommen.",
+        },
+    ],
+    "table": {
+        "headers": ["مصدر", "Partizip II", "کمکی"],
+        "rows": [
+            ["machen", "gemacht", "haben"],
+            ["besichtigen", "besichtigt", "haben"],
+            ["essen", "gegessen", "haben"],
+            ["fahren", "gefahren", "sein"],
+            ["fliegen", "geflogen", "sein"],
+            ["gehen", "gegangen", "sein"],
+        ],
+        "note_fa": "حرکت با sein و بیشتر فعل‌های دیگر با haben.",
+    },
+    "examples": [
+        ("Ich bin ans Meer gefahren.", "من به دریا رفتم."),
+        ("Wir sind in den Bergen gewandert.", "ما در کوه‌ها پیاده‌روی کردیم."),
+        ("Ich habe viele Fotos gemacht.", "من عکس‌های زیادی گرفتم."),
+        ("Sie hat im Hotel übernachtet.", "او در هتل شب ماند."),
+        ("Im Alltag stehe ich früh auf.", "در روزمرگی زود بیدار می‌شوم."),
+        ("Ich bin gerade aus dem Urlaub gekommen.", "همین حالا از تعطیلات برگشتم."),
+        ("Er ist allein nach Berlin geflogen.", "او تنها به برلین پرواز کرد."),
+    ],
+    "pitfalls": [
+        ("Ich habe nach Köln gefahren.", "Ich bin nach Köln gefahren.", "fahren حرکت است؛ با sein."),
+        ("Ich bin Fotos gemacht.", "Ich habe Fotos gemacht.", "machen با haben."),
+        ("Ich habe gefahren nach Köln.", "Ich bin nach Köln gefahren.", "Partizip II در پایان."),
+    ],
+    "worked": {
+        "task_fa": "بگو به دریا رفتی.",
+        "de": "Ich bin ans Meer gefahren.",
+        "why_fa": "fahren با sein و Partizip gefahren.",
+    },
+    "tip_fa": "سه کار سفر خودت را با haben و سه حرکت را با sein بگو.",
+    "common_error_fa": "فعل کمکی را با نوع فعل هماهنگ کن: حرکت sein، بقیه haben.",
+    "words": [
+        ("der Alltag", "روزمرگی", "core"),
+        ("jeden Tag", "هر روز", "core"),
+        ("der Typ", "تیپ، نوع", "core"),
+        ("früh", "زود", "core"),
+        ("allein", "تنها", "core"),
+        ("der Rap", "رپ", "core"),
+        ("fehlen", "کم بودن، غایب بودن", "core"),
+        ("der Kilometer", "کیلومتر", "core"),
+        ("der Film", "فیلم", "core"),
+        ("schon", "قبلاً، همین حالا", "recognition"),
+        ("gerade", "همین حالا", "recognition"),
+    ],
+    "practice": {
+        "match": ("Ich bin ans Meer gefahren.", "من به دریا رفتم.", ("من در دریا شنا کردم.", "من عکس گرفتم."), "fahren با sein در Perfekt."),
+        "word": ("der Alltag", "روزمرگی", ("تعطیلات", "فیلم"), "der Alltag یعنی روزمرگی."),
+        "choice": ("Ich ___ nach Köln gefahren.", "bin", ("habe", "ist"), "fahren حرکت است؛ با sein."),
+        "build": ("Ich habe viele Fotos gemacht.", "من عکس‌های زیادی گرفتم.", "machen با haben."),
+        "build2": ("Wir sind in den Bergen gewandert.", "ما در کوه‌ها پیاده‌روی کردیم.", "wandern با sein."),
+        "fix": ("Ich habe nach Köln gefahren.", "Ich bin nach Köln gefahren.", ("Ich bin gefahren nach Köln.", "Ich habe nach Köln gefahren bin."), "fahren با sein."),
+        "word2": ("کیلومتر", "der Kilometer", ("der Film", "der Alltag"), "der Kilometer یعنی کیلومتر."),
+        "recall": ("جمله را کامل کن: «او در هتل شب ماند.»", "Sie hat im Hotel ___.", ("übernachtet",), "übernachten → übernachtet."),
+        "extra_build": ("Im Alltag stehe ich früh auf.", "در روزمرگی زود بیدار می‌شوم.", "aufstehen جداشدنی."),
+        "transfer": ("Ich bin gerade aus dem Urlaub gekommen.", "همین حالا از تعطیلات برگشتم.", "kommen با sein."),
+    },
+    "tts": ("Ich bin ans Meer gefahren und habe viele Fotos gemacht. Am Abend habe ich einen Film gesehen.", "گوینده در سفر چه کرد؟", "به دریا رفت و عکس گرفت و فیلم دید", ("به کوه رفت و کتاب خواند", "در هتل ماند و کار کرد"), "ans Meer gefahren، Fotos gemacht و Film gesehen."),
+}
+
+G4 = {
+    "title_fa": "فصل‌ها و انتخاب مقصد — Welche Jahreszeit?",
+    "title_de": "Im Sommer, am Meer, auf der Insel",
+    "situation_fa": "دوستان دربارهٔ بهترین فصل سفر حرف می‌زنند: بهار برای شهر، تابستان برای دریا، پاییز برای جنگل. می‌پرسند کدام فصل و کدام مقصد را ترجیح می‌دهند.",
+    "body_fa": "برای فصل از im استفاده می‌کنیم: im Frühling، im Sommer، im Herbst، im Winter. برای مکان: am Meer، im Wald، auf der Insel، in den Bergen، in der Stadt. پرسش انتخاب: Welche Jahreszeit magst du? / Welcher Ort ist dein Lieblingsort? / Welches Hotel? در سفر، مقصد با nach یا in می‌آید: nach Wien، in die Schweiz.",
+    "sections": [
+        {
+            "title_fa": "فصل‌ها با im",
+            "body_fa": "im Frühling، im Sommer، im Herbst، im Winter. مثال: Im Sommer fahren wir ans Meer. / Im Winter fahren wir Ski.",
+        },
+        {
+            "title_fa": "حروف اضافهٔ مکان",
+            "body_fa": "am Meer (کنار دریا)، im Wald (در جنگل)، auf der Insel (روی جزیره)، in den Bergen (در کوه‌ها)، in der Stadt. هر مقصد را با عبارت کاملش حفظ کن.",
+        },
+        {
+            "title_fa": "welch-",
+            "body_fa": "welcher (مذکر)، welche (مؤنث)، welches (خنثی): Welcher Film? / Welche Jahreszeit? / Welches Hotel? مثال: Welche Jahreszeit magst du? — Den Sommer.",
+        },
+        {
+            "title_fa": "خیابان‌های سفر",
+            "body_fa": "der Geschäftsmann (تاجر)، der Hotelier (صاحب هتل)، die Nordsee، sterben (مردن). مثال: Der Geschäftsmann reist jede Woche. / Der Hotelier arbeitet im Sommer viel.",
+        },
+    ],
+    "table": {
+        "headers": ["فصل", "با im", "مثال"],
+        "rows": [
+            ["Frühling", "im Frühling", "Im Frühling ist es warm."],
+            ["Sommer", "im Sommer", "Im Sommer fahren wir ans Meer."],
+            ["Herbst", "im Herbst", "Im Herbst wandern wir im Wald."],
+            ["Winter", "im Winter", "Im Winter fahren wir Ski."],
+        ],
+        "note_fa": "برای فصل همیشه im.",
+    },
+    "examples": [
+        ("Im Sommer fahren wir ans Meer.", "تابستان به دریا می‌رویم."),
+        ("Im Winter fahren wir Ski in den Bergen.", "زمستان در کوه‌ها اسکی می‌کنیم."),
+        ("Im Herbst wandern wir im Wald.", "پاییز در جنگل پیاده‌روی می‌کنیم."),
+        ("Auf der Insel ist es im Frühling schön.", "روی جزیره در بهار زیباست."),
+        ("Welche Jahreszeit magst du? — Den Sommer.", "کدام فصل را دوست داری؟ — تابستان."),
+        ("Welches Hotel ist gut? — Die Pension am Meer.", "کدام هتل خوب است؟ — مهمان‌خانهٔ کنار دریا."),
+        ("Der Hotelier arbeitet im Sommer viel.", "صاحب هتل تابستان زیاد کار می‌کند."),
+        ("Der Geschäftsmann reist jede Woche an die Nordsee.", "تاجر هر هفته به دریای شمال سفر می‌کند."),
+    ],
+    "pitfalls": [
+        ("In der Sommer fahren wir ans Meer.", "Im Sommer fahren wir ans Meer.", "فصل با im."),
+        ("Auf dem Insel ist es schön.", "Auf der Insel ist es schön.", "Insel مؤنث؛ auf der Insel."),
+        ("Welcher Jahreszeit magst du?", "Welche Jahreszeit magst du?", "Jahreszeit مؤنث؛ welche."),
+    ],
+    "worked": {
+        "task_fa": "بگو تابستان به دریا می‌روید.",
+        "de": "Im Sommer fahren wir ans Meer.",
+        "why_fa": "فصل با im و مقصد با ans Meer.",
+    },
+    "tip_fa": "برای هر فصل یک مقصد و یک فعالیت بگو.",
+    "common_error_fa": "فصل همیشه با im می‌آید.",
+    "words": [
+        ("die Jahreszeit", "فصل", "core"),
+        ("der Frühling", "بهار", "core"),
+        ("der Sommer", "تابستان", "core"),
+        ("der Herbst", "پاییز", "core"),
+        ("die Nordsee", "دریای شمال", "core"),
+        ("der Geschäftsmann", "تاجر", "core"),
+        ("der Hotelier", "صاحب هتل", "core"),
+        ("sterben", "مردن", "recognition"),
+    ],
+    "practice": {
+        "match": ("Im Sommer fahren wir ans Meer.", "تابستان به دریا می‌رویم.", ("تابستان در کوه اسکی می‌کنیم.", "پاییز به دریا می‌رویم."), "im Sommer و ans Meer."),
+        "word": ("die Jahreszeit", "فصل", ("تابستان", "بهار"), "die Jahreszeit یعنی فصل."),
+        "choice": ("___ Sommer fahren wir ans Meer.", "Im", ("In der", "Am"), "فصل با im."),
+        "build": ("Auf der Insel ist es schön.", "روی جزیره زیباست.", "auf der Insel."),
+        "build2": ("Welche Jahreszeit magst du?", "کدام فصل را دوست داری؟", "welche + مؤنث."),
+        "fix": ("In der Sommer fahren wir ans Meer.", "Im Sommer fahren wir ans Meer.", ("Am Sommer fahren wir ans Meer.", "Im der Sommer fahren wir ans Meer."), "فصل با im."),
+        "word2": ("بهار", "der Frühling", ("der Sommer", "der Herbst"), "der Frühling یعنی بهار."),
+        "recall": ("جمله را کامل کن: «زمستان اسکی می‌کنیم.»", "Im ___ fahren wir Ski.", ("Winter",), "im Winter."),
+        "extra_build": ("Der Hotelier arbeitet im Sommer viel.", "صاحب هتل تابستان زیاد کار می‌کند.", "im Sommer."),
+        "transfer": ("Welches Hotel ist gut?", "کدام هتل خوب است؟", "welches + خنثی."),
+    },
+    "tts": ("Im Sommer fahren wir ans Meer. Im Winter fahren wir Ski in den Bergen.", "تابستان و زمستان چه می‌کنند؟", "تابستان دریا، زمستان اسکی", ("تابستان کوه، زمستان دریا", "تابستان جنگل، زمستان شهر"), "im Sommer ans Meer و im Winter Ski."),
+}
+
+SUMMARY = {
+    "title_fa": "جمع‌بندی Lektion 10 — Ich war noch nie …",
+    "title_de": "Urlaub und Reisen — Wiederholung",
+    "situation_fa": "برای سفر برنامه می‌ریزی: آرزویت را می‌گویی، هتل رزرو می‌کنی، از سفر گذشته تعریف می‌کنی و فصل و مقصد را انتخاب می‌کنی.",
+    "body_fa": "چهار ابزار این درس: würde gern برای آرزو، رزرو هتل با haben Sie/brauchen، Perfekt با haben/sein، و فصل‌ها با im همراه welch-.",
+    "sections": [
+        {"title_fa": "۱) آرزو", "body_fa": "Ich würde gern nach Wien fahren."},
+        {"title_fa": "۲) هتل", "body_fa": "Haben Sie ein Einzelzimmer? / Was kostet die Übernachtung?"},
+        {"title_fa": "۳) گذشته", "body_fa": "Ich bin ans Meer gefahren. / Ich habe Fotos gemacht."},
+        {"title_fa": "۴) فصل", "body_fa": "Im Sommer ans Meer, im Winter Ski. / Welche Jahreszeit?"},
+    ],
+    "table": {
+        "headers": ["موضوع", "الگو", "مثال", "اشتباه رایج"],
+        "rows": [
+            ["آرزو", "würde gern + مصدر", "Ich würde gern fahren.", "Ich würde gern fahre."],
+            ["هتل", "haben Sie …?", "Haben Sie ein Zimmer?", "Haben Sie ein Zimmer frei?"],
+            ["Perfekt", "haben/sein", "Ich bin gefahren.", "Ich habe gefahren."],
+            ["فصل", "im", "im Sommer", "in der Sommer"],
+            ["انتخاب", "welch-", "Welche Jahreszeit?", "Welcher Jahreszeit?"],
+        ],
+    },
+    "examples": [
+        ("Ich würde gern auf einer Insel übernachten.", "دوست دارم روی یک جزیره شب بمانم."),
+        ("Haben Sie ein Doppelzimmer frei?", "اتاق دونفره خالی دارید؟"),
+        ("Ich bin im Sommer ans Meer gefahren.", "تابستان به دریا رفتم."),
+        ("Ich habe viele Fotos gemacht.", "عکس‌های زیادی گرفتم."),
+        ("Im Winter fahren wir Ski in den Bergen.", "زمستان در کوه‌ها اسکی می‌کنیم."),
+        ("Welche Jahreszeit magst du?", "کدام فصل را دوست داری؟"),
+    ],
+    "pitfalls": [
+        ("Ich würde gern fahre.", "Ich würde gern fahren.", "بعد از würde مصدر."),
+        ("Ich habe ans Meer gefahren.", "Ich bin ans Meer gefahren.", "fahren با sein."),
+        ("Im der Sommer.", "Im Sommer.", "فصل با im."),
+        ("Welcher Jahreszeit?", "Welche Jahreszeit?", "Jahreszeit مؤنث."),
+    ],
+    "tip_fa": "یک سفر رویایی و یک سفر گذشته را در سه جمله تعریف کن.",
+    "common_error_fa": "در Perfekt فعل کمکی را با نوع فعل هماهنگ کن.",
+    "practice": [
+        {"kind": "order", "de": "Ich würde gern nach Wien fahren.", "fa": "دوست دارم به وین بروم.", "note": "würde gern + مصدر."},
+        {"kind": "option", "question": "جای خالی: «Ich ___ ans Meer gefahren.»", "answer": "bin", "wrong": ["habe", "ist"], "note": "fahren با sein."},
+        {"kind": "option", "question": "کدام جمله درست است؟", "answer": "Im Sommer fahren wir ans Meer.", "wrong": ["In der Sommer fahren wir ans Meer.", "Am Sommer fahren wir ans Meer."], "note": "فصل با im."},
+        {"kind": "order", "de": "Haben Sie ein Einzelzimmer frei?", "fa": "اتاق یک‌نفره خالی دارید؟", "note": "رزرو هتل."},
+        {"kind": "option", "question": "«Welche Jahreszeit magst du?» یعنی چه؟", "answer": "کدام فصل را دوست داری؟", "wrong": ["کدام هتل را دوست داری؟", "کدام شهر را می‌شناسی؟"], "note": "Jahreszeit مؤنث؛ welche."},
+        {"kind": "order", "de": "Ich habe viele Fotos gemacht.", "fa": "عکس‌های زیادی گرفتم.", "note": "machen با haben."},
+        {"kind": "option", "question": "کدام جمله برای هتل درست است؟", "answer": "Was kostet die Übernachtung?", "wrong": ["Was kostet die Übernachtung ist?", "Was kosten die Übernachtung?"], "note": "Übernachtung مفرد."},
+        {"kind": "order", "de": "Im Winter fahren wir Ski.", "fa": "زمستان اسکی می‌کنیم.", "note": "im Winter."},
+    ],
+}
+
+EXTRA_READING = {
+    "title_fa": "متن کوتاه: سفر رویایی",
+    "text_de": (
+        "Ein Traumurlaub\n"
+        "Mina würde gern auf einer Insel übernachten. Sie möchte im Sommer ans Meer fahren und im Hotel ein Einzelzimmer buchen. "
+        "Letztes Jahr ist sie mit dem Zug nach Köln gefahren. Dort hat sie ein Museum besichtigt und viele Fotos gemacht. "
+        "«Welche Jahreszeit magst du?» fragt Leo. «Den Sommer», sagt Mina."
+    ),
+    "text_fa": "یک سفر رویایی — مینا دوست دارد روی یک جزیره شب بماند. می‌خواهد تابستان به دریا برود و در هتل یک اتاق یک‌نفره رزرو کند. سال گذشته با قطار به کلن رفت. آنجا از موزه دیدن کرد و عکس‌های زیادی گرفت. لئو می‌پرسد: «کدام فصل را دوست داری؟» مینا می‌گوید: «تابستان.»",
+    "gist_question": "این متن دربارهٔ چیست؟",
+    "gist_answer": "آرزوی سفر مینا",
+    "gist_wrong": ["کار روزانهٔ مینا", "خرید در بازار"],
+    "gist_note": "متن دربارهٔ آرزو و سفر است.",
+    "detail_question": "مینا سال گذشته کجا رفت؟",
+    "detail_answer": "کلن",
+    "detail_wrong": ["وین", "برلین"],
+    "detail_note": "در متن آمده: mit dem Zug nach Köln gefahren.",
+}
+
+LESSON = {"goals": [G1, G2, G3, G4], "summary": SUMMARY, "extra_reading": EXTRA_READING}

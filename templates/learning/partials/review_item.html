@@ -3,7 +3,7 @@
   <p class="text-xs faint mb-3">مرور موعددار</p>
   {% if data.state == 'ready' %}
     <form method="post" action="{% url 'learning:present' session_id order %}" class="action-bar"
-          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
+          data-runner-form data-autopresent data-api="/api/v1/sessions/{{ session_id }}/present/{{ order }}/">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
         {% include "partials/icon.html" with name="play" size=18 %}شروع آیتم مرور
@@ -55,7 +55,7 @@
         <input type="hidden" name="answer_type" value="text">
         <label for="review-answer-input" class="block text-sm font-semibold mb-1">پاسخ آلمانی:</label>
         <input type="text" id="review-answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
-               autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+               autocomplete="off" autocapitalize="off" spellcheck="false" required>
         <div class="flex gap-1.5 mt-2" role="toolbar" aria-label="کلیدهای حروف ویژه">
           <button type="button" class="kbd-key" data-insert-char="ä" data-target="#review-answer-input">ä</button>
           <button type="button" class="kbd-key" data-insert-char="ö" data-target="#review-answer-input">ö</button>
@@ -70,8 +70,7 @@
       </form>
     {% endif %}
   {% elif data.state == 'evaluated' or data.state == 'feedback_shown' %}
-    <details class="prompt-review">
-      <summary>نمایش سؤال</summary>
+    <div class="answered-prompt" aria-label="سؤال">
       {% if data.direction == 'recognition' %}
         <p class="mb-2 text-sm muted">معنی درست کدام است؟</p>
         <p class="soft rounded-lg p-3 mb-3">
@@ -89,9 +88,10 @@
           <span class="text-lg">{{ data.target.meaning_fa }}</span>
         </p>
       {% endif %}
-    </details>
+    </div>
+    {% include "learning/partials/answer_feedback.html" with feedback=response activity_id="" ai_available=False %}
     <form method="post" action="{% url 'learning:advance' session_id %}" class="action-bar"
-          data-runner-form data-api="/api/v1/sessions/{{ session_id }}/advance/">
+          data-runner-form data-advance-order="{{ order }}" data-api="/api/v1/sessions/{{ session_id }}/advance/">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
         {% include "partials/icon.html" with name="play" size=18 %}بعدی
