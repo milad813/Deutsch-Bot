@@ -174,7 +174,8 @@ def test_compose_sets_hsts_and_trusted_proxy_defaults():
     compose = (WEBAPP / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
     assert "DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-300}" in compose
     assert "DJANGO_TRUSTED_PROXIES:" in compose
-    assert "GUNICORN_FORWARDED_ALLOW_IPS:" in compose
+    # gunicorn accepts IPs, not CIDR ranges.
+    assert "GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}" in compose
 
 
 def test_production_hsts_default_is_enabled():
