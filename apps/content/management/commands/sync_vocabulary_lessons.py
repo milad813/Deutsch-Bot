@@ -10,9 +10,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.content.models import LessonVocabulary, VocabularyBook
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import Lesson
 
-BOOK_SLUG = "starten-wir-a1"
 REVIEW_ORDER_BASE = 1000
 
 CHAPTER_TO_LESSONS: dict[int, tuple[str, ...]] = {
@@ -35,7 +35,8 @@ class Command(BaseCommand):
     help = "Link Starten Wir chapters to lessons and schedule their words for review."
 
     def add_arguments(self, parser):
-        parser.add_argument("--book", default=BOOK_SLUG)
+        parser.add_argument("--book")
+        parser.add_argument("--level", default="A1")
         parser.add_argument("--dry-run", action="store_true", help="Report without writing.")
         parser.add_argument("--unlink", action="store_true", help="Remove review links and chapter links.")
         parser.add_argument("--per-lesson", type=int, default=None, help="Cap words per chapter/lesson.")
@@ -43,11 +44,21 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
-        book = VocabularyBook.objects.filter(slug=options["book"]).first()
+        profile = get_profile(options.get("level") or "A1")
+        book_slug = options.get("book") or profile.course_slug
+        book = VocabularyBook.objects.filter(slug=book_slug).first()
         if book is None:
-            raise CommandError(f"واژه‌نامهٔ «{options['book']}» پیدا نشد؛ اول import_vocabulary_csv را اجرا کن.")
+            raise CommandError(f"واژه‌نامهٔ «{book_slug}» پیدا نشد؛ اول import_vocabulary_csv را اجرا کن.")
 
-        mapped_slugs = {slug for slugs in CHAPTER_TO_LESSONS.values() for slug in slugs}
+        if profile.level == "A1":
+            chapter_map = CHAPTER_TO_LESSONS
+        else:
+            chapter_map = {
+                lesson.unit.order: (lesson.slug,)
+                for lesson in Lesson.objects.filter(unit__course__slug=profile.course_slug).select_related("unit")
+            }
+
+        mapped_slugs = {slug for slugs in chapter_map.values() for slug in slugs}
 
         if options["unlink"]:
             links = LessonVocabulary.objects.filter(
@@ -66,7 +77,7 @@ class Command(BaseCommand):
         chapters_linked = 0
         missing_lessons = sorted(mapped_slugs - set(lessons))
 
-        for order, slugs in CHAPTER_TO_LESSONS.items():
+        for order, slugs in chapter_map.items():
             chapter = chapters.get(order)
             if chapter is None:
                 self.stderr.write(f"  · فصل {order}: در واژه‌نامه نیست")

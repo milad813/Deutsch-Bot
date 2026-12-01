@@ -20,8 +20,8 @@
     <div class="dashboard-grid a1-today">
       <section class="card a1-review" aria-labelledby="today-course-title">
         <div>
-          <p class="eyebrow">Starten wir! A1</p>
-          <h2 id="today-course-title">{% if a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ A1 را کامل کردی{% endif %}</h2>
+          <p class="eyebrow">Starten wir! {{ course_level|default:"A1" }}</p>
+          <h2 id="today-course-title">{% if a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ {{ course_level|default:"A1" }} را کامل کردی{% endif %}</h2>
         </div>
         <div class="progress-links-row">
           {% if a1_today.session %}
@@ -29,7 +29,7 @@
           {% elif a1_today.lesson %}
             <a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
           {% endif %}
-          <a class="btn btn-secondary" href="{% url 'curriculum:starten_path' %}">نقشهٔ دوره</a>
+          <a class="btn btn-secondary" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">نقشهٔ دوره</a>
         </div>
       </section>
       {% include "curriculum/_a1_review.html" with review=a1_today.review %}
@@ -74,7 +74,7 @@
             <span class="study-hero-detail">{% include "partials/icon.html" with name="clock" size=16 %}حدود {{ next_night.minutes|fa_number }} دقیقه</span>
           </div>
         {% elif path_total %}
-          <h2 id="today-primary-title">مسیر A1 را تمام کردی</h2>
+          <h2 id="today-primary-title">مسیر {{ course_level|default:"A1" }} را تمام کردی</h2>
           <p class="study-hero-description">با نمونه‌آزمون گوته هر چهار مهارت را بسنج.</p>
           <div class="study-hero-actions"><a href="{% url 'learning:goethe_sample' %}" class="btn btn-primary">نمونه‌آزمون گوته</a></div>
         {% elif suggested_lesson %}
@@ -101,19 +101,19 @@
     <section class="dashboard-path card" aria-labelledby="dashboard-path-title">
       <div class="dashboard-path-top">
         <span class="dashboard-tile-icon">{% include "partials/icon.html" with name="route" size=22 %}</span>
-        <span class="badge badge-brand" dir="ltr" lang="de">A1</span>
+        <span class="badge badge-brand" dir="ltr" lang="de">{{ course_level|default:"A1" }}</span>
       </div>
       <h2 id="dashboard-path-title">مسیر یادگیری</h2>
       <p class="muted"><bdi lang="de">Starten wir!</bdi></p>
       {% if path_total %}
         <div class="dashboard-path-score"><strong>{{ path_percent|fa_number }}٪</strong><span>{{ path_done|fa_number }} از {{ path_total|fa_number }} شب</span></div>
-        <div class="progress-track" role="progressbar" aria-label="پیشرفت A1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ path_percent }}">
+        <div class="progress-track" role="progressbar" aria-label="پیشرفت {{ course_level|default:"A1" }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ path_percent }}">
           <div class="progress-fill" style="width: {{ path_percent }}%"></div>
         </div>
       {% else %}
-        <p class="muted">هنوز جلسه‌ای برای A1 منتشر نشده است.</p>
+        <p class="muted">هنوز جلسه‌ای برای {{ course_level|default:"A1" }} منتشر نشده است.</p>
       {% endif %}
-      <a class="btn btn-secondary dashboard-path-link" href="{% url 'curriculum:starten_path' %}">نقشهٔ کامل A1 {% include "partials/icon.html" with name="arrow-left" size=18 %}</a>
+      <a class="btn btn-secondary dashboard-path-link" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">نقشهٔ کامل {{ course_level|default:"A1" }} {% include "partials/icon.html" with name="arrow-left" size=18 %}</a>
     </section>
   </div>
 

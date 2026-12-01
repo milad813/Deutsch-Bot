@@ -16,13 +16,13 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.content.models import VocabularyEntry
-from apps.curriculum.content.a1_topics import TOPICS
-from apps.curriculum.content.a1_vocab_scenes import scene, word_examples
+from apps.curriculum.content.level_topics import scene_for, topics_for, word_examples_for
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import ContentStatus, LearningObjective
 from apps.exercises.models import AnswerPolicy, Exercise, ExerciseKind, ExerciseRevision, RevisionOption
 from apps.learning.models import ActivityKind, ActivityState, LearningSession, ResultCategory, SessionActivity, SessionMode, SessionState
 from apps.reviews import fsrs_adapter
-from apps.reviews.models import A1_GRAMMAR_SKILL, ReviewCard, ReviewDirection, ReviewTargetType
+from apps.reviews.models import ReviewCard, ReviewDirection, ReviewTargetType, grammar_skill
 from apps.reviews.services import apply_result
 
 from .a1_questions import grammar_questions, normalize, vocabulary_question, vocabulary_recap_questions, word_picture
@@ -40,6 +40,23 @@ OPEN = (SessionState.ACTIVE, SessionState.PAUSED)
 GRADED = (ResultCategory.CORRECT_INDEPENDENT, ResultCategory.INCORRECT)
 
 
+def _level(lesson):
+    return (lesson.level if lesson is not None else "") or "A1"
+
+
+def _scope(level, number):
+    return str(number) if level == "A1" else f"{level}:{number}"
+
+
+def _course_prefix(context):
+    level = context.split(":", 1)[0] if ":" in context else "A1"
+    return f"{level.lower()}-course"
+
+
+def _level_from_code(code):
+    return (code or "").split("-", 1)[0].upper() or "A1"
+
+
 class RecallHistory(NamedTuple):
     seen: int = 0
     position: int = 0
@@ -49,8 +66,8 @@ class RecallHistory(NamedTuple):
 
 def entries_for(lesson):
     return list(VocabularyEntry.objects.filter(
-        chapter__order=lesson.unit.order, chapter__book__slug=COURSE_SLUG, is_active=True,
-    ).select_related("chapter").order_by("order"))
+        chapter__order=lesson.unit.order, chapter__book__slug=lesson.unit.course.slug, is_active=True,
+    ).select_related("chapter", "chapter__book").order_by("order"))
 
 
 def entry_packs(entries):
@@ -75,8 +92,8 @@ def vocabulary_path(lesson, word_count):
     }
 
 
-def objective_code(number, topic):
-    return f"a1-course-{number}-{topic.key}"
+def objective_code(number, topic, level="A1"):
+    return f"{level.lower()}-course-{number}-{topic.key}"
 
 
 def _practice_attempts(user, **filters):
@@ -123,9 +140,10 @@ def progress(user, lessons, *, entries=None):
         open_sessions[session.lesson_id][session.study_key] = session.pk
 
     word_ids = defaultdict(set)
+    book_slugs = {get_profile(_level(lesson)).course_slug for lesson in lessons}
     words = (
         VocabularyEntry.objects.filter(
-            chapter__book__slug=COURSE_SLUG, chapter__order__in=[lesson.unit.order for lesson in lessons], is_active=True,
+            chapter__book__slug__in=book_slugs, chapter__order__in=[lesson.unit.order for lesson in lessons], is_active=True,
         ).order_by().values_list("chapter__order", "pk")
         if entries is None else ((entry.chapter.order, entry.pk) for entry in entries)
     )
@@ -134,7 +152,7 @@ def progress(user, lessons, *, entries=None):
 
     for lesson in lessons:
         number = lesson.unit.order
-        topics = TOPICS.get(number, ())
+        topics = topics_for(_level(lesson)).get(number, ())
         tally = {key: result for key, result in tested[lesson.pk].items() if key in word_ids[number]}
         prefix = f"{lesson.slug}:grammar:"
         lesson.study = {
@@ -170,7 +188,8 @@ def _publish_missing(questions, missing):
     Exercise.objects.bulk_create([
         Exercise(
             pk=pk, kind=ExerciseKind.CLOZE_CHOICE, skill=questions[pk][1].skill,
-            source=f"a1-course:{questions[pk][0]}:{questions[pk][1].key}", status=ContentStatus.PUBLISHED,
+            source=f"{_course_prefix(questions[pk][0])}:{questions[pk][0]}:{questions[pk][1].key}",
+            status=ContentStatus.PUBLISHED,
         )
         for pk in sorted(missing)
     ], ignore_conflicts=True)
@@ -258,7 +277,8 @@ def _vocab_plan(entries, candidates):
 
 
 def _word_card(entry, candidates):
-    examples = word_examples(entry.chapter.order, entry.german)
+    level = entry.chapter.book.level or "A1"
+    examples = word_examples_for(level)(entry.chapter.order, entry.german)
     if not examples:
         # Reuse an independent bilingual example only when it contains both
         # the German headword and the same Persian gloss. This excludes
@@ -268,22 +288,24 @@ def _word_card(entry, candidates):
             word_pattern = re.compile(rf"(?<!\w){re.escape(entry.german.casefold())}(?!\w)")
             gloss_pattern = re.compile(rf"(?<!\w){re.escape(gloss)}(?!\w)")
             contexts = [(row.example_de, row.example_fa) for row in candidates if row.pk != entry.pk]
-            contexts.extend(pair for topic in TOPICS[entry.chapter.order] for pair in topic.examples)
+            contexts.extend(pair for topic in topics_for(level)[entry.chapter.order] for pair in topic.examples)
             examples = list(islice((
                 (de, fa) for de, fa in contexts
                 if normalize(de) != normalize(entry.example_de)
                 and word_pattern.search(de.casefold()) and gloss_pattern.search(normalize(fa))
             ), 1))
     return {
-        "a1_vocab_card": True, "title_fa": entry.meaning_fa, "title_de": entry.spoken_german,
+        "a1_vocab_card": True, "title_fa": entry.meaning_fa, "title_en": entry.meaning_en,
+        "title_de": entry.spoken_german,
         "picture": word_picture(entry),
         "lexeme_id": entry.lexeme_id, "phrase_id": entry.phrase_id if not entry.lexeme_id else None,
-        "example_de": entry.example_de, "example_fa": entry.example_fa,
+        "example_de": entry.example_de, "example_fa": entry.example_fa, "example_en": entry.example_en,
         "more_examples": [
             {"de": de, "fa": fa} for de, fa in examples if normalize(de) != normalize(entry.example_de)
         ],
         "plural": entry.plural, "verb_forms": entry.verb_forms,
         "collocation_de": entry.collocation_de, "collocation_fa": entry.collocation_fa,
+        "collocation_en": entry.collocation_en,
     }
 
 
@@ -304,12 +326,13 @@ def _vocab_practice(entry, candidates, variant, *, origin=None, bank=None):
 
 def _vocabulary_path_plan(user, lesson, entries, part):
     number = lesson.unit.order
+    level = _level(lesson)
     if part == "recap":
         history = _recent_answers(user)
-        yield from _carryover(user, number, seed=len(entries), words=5, grammar=3, history=history)
+        yield from _carryover(user, number, seed=len(entries), words=5, grammar=3, history=history, level=level)
         for index, entry in enumerate(sorted(entries, key=lambda word: _recall_rank(history, str(word.pk)))[:16]):
             yield _vocab_practice(entry, entries, (index + 2) % 6)
-        yield from ((question, {}) for question in vocabulary_recap_questions(number))
+        yield from ((question, {}) for question in vocabulary_recap_questions(number, level))
         return
 
     step = int(part)
@@ -319,12 +342,12 @@ def _vocabulary_path_plan(user, lesson, entries, part):
     # First recover older material without clues. Introductions and practice
     # are then staggered so the same target is never asked in a block.
     history = _recent_answers(user) if earlier or number > 1 else {}
-    yield from _carryover(user, number, seed=step, words=4, grammar=2, history=history)
+    yield from _carryover(user, number, seed=step, words=4, grammar=2, history=history, level=level)
     if earlier:
         for index, entry in enumerate(sorted(earlier, key=lambda word: _recall_rank(history, str(word.pk)))[:3]):
             yield _vocab_practice(entry, entries, (step + index) % 6, origin=number)
     if step == 1:
-        title, lines = scene(number)
+        title, lines = scene_for(level)(number)
         yield None, {
             "title_fa": title,
             "body_fa": "جمله‌ها را بخوان یا گوش کن. کلمه‌های این موقعیت را در گام‌های بعد تمرین می‌کنی.",
@@ -362,13 +385,13 @@ def _quiz_plan(user, lesson, entries):
         yield _word_row(entry, entries, (index + seen + 1) % 6, quiz=True)
 
 
-def _grammar_target(number, topic):
+def _grammar_target(number, topic, level="A1"):
     objective, _ = LearningObjective.objects.get_or_create(
-        code=objective_code(number, topic), defaults={"description_fa": topic.title},
+        code=objective_code(number, topic, level), defaults={"description_fa": topic.title},
     )
     return {
         "type": ReviewTargetType.OBJECTIVE, "id": str(objective.id),
-        "skill": A1_GRAMMAR_SKILL, "direction": ReviewDirection.PRODUCTION,
+        "skill": grammar_skill(level), "direction": ReviewDirection.PRODUCTION,
     }
 
 
@@ -381,7 +404,8 @@ def _grammar_practice(question, repair, number, target, *, carryover=False):
 
 def _grammar_plan(user, lesson, topic, extra):
     number = lesson.unit.order
-    target = _grammar_target(number, topic)
+    level = _level(lesson)
+    target = _grammar_target(number, topic, level)
     questions = grammar_questions(topic, extra=extra)
     repairs = grammar_questions(topic, extra=not extra)
 
@@ -389,7 +413,7 @@ def _grammar_plan(user, lesson, topic, extra):
         return _grammar_practice(question, repairs[(index + 5) % len(repairs)], number, target)
 
     if extra:
-        yield from _carryover(user, number, seed=sum(map(ord, topic.key)) + 1, words=2, grammar=3)
+        yield from _carryover(user, number, seed=sum(map(ord, topic.key)) + 1, words=2, grammar=3, level=level)
         yield from (practice(index, question) for index, question in enumerate(questions))
         return
     cards = list(topic.cards())
@@ -401,7 +425,7 @@ def _grammar_plan(user, lesson, topic, extra):
         # Separate a sentence's interpretation, fill and correction tasks.
         interleaved = group[::2] + group[1::2]
         yield from (practice(left + i, question) for i, question in enumerate(interleaved))
-    yield from _carryover(user, number, seed=sum(map(ord, topic.key)), words=2, grammar=3)
+    yield from _carryover(user, number, seed=sum(map(ord, topic.key)), words=2, grammar=3, level=level)
 
 
 def _recent_answers(user):
@@ -425,7 +449,7 @@ def _recall_rank(history, key):
             not evidence.seen, evidence.position)
 
 
-def _carryover(user, number, *, seed, words, grammar, history=None):
+def _carryover(user, number, *, seed, words, grammar, history=None, level="A1"):
     if number == 1:
         return
     if history is None:
@@ -437,10 +461,10 @@ def _carryover(user, number, *, seed, words, grammar, history=None):
     order = [number - 1, *chapters[offset:], *chapters[:offset]]
     pools = defaultdict(list)
     for word in VocabularyEntry.objects.filter(
-        chapter__book__slug=COURSE_SLUG, chapter__order__in=order, is_active=True,
-    ).select_related("chapter"):
+        chapter__book__slug=get_profile(level).course_slug, chapter__order__in=order, is_active=True,
+    ).select_related("chapter", "chapter__book"):
         pools[word.chapter.order].append(word)
-    codes = {objective_code(chapter, topic) for chapter in order for topic in TOPICS[chapter]}
+    codes = {objective_code(chapter, topic, level) for chapter in order for topic in topics_for(level)[chapter]}
     objectives = dict(LearningObjective.objects.filter(code__in=codes).values_list("code", "pk"))
     word_groups = []
     grammar_groups = []
@@ -448,7 +472,7 @@ def _carryover(user, number, *, seed, words, grammar, history=None):
         pool = pools[chapter]
         rotated = pool[seed % len(pool):] + pool[:seed % len(pool)] if pool else []
         word_groups.append(sorted(rotated, key=lambda word: _recall_rank(history, str(word.pk))))
-        topics = TOPICS[chapter]
+        topics = topics_for(level)[chapter]
         rotated_topics = topics[seed % len(topics):] + topics[:seed % len(topics)]
         grammar_groups.append(sorted(
             ((chapter, topic) for topic in rotated_topics),
@@ -464,7 +488,7 @@ def _carryover(user, number, *, seed, words, grammar, history=None):
             yield _vocab_practice(word, pools[chapter], (seed + index + seen) % 6, origin=chapter)
         if former is not None:
             chapter, topic = former
-            target = _grammar_target(chapter, topic)
+            target = _grammar_target(chapter, topic, level)
             seen = history.get(target["id"], RecallHistory()).seen
             bank = grammar_questions(topic, extra=True)
             index_in_bank = (seed + index + seen) % len(bank)
@@ -485,10 +509,11 @@ def _review_inputs(user):
     known = {}
     for data in _practice_attempts(user, session__lesson__isnull=False).order_by("presented_at").values_list(
         "session__lesson__unit__order", "payload__a1_target", "payload__a1_word", "payload__a1_origin",
+        "session__lesson__level",
     ):
-        number, target, entry_id, origin = data
+        number, target, entry_id, origin, level = data
         if target:
-            known[_target_key(target)] = (origin or number, entry_id)
+            known[_target_key(target)] = (origin or number, entry_id, level or "A1")
     cards = list(ReviewCard.objects.filter(
         user=user, state__in=["new", "learning", "review"],
         target_id__in={key[1] for key in known},
@@ -524,16 +549,16 @@ def _review_plan(user):
     pools = {}
     objectives = LearningObjective.objects.in_bulk([card.target_id for card, _ in grammar])
     seen_targets = set()
-    for card, (number, entry_id) in order:
+    for card, (number, entry_id, level) in order:
         target = (card.target_type, card.target_id)
         if target in seen_targets:
             continue
         if entry_id:
-            if number not in pools:
-                pools[number] = list(VocabularyEntry.objects.filter(
-                    chapter__order=number, chapter__book__slug=COURSE_SLUG, is_active=True,
-                ).select_related("chapter"))
-            entries = pools[number]
+            if (level, number) not in pools:
+                pools[(level, number)] = list(VocabularyEntry.objects.filter(
+                    chapter__order=number, chapter__book__slug=get_profile(level).course_slug, is_active=True,
+                ).select_related("chapter", "chapter__book"))
+            entries = pools[(level, number)]
             entry = next((row for row in entries if str(row.pk) == entry_id), None)
             if entry is None:
                 continue
@@ -543,7 +568,8 @@ def _review_plan(user):
             repair = vocabulary_question(entry, entries, first[(variant + 1) % len(first)])
         else:
             objective = objectives.get(card.target_id)
-            topic = next((item for item in TOPICS[number] if objective and objective_code(number, item) == objective.code), None)
+            level = _level_from_code(objective.code) if objective else "A1"
+            topic = next((item for item in topics_for(level)[number] if objective and objective_code(number, item, level) == objective.code), None)
             if topic is None:
                 continue
             bank = grammar_questions(topic, extra=True)
@@ -553,7 +579,7 @@ def _review_plan(user):
         if (question.title, question.source, question.options) == (repair.title, repair.source, repair.options):
             repair = None
         seen_targets.add(target)
-        yield question, {"a1_review": True}, card, repair, str(number)
+        yield question, {"a1_review": True}, card, repair, _scope(level, number)
 
 
 @transaction.atomic
@@ -586,7 +612,8 @@ def start(user, *, lesson=None, action, part=""):
 
     topic = None
     if lesson and action in {"grammar", "grammar-extra"}:
-        topic = next((item for item in TOPICS.get(lesson.unit.order, ()) if item.key == part), None)
+        level = _level(lesson)
+        topic = next((item for item in topics_for(level).get(lesson.unit.order, ()) if item.key == part), None)
         if topic is None:
             raise NotFoundError("موضوع گرامر پیدا نشد.")
         items = _grammar_plan(user, lesson, topic, extra=action == "grammar-extra")
@@ -611,7 +638,7 @@ def start(user, *, lesson=None, action, part=""):
     else:
         raise NotFoundError("بخش آموزشی پیدا نشد.")
 
-    scope = str(lesson.unit.order) if lesson else ""
+    scope = _scope(_level(lesson), lesson.unit.order) if lesson else ""
     plan = [(*item, None, None, scope) if len(item) == 2 else item for item in items]
     if not plan:
         return None

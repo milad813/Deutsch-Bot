@@ -235,7 +235,7 @@ def finish(*, user, session_id, force: bool = False) -> dict:
             words = []
             if teach is not None:
                 words = [
-                    {"de": word.get("de", ""), "fa": word.get("fa", "")}
+                    {"de": word.get("de", ""), "fa": word.get("fa", ""), "en": word.get("en", "")}
                     for word in (teach.payload or {}).get("words") or []
                     if isinstance(word, dict)
                     and word.get("role") != "recognition"

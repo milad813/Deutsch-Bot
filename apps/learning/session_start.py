@@ -36,6 +36,7 @@ def _vocab_item_payload(item) -> dict:
             "surface": phrase.surface,
             "speak_text": phrase.surface,
             "meaning_fa": phrase.meaning_fa,
+            "meaning_en": phrase.meaning_en,
             "note_fa": phrase.note_fa,
         }
     lexeme = item.lexeme
@@ -60,10 +61,12 @@ def _vocab_item_payload(item) -> dict:
         "collocation_de": bank_entry.collocation_de if bank_entry else "",
         "collocation_fa": bank_entry.collocation_fa if bank_entry else "",
         "meaning_fa": sense.meaning_fa if sense else "",
+        "meaning_en": sense.meaning_en if sense else "",
         "register": sense.register if sense else "neutral",
         "note_fa": sense.contextual_note_fa if sense else "",
         "example_de": example.text_de if example else "",
         "example_fa": example.text_fa if example else "",
+        "example_en": example.text_en if example else "",
         "sense_id": str(sense.id) if sense else "",
     }
 
@@ -131,7 +134,7 @@ def start_lesson_session(*, user, lesson: Lesson, time_budget_minutes: int | Non
         )
         next_night = next((number for number in night_numbers if number not in completed), None)
         if next_night is None:
-            raise InvalidError("این درس کامل شده؛ از نقشهٔ A1 یک شب انتخاب کن.")
+            raise InvalidError(f"این درس کامل شده؛ از نقشهٔ {lesson.level or 'A1'} یک شب انتخاب کن.")
         return tutor_services.start_night_session(user=user, lesson=lesson, night_number=next_night)
     now = timezone.now()
     try:

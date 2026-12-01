@@ -6,7 +6,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from apps.content.models import VocabularyEntry
-from apps.curriculum.content.tutorpack import SOURCE_PREFIX
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import LearningObjective
 from apps.exercises.models import Exercise
 from apps.learning.models import ActivityKind, ActivityState, SessionActivity, SessionMode
@@ -24,7 +24,7 @@ def ensure_study_cards(user, lesson, teaching, *, now):
     words = {row["word"] for activity in teaching for row in activity.payload["vocab_examples"]}
     candidates = {word.partition(" ")[2] if word.startswith(("der ", "die ", "das ")) else word for word in words}
     entries = VocabularyEntry.objects.filter(
-        chapter__order=lesson.unit.order, chapter__book__slug="starten-wir-a1",
+        chapter__order=lesson.unit.order, chapter__book__slug=lesson.unit.course.slug,
         german__in=candidates, is_active=True,
     )
     targets = [
@@ -46,16 +46,17 @@ def ensure_study_cards(user, lesson, teaching, *, now):
 
 
 def goal_review_exercise(card):
-    objective = LearningObjective.objects.filter(pk=card.target_id, code__startswith="a1-mobile-").first()
-    if objective is None:
+    objective = LearningObjective.objects.filter(pk=card.target_id).first()
+    if objective is None or not objective.code.startswith(("a1-mobile-", "a2-mobile-")):
         return None
+    prefix = get_profile(objective.code[:2].upper()).source_prefix
     if card.skill == "retention_7d":
         suffix = "recall-7d"
     elif card.skill == "retention_30d":
         suffix = "recall-30d"
     else:
         suffix = "extra-build" if card.events.count() % 2 == 0 else "extra-recall"
-    exercise = Exercise.objects.filter(source=f"{SOURCE_PREFIX}:{objective.code}-{suffix}").first()
+    exercise = Exercise.objects.filter(source=f"{prefix}:{objective.code}-{suffix}").first()
     if exercise is None:
         return None
     revision = exercise.published_revision
@@ -101,8 +102,9 @@ def mobile_warmup_cards(user, *, limit):
         if card.target_type == ReviewTargetType.OBJECTIVE:
             goal = objective_codes.get(card.target_id)
             if goal:
+                prefix = get_profile(goal[:2].upper()).source_prefix
                 priority = 0 if card.skill in MILESTONES else 1 if any(
-                    key.startswith(f"exercise:{SOURCE_PREFIX}:{goal}-") for key in recurrent
+                    key.startswith(f"exercise:{prefix}:{goal}-") for key in recurrent
                 ) else 2
                 eligible.append((priority, card))
         elif details.get(card.id, {}).get("speak_text") in words:
@@ -135,7 +137,8 @@ def append_repair(session, activity):
         or activity.revision.prompt.get("practice_format") in {"writing", "comprehension"}
     ):
         return
-    exercise = Exercise.objects.filter(source=f"{SOURCE_PREFIX}:{goal}-extra-build").first()
+    prefix = get_profile(goal[:2].upper()).source_prefix
+    exercise = Exercise.objects.filter(source=f"{prefix}:{goal}-extra-build").first()
     revision = exercise.published_revision if exercise else None
     summary = session.activities.filter(kind=ActivityKind.SUMMARY).first()
     if revision is None or revision.is_suspended or summary is None:

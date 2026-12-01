@@ -8,8 +8,10 @@ from django.utils import timezone
 
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
-from apps.curriculum.content.a1_mobile import FINAL_SPEAKING, final_assessment_items
+from apps.curriculum.content.a1_mobile import FINAL_SPEAKING
+from apps.curriculum.content.level_topics import final_items_for
 from apps.curriculum.content.tutorpack import SOURCE_PREFIX
+from apps.curriculum.levels import get_profile, level_for_blueprint
 from apps.exercises.models import Exercise, ExerciseKind, LessonExercise
 from apps.learning.models import (
     ActivityKind,
@@ -127,10 +129,11 @@ def _build_writing(lessons):
     return items
 
 
-def _authored_items(lessons):
-    """The 7 authored final items (3 Hören + 3 Lesen + 1 Schreiben), or None."""
+def _authored_items(lessons, level="A1"):
+    """The authored final items (3 Hören + 3 Lesen + 1 Schreiben), or None."""
     final_lesson = lessons[-1]
-    authored = {f"{SOURCE_PREFIX}:{item['key']}": order for order, item in enumerate(final_assessment_items())}
+    prefix = get_profile(level).source_prefix
+    authored = {f"{prefix}:{item['key']}": order for order, item in enumerate(final_items_for(level)())}
     bank = list(
         Exercise.objects.filter(lesson_links__lesson=final_lesson, source__in=authored)
     )
@@ -146,7 +149,7 @@ def _authored_items(lessons):
     return items
 
 
-def build_mini_mock(user, lessons):
+def build_mini_mock(user, lessons, level="A1"):
     """Blueprint: 12/12/2, else 8/8/2, else the 7 authored items, else legacy (None)."""
     lesson_order = {lesson.id: index for index, lesson in enumerate(lessons)}
     hoeren = _build_listening(user, lessons, lesson_order)
@@ -163,8 +166,9 @@ def build_mini_mock(user, lessons):
                 "schreiben": writing,
                 "sprechen": None,
             },
+            blueprint=get_profile(level).exam_blueprint,
         )
-    authored = _authored_items(lessons)
+    authored = _authored_items(lessons, level)
     if authored:
         grouped = {"hoeren": [], "lesen": [], "schreiben": [], "sprechen": None}
         for lesson, exercise, revision in authored:
@@ -172,11 +176,11 @@ def build_mini_mock(user, lessons):
             if key:
                 grouped[key].append((lesson, exercise, revision))
         if grouped["hoeren"] and grouped["lesen"] and grouped["schreiben"]:
-            return _plan("authored", grouped)
+            return _plan("authored", grouped, blueprint=get_profile(level).exam_blueprint)
     return None
 
 
-def _plan(mode, sections):
+def _plan(mode, sections, *, blueprint=None):
     rows = []
     for key in ("hoeren", "lesen", "schreiben", "sprechen"):
         section_items = sections.get(key) or []
@@ -184,7 +188,11 @@ def _plan(mode, sections):
             continue
         rows.append({"key": key, "items": section_items, **SECTION_SPEC[key]})
     rows.append({"key": "sprechen", "items": [], **SECTION_SPEC["sprechen"]})
-    return {"mode": mode, "sections": rows}
+    return {
+        "mode": mode,
+        "sections": rows,
+        "blueprint": blueprint or (MINI_BLUEPRINT if mode == "mini" else "a1-authored-v1"),
+    }
 
 
 def now_ms(value):
@@ -206,7 +214,7 @@ def create_exam_run(session, plan, now):
     run = ExamRun.objects.create(
         user_id=session.user_id,
         session=session,
-        blueprint_key=MINI_BLUEPRINT if plan["mode"] == "mini" else "a1-authored-v1",
+        blueprint_key=plan.get("blueprint") or (MINI_BLUEPRINT if plan["mode"] == "mini" else "a1-authored-v1"),
         started_at=now,
         deadline_at=now + timedelta(minutes=RUN_MINUTES),
     )
@@ -502,4 +510,5 @@ def result_context(run):
         "sections": sections,
         "answers": answers,
         "writing_tasks": tasks,
+        "course_level": level_for_blueprint(run.blueprint_key),
     }

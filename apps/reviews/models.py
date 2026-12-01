@@ -12,6 +12,15 @@ from apps.learning.models import ResultCategory
 
 
 A1_GRAMMAR_SKILL = "a1_grammar"
+A2_GRAMMAR_SKILL = "a2_grammar"
+B1_GRAMMAR_SKILL = "b1_grammar"
+GRAMMAR_SKILLS = (A1_GRAMMAR_SKILL, A2_GRAMMAR_SKILL, B1_GRAMMAR_SKILL)
+
+_GRAMMAR_SKILLS_BY_LEVEL = {"A1": A1_GRAMMAR_SKILL, "A2": A2_GRAMMAR_SKILL, "B1": B1_GRAMMAR_SKILL}
+
+
+def grammar_skill(level="A1"):
+    return _GRAMMAR_SKILLS_BY_LEVEL.get(level, A1_GRAMMAR_SKILL)
 
 
 class ReviewTargetType(models.TextChoices):

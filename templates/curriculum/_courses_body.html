@@ -10,11 +10,11 @@
   </header>
 
   <div class="level-filters" role="group" aria-label="فیلتر سطح">
-    <span class="level-chip is-active" aria-current="true">A1 فعال</span>
-    <span class="level-chip" aria-disabled="true">A2 در آماده‌سازی</span>
-    <span class="level-chip" aria-disabled="true">B1 در آماده‌سازی</span>
+    <a class="level-chip is-active" aria-current="true" href="{% url 'curriculum:starten_path' %}">A1 فعال</a>
+    <a class="level-chip" href="{% url 'curriculum:course_path' level='a2' %}">A2</a>
+    <a class="level-chip" href="{% url 'curriculum:course_path' level='b1' %}">B1</a>
   </div>
-  <p class="faint filter-note">در حال حاضر فقط مسیر A1 قابل یادگیری است؛ سطح‌های بعدی هنوز محتوای منتشرشده ندارند.</p>
+  <p class="faint filter-note">مسیر A1 و A2 کامل است و مسیر B1 در حال تکمیل می‌شود؛ محتوای منتشرشدهٔ هر سطح در همان مسیر دیده می‌شود.</p>
 
   {% if courses %}
     <div class="course-list">

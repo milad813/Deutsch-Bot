@@ -10,14 +10,18 @@ from apps.exercises.models import LessonExercise
 MAX_QUESTIONS = 10
 
 
-def _ordered_lessons() -> list[Lesson]:
+def _ordered_lessons(level="A1") -> list[Lesson]:
+    if level != "A1":
+        from apps.curriculum.selectors import course_lessons
+
+        return list(course_lessons(level).select_related("unit").order_by("unit__order"))
     slugs = [spec["slug"] for spec in LESSONS]
     lessons = Lesson.objects.filter(slug__in=slugs, status=ContentStatus.PUBLISHED)
     by_slug = {lesson.slug: lesson for lesson in lessons}
     return [by_slug[slug] for slug in slugs if slug in by_slug]
 
 
-def build_questions() -> list[dict]:
+def build_questions(level="A1") -> list[dict]:
     by_lesson: dict = {}
     links = (
         LessonExercise.objects.filter(
@@ -31,7 +35,7 @@ def build_questions() -> list[dict]:
         by_lesson.setdefault(link.lesson_id, []).append(link)
 
     questions: list[dict] = []
-    for lesson in _ordered_lessons():
+    for lesson in _ordered_lessons(level):
         for link in by_lesson.get(lesson.id, []):
             revision = link.exercise.published_revision
             if revision is None or revision.answer_policy.payload.get("answer_kind") != "option":
@@ -59,8 +63,8 @@ def grade_answers(questions: list[dict], post) -> tuple[int, dict]:
     return score, answers
 
 
-def recommend_lesson(score: int) -> Lesson | None:
-    lessons = _ordered_lessons()[:12]
+def recommend_lesson(score: int, level="A1") -> Lesson | None:
+    lessons = _ordered_lessons(level)[:12]
     if not lessons:
         return None
     if score <= 3:

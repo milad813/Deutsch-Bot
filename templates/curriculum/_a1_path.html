@@ -1,8 +1,8 @@
 {% load fa_dates %}
 <div data-nav-key="courses" class="a1-page">
   <header class="a1-hero">
-    <p class="eyebrow" lang="de" dir="ltr">Starten wir! A1</p>
-    <h1>نقشهٔ A1</h1>
+    <p class="eyebrow" lang="de" dir="ltr">Starten wir! {{ course_level|default:"A1" }}</p>
+    <h1>نقشهٔ {{ course_level|default:"A1" }}</h1>
     <p>۱۲ درس کتاب، با واژه‌نامه، گرامر و تمرین چهارگزینه‌ای.</p>
     {% if lessons %}<p>{{ a1_completed|fa_number }} از {{ lessons|length|fa_number }} درس کامل شده</p>{% endif %}
   </header>
@@ -33,8 +33,8 @@
       <a class="btn btn-secondary" href="{% url 'learning:l1_l4_check' %}">آزمون تجمعی درس‌های ۱ تا ۴</a>
     {% endif %}
     {% if a1_all or a1_complete %}
-      <a class="btn btn-secondary" href="{% url 'learning:a1_exam' %}">آزمون پایانی A1</a>
+      <a class="btn btn-secondary" href="{% if course_level == 'A1' %}{% url 'learning:a1_exam' %}{% else %}{% url 'learning:course_exam' level=course_level|default:'A2'|lower %}{% endif %}">آزمون پایانی {{ course_level|default:"A1" }}</a>
     {% endif %}
-    <a class="text-link" href="{% url 'curriculum:starten_path' %}?archive=1">آرشیو مسیر شب‌ها</a>
+    <a class="text-link" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}?archive=1">آرشیو مسیر شب‌ها</a>
   </div>
 </div>

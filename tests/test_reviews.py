@@ -5,8 +5,9 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.content.models import Example, Sense
 from apps.learning import services
-from apps.learning.models import ResultCategory, SessionMode
+from apps.learning.models import ActivityState, ResultCategory, SessionMode
 from apps.mistakes import services as mistakes_services
 from apps.mistakes.models import ErrorInstance, ErrorStatus
 from apps.reviews import services as review_services
@@ -150,6 +151,35 @@ def test_review_snapshot_production_hides_german_before_answer(user, finished_le
     assert current["review_item"]["direction"] == "production"
     assert current["review_item"]["target"]["base_form"] == ""  # German hidden
     assert current["review_item"]["target"]["meaning_fa"] != ""
+
+
+def test_review_snapshot_hides_english_before_answer(user, finished_lesson_session):
+    ReviewCard.objects.filter(user=user).update(due_at=timezone.now() - timedelta(minutes=5))
+    ReviewCard.objects.filter(user=user, direction="recognition").update(
+        due_at=timezone.now() + timedelta(minutes=30)
+    )
+    card = ReviewCard.objects.filter(user=user, direction="production").first()
+    sense = Sense.objects.get(pk=card.target_id)
+    sense.meaning_en = "test meaning"
+    sense.save(update_fields=["meaning_en"])
+    example = Example.objects.filter(sense=sense).first()
+    if example:
+        example.text_en = "test example"
+        example.save(update_fields=["text_en"])
+
+    session, _ = services.start_review_session(user=user)
+    snapshot = services.get_snapshot(user=user, session_id=session.id)
+    target = snapshot["current"]["review_item"]["target"]
+    assert target["meaning_en"] == ""
+    assert target["example_en"] == ""
+
+    activity = session.current_activity
+    activity.state = ActivityState.EVALUATED
+    activity.save(update_fields=["state"])
+    answered = services.get_snapshot(user=user, session_id=session.id)
+    target = answered["current"]["review_item"]["target"]
+    assert target["meaning_en"] == "test meaning"
+    assert target["example_en"] == "test example"
 
 
 def test_wrong_review_preserves_target_identity(user, finished_lesson_session):

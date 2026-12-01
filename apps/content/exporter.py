@@ -35,6 +35,8 @@ def build_csv(entries) -> str:
                 _safe(entry.example_fa),
                 _safe(entry.collocation_de),
                 _safe(entry.collocation_fa),
+                _safe(entry.example_en),
+                _safe(entry.collocation_en),
             ]
         )
     return buffer.getvalue()

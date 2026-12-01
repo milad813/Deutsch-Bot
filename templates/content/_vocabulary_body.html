@@ -91,7 +91,7 @@
             {% for entry in group.entries %}
               <article class="vocab-entry"
                        data-vocab-entry
-                       data-search="{{ entry.german }} {{ entry.meaning_fa }} {{ entry.meaning_en }} {{ entry.example_de }} {{ entry.collocation_de }}">
+                       data-search="{{ entry.german }} {{ entry.meaning_fa }} {{ entry.meaning_en }} {{ entry.example_de }} {{ entry.example_en }} {{ entry.collocation_de }} {{ entry.collocation_en }}">
                 <div class="vocab-entry-head">
                   <div class="vocab-entry-word">
                     {% if entry.article %}
@@ -122,6 +122,7 @@
                       {% include "partials/speak_button.html" with text=entry.example_de %}
                     </span>
                     {% if entry.example_fa %}<span class="vocab-example-fa">{{ entry.example_fa }}</span>{% endif %}
+                    {% if entry.example_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.example_en }}</span>{% endif %}
                   </p>
                 {% endif %}
 
@@ -131,6 +132,7 @@
                     <span class="de" lang="de">{{ entry.collocation_de }}</span>
                     {% include "partials/speak_button.html" with text=entry.collocation_de %}
                     {% if entry.collocation_fa %}<span class="muted">— {{ entry.collocation_fa }}</span>{% endif %}
+                    {% if entry.collocation_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.collocation_en }}</span>{% endif %}
                   </p>
                 {% endif %}
 

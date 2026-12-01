@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from apps.api.partials import partial_json, wants_partial
 from apps.curriculum.forms import DailyGoalForm
 from apps.curriculum.selectors import (
+    course_lessons,
     course_tree_data,
     lesson_detail_data,
     monthly_report_data,
@@ -22,6 +23,8 @@ from apps.curriculum.selectors import (
     starten_a1_lessons,
     weekly_report_data,
 )
+from apps.curriculum.content.level_topics import topics_for
+from apps.curriculum.levels import get_profile
 from apps.ai import services as ai_services
 from apps.learning import a1_course
 from apps.learning.models import LearningSession, SessionMode
@@ -48,10 +51,14 @@ def home(request):
 @login_required
 def today(request):
     """Home of the day: real numbers only, no invented streaks (spec 16.1)."""
-    lessons = list(starten_a1_lessons().select_related("unit").order_by("unit__order"))
+    level = reminder_services.active_level(request.user)
+    profile = get_profile(level)
+    lessons = list(course_lessons(level).select_related("unit").order_by("unit__order"))
     lesson_list = a1_course.progress(request.user, lessons) if lessons else []
     if any(lesson.study["words"] for lesson in lesson_list):
         data = today_status(request.user)
+        data["course_level"] = level
+        data["course_label"] = profile.label_fa
         data["a1_today"] = {
             "lesson": next((lesson for lesson in lesson_list if not lesson.study["done"]), None),
             "session": LearningSession.objects.filter(user=request.user, mode=SessionMode.A1_COURSE,
@@ -59,7 +66,9 @@ def today(request):
             "review": a1_course.review_status(request.user),
         }
     else:
-        data = today_data(request.user)
+        data = today_data(request.user, level)
+        data["course_level"] = level
+        data["course_label"] = profile.label_fa
     data["ai_available"] = ai_services.available()
     data["reminder"] = (
         reminder_services.reminder_content(request.user)
@@ -130,9 +139,12 @@ def progress(request):
 
 
 @login_required
-def weekly_report(request):
+def weekly_report(request, level="A1"):
     """Deterministic 7-day report from the ledger; no invented time or scores."""
-    context = weekly_report_data(request.user)
+    level = (level or "A1").upper()
+    context = weekly_report_data(request.user, level)
+    context["course_level"] = level
+    context["course_label"] = get_profile(level).label_fa
     context["ai_available"] = ai_services.available()
     if wants_partial(request):
         return partial_json(
@@ -143,9 +155,12 @@ def weekly_report(request):
 
 
 @login_required
-def monthly_report(request):
+def monthly_report(request, level="A1"):
     """30-day cumulative assessment (assessment items only, practice excluded)."""
-    context = monthly_report_data(request.user)
+    level = (level or "A1").upper()
+    context = monthly_report_data(request.user, level=level)
+    context["course_level"] = level
+    context["course_label"] = get_profile(level).label_fa
     if wants_partial(request):
         return partial_json(
             request, template="curriculum/_monthly_report_body.html", context=context,
@@ -154,13 +169,12 @@ def monthly_report(request):
     return render(request, "curriculum/monthly_report.html", context)
 
 
-@login_required
-def starten_path(request):
-    """Twelve course lessons and the archived nightly route."""
+def _path_page(request, level):
+    profile = get_profile(level)
     if request.GET.get("archive") == "1":
-        context = starten_path_data(request.user)
+        context = starten_path_data(request.user, level)
     else:
-        lessons = list(starten_a1_lessons().select_related("unit").order_by("unit__order"))
+        lessons = list(course_lessons(level).select_related("unit").order_by("unit__order"))
         a1_course.progress(request.user, lessons)
         complete = {lesson.unit.order for lesson in lessons if lesson.study["done"]}
         context = {
@@ -169,12 +183,29 @@ def starten_path(request):
             "a1_completed": len(complete), "a1_first_four": set(range(1, 5)) <= complete,
             "a1_all": set(range(1, 13)) <= complete,
         }
+    context["course_level"] = level
+    context["course_label"] = profile.label_fa
     if wants_partial(request):
         return partial_json(
             request, template="curriculum/_starten_path_body.html", context=context,
-            title="نقشهٔ A1", nav_key="courses",
+            title=f"نقشهٔ {level}", nav_key="courses",
         )
     return render(request, "curriculum/starten_path.html", context)
+
+
+@login_required
+def starten_path(request):
+    """Twelve A1 course lessons and the archived nightly route."""
+    return _path_page(request, "A1")
+
+
+@login_required
+def course_path(request, level):
+    try:
+        profile = get_profile(level.upper())
+    except ValueError:
+        raise Http404("دوره پیدا نشد.") from None
+    return _path_page(request, profile.level)
 
 
 @login_required
@@ -193,7 +224,8 @@ def lesson_detail(request, slug):
     lesson = published_lesson(slug)
     if lesson is None:
         raise Http404("درس پیدا نشد.")
-    if (lesson.unit.course.slug == a1_course.COURSE_SLUG and lesson.unit.order in a1_course.TOPICS
+    if (lesson.unit.course.slug == get_profile(lesson.level or "A1").course_slug
+            and lesson.unit.order in topics_for(lesson.level or "A1")
             and request.GET.get("archive") != "1"):
         context = a1_views.lesson_context(request.user, lesson)
         return a1_views._render(request, context, "curriculum/_a1_lesson.html", lesson.title_fa)

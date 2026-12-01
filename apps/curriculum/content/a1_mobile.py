@@ -145,7 +145,7 @@ def _teach_deep(pack, beat, number, index, goal, words, deep):
     if index == 1 and deep.get("alphabet"):
         payload["alphabet"] = list("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß")
     payload["words"] = [
-        {"de": row["word"], "fa": row["meaning"], "role": "core"} for row in words
+        {"de": row["word"], "fa": row["meaning"], "en": row.get("meaning_en", ""), "role": "core"} for row in words
     ] + [
         {"de": row["de"], "fa": row["fa"], "role": row["role"]}
         for row in payload.get("words") or []

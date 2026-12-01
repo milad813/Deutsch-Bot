@@ -7,7 +7,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from . import services
-from .models import A1_GRAMMAR_SKILL, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent
+from .models import GRAMMAR_SKILLS, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent
 
 _DIRECTIONS = frozenset(ReviewDirection.values)
 
@@ -34,7 +34,7 @@ def review_queue_data(user, direction=None):
         for card in cards
     ]
     due_now = Q(due_at__lte=now) & ~Q(state=ReviewCardState.SUSPENDED)
-    counts = ReviewCard.objects.filter(user=user).exclude(skill=A1_GRAMMAR_SKILL).aggregate(
+    counts = ReviewCard.objects.filter(user=user).exclude(skill__in=GRAMMAR_SKILLS).aggregate(
         total=Count("id", filter=due_now),
         recognition=Count("id", filter=due_now & Q(direction=ReviewDirection.RECOGNITION)),
         production=Count("id", filter=due_now & Q(direction=ReviewDirection.PRODUCTION)),

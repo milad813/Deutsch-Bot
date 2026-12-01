@@ -9,7 +9,8 @@ from apps.exercises.grading import grade
 from apps.exercises.models import Exercise
 from apps.learning import services
 from apps.learning.models import ResultCategory
-from apps.curriculum.templatetags.fa_dates import fa_datetime, fa_date, _to_jalali
+from apps.curriculum.templatetags.fa_dates import fa_datetime, fa_date
+from apps.learning.jalali import to_jalali
 from tests.test_learning_flow import _token_answer
 
 
@@ -116,10 +117,10 @@ def test_production_review_uses_cloze_when_example_matches(user, lesson, seed_re
 
 def test_jalali_conversion_known_dates():
     # 2026-11-19 Gregorian → 28 Aban 1405
-    jy, jm, jd = _to_jalali(2026, 11, 19)
+    jy, jm, jd = to_jalali(2026, 11, 19)
     assert (jy, jm, jd) == (1405, 8, 28)
     # Nowruz: 2026-03-21 → 1 Farvardin 1405
-    assert _to_jalali(2026, 3, 21) == (1405, 1, 1)
+    assert to_jalali(2026, 3, 21) == (1405, 1, 1)
 
 
 def test_fa_datetime_filter_formats_persian():

@@ -23,8 +23,9 @@
   MediaRecorder (حداکثر ۹۰ ثانیه / ۱۰ مگابایت)، بازشنوی، خودارزیابی و حذف؛ صدا فقط با
   رضایت صریح و به‌صورت خصوصی ذخیره می‌شود و از مسیر مالک‌محور پخش می‌شود. بدون ASR،
   هیچ امتیاز تلفظ خودکاری ساخته نمی‌شود؛ اگر میکروفن نباشد، پاسخ متنی جایگزین است.
-- `data/startenA1Final.csv` و `data/startenA2Final.csv` منابع رسمی لیست واژه‌های
-  Starten Wir A1 (۸۳۱ واژه) و A2 (۱۰۲۳ واژه) هستند؛ هر کتاب ۱۲ درس دارد و صفحهٔ واژه‌نامه
+- `data/startenA1Final.csv`، `data/startenA2Final.csv` و `data/startenB1Final.csv` منابع رسمی
+  لیست واژه‌های Starten Wir A1 (۸۳۱ واژه)، A2 (۱۰۲۳ واژه) و B1 (واژه‌نامهٔ گوته، مرتب‌شده بر
+  اساس ترتیب کتاب) هستند؛ هر کتاب ۱۲ درس دارد و صفحهٔ واژه‌نامه
   با انتخاب کتاب بین آن‌ها جابه‌جا می‌شود.
 - صفحهٔ «واژه‌نامه» (`/vocabulary/`) واژه‌ها را به تفکیک درس، با جست‌وجو در آلمانی/فارسی/انگلیسی،
   جمع، صرف فعل، مثال و ترکیب نشان می‌دهد.
@@ -122,6 +123,49 @@ python scripts/import_starten_a1_self_study_transcripts.py path/to/course-transc
 
 دستور آخر ۱۲ درس را با هم منتشر و واژه‌های کتاب را به شب‌ها وصل می‌کند.
 برای مسیر بازطراحی‌شده همین دستور گروهی را هنگام به‌روزرسانی بسته‌ها اجرا کن.
+
+## مسیر خصوصی Starten Wir A2
+
+همان خط لوله با سطح `A2` و ریشهٔ جدا اجرا می‌شود. رونوشت‌های A2 لایهٔ متنی واقعی
+دارند و با اسکریپت استخراج، به‌عنوان رونوشت کتاب ثبت می‌شوند.
+
+```powershell
+.venv/Scripts/python scripts/import_starten_a2_media.py
+.venv/Scripts/python scripts/extract_starten_a2_transcripts.py
+.venv/Scripts/python manage.py content_coverage --packs content_packs/starten_a2 --csv data/startenA2Final.csv --level A2 --self-study --strict
+.venv/Scripts/python manage.py seed_tutor_pack --packs content_packs/starten_a2 --level A2 --course-slug starten-wir-a2 --dry-run --strict-media --csv data/startenA2Final.csv
+.venv/Scripts/python manage.py seed_tutor_pack --packs content_packs/starten_a2 --level A2 --course-slug starten-wir-a2 --strict-media --csv data/startenA2Final.csv
+.venv/Scripts/python scripts/audit_a2_rollout.py
+.venv/Scripts/python manage.py audit_tutor_course --level A2 --strict-transcripts
+```
+
+قواعد گرامری A2 در `apps/curriculum/content/a2_topics_l*.py` و محتوای هر درس در
+`a2_deep/lNN.py` و `a2_lessons/lNN.py` نگه‌داری می‌شود؛ بسته‌های خصوصی در
+`content_packs/starten_a2` می‌مانند و خارج از Git هستند.
+
+## مسیر خصوصی Starten Wir B1
+
+همان خط لوله با سطح `B1`. رونوشت‌های B1 هم لایهٔ متنی تمیز دارند (UTF-8) و با اسکریپت
+استخراج به‌عنوان رونوشت کتاب ثبت می‌شوند. واژگان از Wortliste رسمی گوته گرفته و بر اساس
+ترتیب اولین ظهور در Kursbuch/Arbeitsbuch مرتب می‌شوند؛ واژه‌های خارج از کتاب با برچسب
+«واژهٔ اضافی» در درس‌ها توزیع می‌شوند.
+
+```powershell
+.venv/Scripts/python scripts/parse_b1_wortliste.py
+.venv/Scripts/python scripts/build_b1_vocabulary.py
+.venv/Scripts/python scripts/validate_b1_vocabulary.py
+.venv/Scripts/python scripts/import_starten_b1_media.py
+.venv/Scripts/python scripts/extract_starten_b1_transcripts.py
+.venv/Scripts/python manage.py content_coverage --packs content_packs/starten_b1 --csv data/startenB1Final.csv --level B1 --self-study --strict
+.venv/Scripts/python manage.py seed_tutor_pack --packs content_packs/starten_b1 --level B1 --course-slug starten-wir-b1 --dry-run --strict-media --csv data/startenB1Final.csv
+.venv/Scripts/python manage.py seed_tutor_pack --packs content_packs/starten_b1 --level B1 --course-slug starten-wir-b1 --strict-media --csv data/startenB1Final.csv
+.venv/Scripts/python scripts/audit_b1_rollout.py
+.venv/Scripts/python manage.py audit_tutor_course --level B1 --strict-transcripts
+```
+
+قواعد گرامری B1 در `apps/curriculum/content/b1_topics_l*.py` و محتوای هر درس در
+`b1_deep/lNN.py` و `b1_lessons/lNN.py` نگه‌داری می‌شود؛ بسته‌های خصوصی در
+`content_packs/starten_b1` می‌مانند و خارج از Git هستند.
 
 ## تست‌ها
 

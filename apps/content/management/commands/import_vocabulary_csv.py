@@ -44,10 +44,11 @@ from apps.mistakes.models import ErrorInstance
 from apps.reviews.models import ReviewCard, ReviewTargetType
 
 DEFAULT_CSV = Path(settings.BASE_DIR) / "data" / "startenA1Final.csv"
-DEFAULT_SLUGS = {"A1": "starten-wir-a1", "A2": "starten-wir-a2"}
+DEFAULT_SLUGS = {"A1": "starten-wir-a1", "A2": "starten-wir-a2", "B1": "starten-wir-b1"}
 DEFAULT_TITLES = {
     "A1": "Starten Wir A1 — واژه‌نامهٔ من",
     "A2": "Starten Wir A2 — واژه‌نامهٔ من",
+    "B1": "Starten Wir B1 — واژه‌نامهٔ من",
 }
 
 class Command(BaseCommand):
@@ -165,7 +166,7 @@ class Command(BaseCommand):
             required = {"level", "lesson_number", "lesson_title", "german", "word_type", "persian"}
             optional = {
                 "article", "plural", "verb_forms", "english", "example_de", "example_fa",
-                "collocation_de", "collocation_fa",
+                "collocation_de", "collocation_fa", "example_en", "collocation_en",
             }
             missing = required - set(reader.fieldnames or [])
             if missing:
@@ -265,6 +266,7 @@ class Command(BaseCommand):
                     surface=row["german"],
                     defaults={
                         "meaning_fa": row["persian"],
+                        "meaning_en": row["english"],
                         "level": level,
                         "note_fa": "",
                         "source": source,
@@ -273,8 +275,9 @@ class Command(BaseCommand):
                 )
                 if not created:
                     phrase.meaning_fa = row["persian"]
+                    phrase.meaning_en = row["english"]
                     phrase.status = ContentStatus.PUBLISHED
-                    phrase.save(update_fields=["meaning_fa", "status"])
+                    phrase.save(update_fields=["meaning_fa", "meaning_en", "status"])
                 counters["phrases"] += int(created)
             else:
                 lexeme, created = Lexeme.objects.get_or_create(
@@ -309,15 +312,38 @@ class Command(BaseCommand):
                 sense = senses.order_by("created_at", "pk").first()
                 if sense is None:
                     sense = senses.create(
-                        lexeme=lexeme, meaning_fa=row["persian"], topic=row["lesson_title"],
-                        contextual_note_fa=row["collocation_fa"], status=ContentStatus.PUBLISHED,
+                        lexeme=lexeme, meaning_fa=row["persian"], meaning_en=row["english"],
+                        topic=row["lesson_title"], contextual_note_fa=row["collocation_fa"],
+                        status=ContentStatus.PUBLISHED,
                     )
+                elif row["english"] and sense.meaning_en != row["english"]:
+                    sense.meaning_en = row["english"]
+                    sense.save(update_fields=["meaning_en"])
                 if row["example_de"]:
-                    examples = Example.objects.filter(sense=sense, text_de=row["example_de"])
-                    if not examples.exists():
-                        Example.objects.create(sense=sense, text_de=row["example_de"], text_fa=row["example_fa"],
-                                               is_canonical=True, source=source)
+                    example = Example.objects.filter(sense=sense, is_canonical=True).first()
+                    if example is None:
+                        example = Example.objects.filter(sense=sense, text_de=row["example_de"]).first()
+                    if example is None:
+                        Example.objects.create(
+                            sense=sense, text_de=row["example_de"], text_fa=row["example_fa"],
+                            text_en=row["example_en"], is_canonical=True, source=source,
+                        )
                         counters["examples"] += 1
+                    else:
+                        changed = []
+                        for field, value in (
+                            ("text_de", row["example_de"]), ("text_fa", row["example_fa"]),
+                            ("text_en", row["example_en"]),
+                        ):
+                            if getattr(example, field) != value:
+                                setattr(example, field, value)
+                                changed.append(field)
+                        if not example.is_canonical:
+                            example.is_canonical = True
+                            changed.append("is_canonical")
+                        if changed:
+                            example.save(update_fields=changed)
+                        sense.examples.exclude(pk=example.pk).filter(is_canonical=True).update(is_canonical=False)
 
             VocabularyEntry.objects.update_or_create(
                 chapter=chapter,
@@ -335,8 +361,10 @@ class Command(BaseCommand):
                     "meaning_en": row["english"],
                     "example_de": row["example_de"],
                     "example_fa": row["example_fa"],
+                    "example_en": row["example_en"],
                     "collocation_de": row["collocation_de"],
                     "collocation_fa": row["collocation_fa"],
+                    "collocation_en": row["collocation_en"],
                 },
             )
             counters["entries"] += 1

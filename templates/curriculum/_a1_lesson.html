@@ -1,7 +1,7 @@
 {% load fa_dates %}
 <div class="a1-page" data-nav-key="courses">
   <nav class="breadcrumb" aria-label="مسیر صفحه">
-    <a href="{% url 'curriculum:starten_path' %}">Starten wir! A1</a>
+    <a href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">Starten wir! {{ course_level|default:"A1" }}</a>
     <span aria-hidden="true">/</span>
     {% if section %}<a href="{% url 'curriculum:lesson_detail' lesson.slug %}">درس {{ lesson.unit.order|fa_number }}</a>{% else %}<span>درس {{ lesson.unit.order|fa_number }}</span>{% endif %}
   </nav>

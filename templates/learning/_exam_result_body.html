@@ -4,7 +4,7 @@
     <div class="summary-hero">
       <span class="summary-mark" aria-hidden="true">{% include "partials/icon.html" with name="check" size=28 %}</span>
       <div>
-        <h1 class="text-xl font-bold">کارنامهٔ مینی‌ماک A1</h1>
+        <h1 class="text-xl font-bold">کارنامهٔ مینی‌ماک {{ course_level|default:"A1" }}</h1>
         <p class="text-sm muted">آزمون تمرینی است، نه آزمون رسمی گوته. نمرهٔ بخش نوشتن خودارزیابی است.</p>
         <p class="text-sm muted">{{ session.completed_at|fa_datetime }}</p>
       </div>
@@ -91,7 +91,7 @@
     {% endif %}
 
     <div class="flex gap-3 flex-wrap mt-4">
-      <a href="{% url 'curriculum:starten_path' %}" class="btn btn-primary">نقشهٔ A1</a>
+      <a href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}" class="btn btn-primary">نقشهٔ {{ course_level|default:"A1" }}</a>
       <a href="{% url 'curriculum:today' %}" class="btn btn-secondary">امروز</a>
     </div>
   </div>

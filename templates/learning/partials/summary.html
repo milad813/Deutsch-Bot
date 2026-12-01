@@ -75,7 +75,7 @@
       {% if summary.recap.words %}
         <div class="word-chips mt-2">
           {% for word in summary.recap.words %}
-            <span class="word-chip"><span class="de" lang="de">{{ word.de }}</span>{% if word.fa %}<span class="muted">{{ word.fa }}</span>{% endif %}</span>
+            <span class="word-chip"><span class="de" lang="de">{{ word.de }}</span>{% if word.fa %}<span class="muted">{{ word.fa }}</span>{% endif %}{% if word.en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ word.en }}</span>{% endif %}</span>
           {% endfor %}
         </div>
       {% endif %}

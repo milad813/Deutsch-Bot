@@ -154,6 +154,7 @@
               <h3 class="de" lang="de">{{ item.base_form }}</h3>
               {% include "partials/speak_button.html" with text=item.speak_text size=16 %}
               <p class="muted">{{ item.meaning_fa|default:"معنی ثبت نشده" }}</p>
+              {% if item.meaning_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ item.meaning_en }}</p>{% endif %}
             </article>
           {% endfor %}
         </div>

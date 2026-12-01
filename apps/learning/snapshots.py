@@ -342,6 +342,8 @@ def _review_snapshot(activity: SessionActivity) -> dict:
         "direction": direction,
         "target": {
             "meaning_fa": target.get("meaning_fa", ""),
+            "meaning_en": target.get("meaning_en", "") if answered else "",
+            "example_en": target.get("example_en", "") if answered else "",
             "base_form": target.get("base_form", "") if show_target_form else "",
             "speak_text": target.get("speak_text", "") if show_target_form else "",
         },

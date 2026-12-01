@@ -88,7 +88,9 @@ def _vocabulary_data(
             | Q(meaning_fa__icontains=query)
             | Q(meaning_en__icontains=query)
             | Q(example_de__icontains=query)
+            | Q(example_en__icontains=query)
             | Q(collocation_de__icontains=query)
+            | Q(collocation_en__icontains=query)
         )
     entries = entries.order_by("chapter__order", "order")
     total = entries.count()
@@ -259,8 +261,10 @@ def entry_form(request, entry_id=None):
                 meaning_en=form.cleaned_data["meaning_en"],
                 example_de=form.cleaned_data["example_de"],
                 example_fa=form.cleaned_data["example_fa"],
+                example_en=form.cleaned_data["example_en"],
                 collocation_de=form.cleaned_data["collocation_de"],
                 collocation_fa=form.cleaned_data["collocation_fa"],
+                collocation_en=form.cleaned_data["collocation_en"],
                 link_lesson=form.cleaned_data["link_lesson"],
             )
             messages.success(request, "واژه ذخیره شد؛ ردیف‌های درس و مرور همگام شدند.")

@@ -89,7 +89,7 @@ class VocabularyBookAdmin(admin.ModelAdmin):
 class VocabularyEntryAdmin(admin.ModelAdmin):
     list_display = ("german", "article", "meaning_fa", "word_type", "is_active", "chapter")
     list_filter = ("is_active", "word_type", "chapter__book")
-    search_fields = ("german", "meaning_fa", "meaning_en")
+    search_fields = ("german", "meaning_fa", "meaning_en", "example_en", "collocation_en")
 
 
 admin.site.register(MediaAsset)

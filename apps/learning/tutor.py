@@ -6,8 +6,9 @@ from django.utils import timezone
 
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
-from apps.curriculum.content.a1_mobile import FINAL_SPEAKING, MOBILE_VERSION, final_assessment_items
-from apps.curriculum.content.tutorpack import SOURCE_PREFIX
+from apps.curriculum.content.a1_mobile import MOBILE_VERSION
+from apps.curriculum.content.level_topics import final_speaking_for
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import BeatType, Lesson, LessonBeat
 from apps.exercises.models import Exercise, ExerciseRevision, LessonExercise
 from apps.learning import exam as exam_services
@@ -266,11 +267,12 @@ def start_extra_practice(*, user, lesson, night_number):
     keys = list(dict.fromkeys(key for payload in taught for key in payload.get("extra_practice", [])))
     if not keys:
         raise ConflictError("تمرین بیشتر پس از دیدن آموزش همین شب باز می‌شود.")
+    profile = get_profile(lesson.level or "A1")
     exercises = {exercise.source: exercise for exercise in Exercise.objects.filter(
-        source__in=[f"{SOURCE_PREFIX}:{key}" for key in keys],
+        source__in=[f"{profile.source_prefix}:{key}" for key in keys],
     )}
     revisions = published_revision_map(exercises.values())
-    ordered = [exercises.get(f"{SOURCE_PREFIX}:{key}") for key in keys]
+    ordered = [exercises.get(f"{profile.source_prefix}:{key}") for key in keys]
     available = [(item, revisions[item.id]) for item in ordered
                  if item and item.id in revisions and not revisions[item.id].is_suspended]
     if not available:
@@ -322,7 +324,7 @@ def _pick_readiness_item(lesson, *, kind=None, skill=None, stage=None, predicate
 
 
 @transaction.atomic
-def start_l1_l4_check(*, user):
+def start_l1_l4_check(*, user, level="A1"):
     """A 15-item checkpoint after Lektion 1-4: listening, reading, grammar,
     vocabulary and one free-writing task. It runs as REVIEW so it never
     schedules lesson cards."""
@@ -332,7 +334,7 @@ def start_l1_l4_check(*, user):
 
     lessons = list(
         Lesson.objects.filter(
-            status="published", unit__course__slug="starten-wir-a1", unit__order__lte=4
+            status="published", unit__course__slug=get_profile(level).course_slug, unit__order__lte=4
         ).order_by("unit__order")
     )
     if not lessons:
@@ -487,19 +489,19 @@ def _legacy_a1_exam_items(lessons):
 
 
 @transaction.atomic
-def start_a1_exam(*, user):
+def start_a1_exam(*, user, level="A1"):
     """Start the timed A1 mini-mock; only one open flow session at a time."""
     if existing_open_session(user) is not None:
         raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.")
 
     lessons = list(
-        Lesson.objects.filter(status="published", unit__course__slug="starten-wir-a1")
+        Lesson.objects.filter(status="published", unit__course__slug=get_profile(level).course_slug)
         .select_related("unit")
         .order_by("unit__order")
     )
     if not lessons:
-        raise NotFoundError("Lektionهای A1 پیدا نشد.")
-    plan = exam_services.build_mini_mock(user, lessons)
+        raise NotFoundError(f"Lektionهای {level} پیدا نشد.")
+    plan = exam_services.build_mini_mock(user, lessons, level)
     legacy_items = [] if plan is not None else _legacy_a1_exam_items(lessons)
     if plan is None and not legacy_items:
         raise NotFoundError("آیتم ارزیابی برای آزمون جامع پیدا نشد.")
@@ -523,7 +525,7 @@ def start_a1_exam(*, user):
     else:
         counts = {row["key"]: len(row["items"]) for row in plan["sections"]}
         intro_body = (
-            "مینی‌ماک A1 — نه آزمون رسمی گوته. هر بخش زمان‌سنج جدا دارد: "
+            f"مینی‌ماک {level} — نه آزمون رسمی گوته. هر بخش زمان‌سنج جدا دارد: "
             f"شنیدن {counts.get('hoeren', 0)} آیتم، خواندن {counts.get('lesen', 0)} آیتم، "
             f"نوشتن {counts.get('schreiben', 0)} تکلیف. پاسخ‌ها فقط در پایان باز می‌شوند."
         )
@@ -534,8 +536,8 @@ def start_a1_exam(*, user):
             kind=ActivityKind.TEACH_CARD,
             payload={
                 "schema_version": 1,
-                "title_fa": "مینی‌ماک A1" if plan is not None else "آزمون جامع A1",
-                "title_de": "A1 Mini-Mock" if plan is not None else "A1-Check",
+                "title_fa": f"مینی‌ماک {level}" if plan is not None else f"آزمون جامع {level}",
+                "title_de": f"{level} Mini-Mock" if plan is not None else f"{level}-Check",
                 "body_fa": intro_body,
                 "tip_fa": "بدون عجله پاسخ بده؛ هدف سنجش واقعی است، نه نمره.",
             },
@@ -571,7 +573,7 @@ def start_a1_exam(*, user):
         pending.append(
             SessionActivity(
                 session=session, order=order, kind=ActivityKind.DIALOG_READING,
-                payload={**FINAL_SPEAKING, "minutes": 5, "exam_speaking": True, "exam_section": "sprechen"},
+                payload={**final_speaking_for(level), "minutes": 5, "exam_speaking": True, "exam_section": "sprechen"},
             )
         )
         order += 1
@@ -590,4 +592,6 @@ def start_a1_exam(*, user):
     SessionActivity.objects.bulk_create(pending)
     session.current_activity = pending[0]
     session.save(update_fields=["current_activity", "updated_at"])
+    if plan is not None:
+        exam_services.create_exam_run(session, plan, now)
     return session, True

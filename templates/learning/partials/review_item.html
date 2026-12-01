@@ -88,6 +88,8 @@
           <span class="text-lg">{{ data.target.meaning_fa }}</span>
         </p>
       {% endif %}
+      {% if data.target.meaning_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ data.target.meaning_en }}</p>{% endif %}
+      {% if data.target.example_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ data.target.example_en }}</p>{% endif %}
     </div>
     {% include "learning/partials/answer_feedback.html" with feedback=response activity_id="" ai_available=False %}
     <form method="post" action="{% url 'learning:advance' session_id %}" class="action-bar"

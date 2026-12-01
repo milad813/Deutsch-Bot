@@ -11,6 +11,7 @@ from django.db.models import Count
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
+from apps.learning.jalali import FA_DIGITS, JALALI_MONTHS, to_jalali
 from apps.learning.models import (
     ActivityEvent,
     ActivityKind,
@@ -23,6 +24,11 @@ from apps.learning.models import (
 )
 
 _CORRECT = {ResultCategory.CORRECT_INDEPENDENT, ResultCategory.CORRECT_ASSISTED}
+
+
+def _fa_day_label(day, count: int) -> str:
+    jy, jm, jd = to_jalali(day.year, day.month, day.day)
+    return f"{str(jd).translate(FA_DIGITS)} {JALALI_MONTHS[jm - 1]} {str(jy).translate(FA_DIGITS)} · {str(count).translate(FA_DIGITS)}"
 _EXCLUDED_FROM_ACCURACY = {ResultCategory.SKIPPED, ResultCategory.UNAVAILABLE, ResultCategory.INVALID_CONTENT}
 _PRACTICE_KINDS = {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM, ActivityKind.REVIEW_WARMUP_ITEM}
 
@@ -232,7 +238,7 @@ def calendar_weeks(user, *, weeks: int = 12) -> list[list[dict]]:
         level = 0 if future or count == 0 else 1 if count < 5 else 2 if count < 10 else 3 if count < 20 else 4
         week.append(
             {"date": day, "count": count, "level": level, "future": future,
-             "label": f"{day.isoformat()} · {count}"}
+             "label": _fa_day_label(day, count)}
         )
         if len(week) == 7:
             rows.append(week)

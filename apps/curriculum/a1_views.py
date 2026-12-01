@@ -7,19 +7,29 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.api.partials import partial_json, wants_partial
-from apps.curriculum.content.a1_topics import TOPICS
+from apps.curriculum.content.level_topics import topics_for
+from apps.curriculum.levels import PROFILES, get_profile
 from apps.learning import a1_course
 from apps.learning.a1_questions import grammar_question_counts, normalize
 from apps.learning.session_state import NotFoundError
 
-from .selectors import starten_a1_lessons
+from .models import ContentStatus, Lesson
 
 
 STUDY_ACTIONS = {"vocab", "vocab-path", "grammar", "grammar-extra"}
 
 
 def get_lesson(slug):
-    return get_object_or_404(starten_a1_lessons().select_related("unit"), slug=slug, unit__order__in=TOPICS)
+    lesson = get_object_or_404(
+        Lesson.objects.filter(
+            status=ContentStatus.PUBLISHED,
+            unit__course__slug__in=[profile.course_slug for profile in PROFILES.values()],
+        ).select_related("unit"),
+        slug=slug,
+    )
+    if lesson.unit.order not in topics_for(lesson.level or "A1"):
+        raise Http404("درس پیدا نشد.")
+    return lesson
 
 
 def lesson_context(user, lesson, section=""):
@@ -38,7 +48,7 @@ def lesson_context(user, lesson, section=""):
     path = a1_course.vocabulary_path(lesson, word_count) if section == "vocabulary" else None
     topics = []
     if section == "grammar":
-        for topic in TOPICS[lesson.unit.order]:
+        for topic in topics_for(lesson.level or "A1")[lesson.unit.order]:
             main_count, extra_count = grammar_question_counts(topic)
             topics.append({
                 **row("grammar", topic.key, "شروع درسنامه"), "topic": topic,
@@ -49,6 +59,8 @@ def lesson_context(user, lesson, section=""):
         "lesson": lesson, "section": section, "path": path, "topics": topics,
         "quiz": {"ready": bool(lesson.study["words"]), "running": f"{prefix}vocab-quiz:" in running},
         "has_archive": lesson.nights.exists(),
+        "course_level": lesson.level or "A1",
+        "course_label": get_profile(lesson.level or "A1").label_fa,
     }
 
 
@@ -76,7 +88,7 @@ def word_list(request, slug):
     needle = normalize(query)
     if needle:
         entries = [entry for entry in entries if any(
-            needle in normalize(text) for text in (entry.spoken_german, entry.meaning_fa, entry.plural)
+            needle in normalize(text) for text in (entry.spoken_german, entry.meaning_fa, entry.meaning_en, entry.plural)
         )]
     return _render(request, {"lesson": lesson, "entries": entries, "query": query},
                    "curriculum/_a1_words.html", "واژه‌نامهٔ درس")

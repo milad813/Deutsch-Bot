@@ -371,14 +371,14 @@ def _validate_nights(
         errors.append("پک باید هر پنج شب (۱..۵) را داشته باشد.")
 
 
-def validate_pack(pack: dict) -> list[str]:
+def validate_pack(pack: dict, *, course_slug: str = COURSE_SLUG) -> list[str]:
     errors: list[str] = []
     _require(pack.get("schema_version") == SCHEMA_VERSION, "schema_version باید ۱ باشد.", errors)
     course = pack.get("course")
     if not isinstance(course, dict):
         errors.append("course لازم است.")
     else:
-        _require(course.get("slug") == COURSE_SLUG, f"course.slug باید «{COURSE_SLUG}» باشد.", errors)
+        _require(course.get("slug") == course_slug, f"course.slug باید «{course_slug}» باشد.", errors)
         _require(_text(course.get("title_fa")), "course.title_fa لازم است.", errors)
     lektion = pack.get("lektion")
     if not isinstance(lektion, dict):
@@ -418,6 +418,10 @@ def validate_pack(pack: dict) -> list[str]:
                     _require(entry.get("article") in {"der", "die", "das"}, f"{where}: اسم به آرتیکل معتبر نیاز دارد.", errors)
     exercise_by_key = _validate_exercises(pack, errors)
     media_by_ref = _validate_media(pack, errors)
+    orders = [item.get("order") for item in pack.get("exercises") or []]
+    numeric = [order for order in orders if isinstance(order, int)]
+    if len(numeric) != len(set(numeric)):
+        errors.append("order تمرین‌ها باید در هر پک یکتا باشد.")
     _validate_nights(pack, exercise_by_key, media_by_ref, errors)
     _validate_listening_media(exercise_by_key, media_by_ref, errors)
     _validate_pedagogy(pack, exercise_by_key, errors)
@@ -433,6 +437,7 @@ def spec_from_pack(pack: dict) -> dict:
         "course_title_fa": course["title_fa"],
         "course_title_de": course.get("title_de", ""),
         "course_description_fa": course.get("description_fa", ""),
+        "level": course.get("level") or "A1",
         "unit_order": lektion["number"],
         "unit_title_fa": lektion["unit_title_fa"],
         "unit_title_de": lektion.get("unit_title_de", ""),

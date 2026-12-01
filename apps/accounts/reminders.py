@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import ConsentRecord, PushSubscription
+from apps.curriculum.levels import LEVELS, get_profile
 from apps.learning.metrics import streak_active_today
+from apps.learning.models import LearningSession, SessionMode, SessionState
 from apps.reviews import services as review_services
 
 WINDOW_HOURS = 4
@@ -55,9 +57,31 @@ def is_due(user, now=None) -> bool:
     return within and not streak_active_today(user)
 
 
+def active_level(user) -> str:
+    """Next incomplete Starten level, A1 first; default A1."""
+    from apps.curriculum.models import LessonNight
+
+    for level in LEVELS:
+        slug = get_profile(level).course_slug
+        total = LessonNight.objects.filter(lesson__unit__course__slug=slug).count()
+        if not total:
+            continue
+        done = (
+            LearningSession.objects.filter(
+                user=user, mode=SessionMode.LESSON, state=SessionState.COMPLETED,
+                night_number__isnull=False, lesson__unit__course__slug=slug,
+            )
+            .values("lesson_id", "night_number").distinct().count()
+        )
+        if done < total:
+            return level
+    return "A1"
+
+
 def reminder_content(user) -> dict | None:
     due_count = review_services.due_cards(user).count()
-    url = reverse("reviews:queue") if due_count else reverse("curriculum:today")
+    level = active_level(user)
+    url = reverse("reviews:queue") if due_count else reverse("curriculum:course_path", args=[level.lower()])
     body = (
         f"{due_count} کارت مرور امروز منتظر توست."
         if due_count

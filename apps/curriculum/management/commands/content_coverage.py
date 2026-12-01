@@ -12,7 +12,15 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.curriculum.content.a1_self_study import build_self_study_pack, self_study_gaps
+
+def _self_study_builders(level):
+    if level == "A2":
+        from apps.curriculum.content.a2_self_study import build_self_study_pack, self_study_gaps
+    elif level == "B1":
+        from apps.curriculum.content.b1_self_study import build_self_study_pack, self_study_gaps
+    else:
+        from apps.curriculum.content.a1_self_study import build_self_study_pack, self_study_gaps
+    return build_self_study_pack, self_study_gaps
 
 
 def _key(value) -> str:
@@ -27,11 +35,12 @@ def _contains(key: str, corpus: str) -> bool:
 
 
 class Command(BaseCommand):
-    help = "گزارش پوشش واژه/خواندن/شنیدن/نوشتن/گرامر پک‌های Starten Wir A1"
+    help = "گزارش پوشش واژه/خواندن/شنیدن/نوشتن/گرامر پک‌های Starten Wir"
 
     def add_arguments(self, parser):
         parser.add_argument("--packs", default="content_packs/starten_a1", help="ریشهٔ پک‌ها")
         parser.add_argument("--csv", default="data/startenA1Final.csv", help="مسیر CSV واژگان")
+        parser.add_argument("--level", default="A1", help="سطح دوره (A1/A2/B1)")
         parser.add_argument("--lessons", default="", help="مثلاً 1-4 یا 1,2,3,4")
         parser.add_argument("--json", action="store_true")
         parser.add_argument("--self-study", action="store_true", help="گزارش مسیر بازطراحی‌شده")
@@ -58,6 +67,7 @@ class Command(BaseCommand):
 
         report = []
         revised = options["self_study"]
+        build_self_study_pack, self_study_gaps = _self_study_builders(options.get("level") or "A1")
         transcripts = {}
         if revised:
             try:

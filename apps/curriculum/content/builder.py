@@ -23,7 +23,6 @@ from apps.content.models import (
     WordForm,
 )
 from apps.curriculum.models import (
-    CEFRLevel,
     ContentStatus,
     Course,
     LearningObjective,
@@ -72,7 +71,7 @@ def _published(**kwargs):
 
 
 @transaction.atomic
-def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed:a1:v1") -> BuildResult:
+def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed:a1:v1", level="A1") -> BuildResult:
     report_created = False
 
     # --- curriculum container -------------------------------------------
@@ -81,7 +80,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
         defaults=_published(
             title_fa=spec.get("course_title_fa", "آلمانی A1 — مسیر پایه"),
             title_de=spec.get("course_title_de", "Deutsch A1 – Grundkurs"),
-            level=CEFRLevel.A1,
+            level=level,
             description_fa=spec.get(
                 "course_description_fa",
                 "مسیر پایهٔ سطح A1: معرفی، اعداد، خانواده، زمان و قرار و موضوعات روزمره.",
@@ -99,7 +98,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
             unit=unit,
             title_fa=spec["title_fa"],
             title_de=spec.get("title_de", ""),
-            level=CEFRLevel.A1,
+            level=level,
             topic=spec["topic"],
             estimated_minutes=spec.get("minutes", 15),
             source=f"{source_prefix}:{spec['slug']}",
@@ -108,9 +107,17 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
     )
     report_created = lesson_created
 
-    for order, (code, desc) in enumerate(spec["objectives"], start=1):
+    used_orders = set(lesson.lesson_objectives.values_list("order", flat=True))
+    next_order = (max(used_orders) if used_orders else 0) + 1
+    for code, desc in spec["objectives"]:
         objective, _ = LearningObjective.objects.get_or_create(code=code, defaults={"description_fa": desc})
-        LessonObjective.objects.get_or_create(lesson=lesson, objective=objective, defaults={"order": order})
+        if lesson.lesson_objectives.filter(objective=objective).exists():
+            continue
+        while next_order in used_orders:
+            next_order += 1
+        LessonObjective.objects.create(lesson=lesson, objective=objective, order=next_order)
+        used_orders.add(next_order)
+        next_order += 1
 
     for required_slug, kind in spec.get("prerequisites", []):
         required = Lesson.objects.filter(slug=required_slug).first()
@@ -124,7 +131,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
             phrase, _ = Phrase.objects.update_or_create(
                 surface=entry["surface"],
                 defaults=_published(
-                    meaning_fa=entry["meaning_fa"], level=CEFRLevel.A1, source=source_prefix,
+                    meaning_fa=entry["meaning_fa"], level=level, source=source_prefix,
                     note_fa=entry.get("note_fa", ""),
                 ),
             )
@@ -140,7 +147,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
             defaults=_published(
                 article=entry.get("article") or "",
                 plural_form=entry.get("plural", ""),
-                level=CEFRLevel.A1,
+                level=level,
                 source=source_prefix,
             ),
         )
@@ -247,7 +254,7 @@ def build_lesson(spec: dict, *, course_slug="a1-foundation", source_prefix="seed
     )
 
 
-def build_curriculum(specs: list[dict], *, course_slug="a1-foundation", source_prefix="seed:a1:v1") -> dict:
+def build_curriculum(specs: list[dict], *, course_slug="a1-foundation", source_prefix="seed:a1:v1", level="A1") -> dict:
     """Build lessons in order; each lesson softly requires the previous one
     unless its spec declares prerequisites."""
     report = []
@@ -257,7 +264,7 @@ def build_curriculum(specs: list[dict], *, course_slug="a1-foundation", source_p
             spec["prerequisites"] = [(previous_slug, Prerequisite.KIND_SOFT)]
         # exercise source keys are per lesson — shared keys (e1, e2, …) must
         # never collide across lessons
-        result = build_lesson(spec, course_slug=course_slug, source_prefix=f"{source_prefix}:{spec['slug']}")
+        result = build_lesson(spec, course_slug=course_slug, source_prefix=f"{source_prefix}:{spec['slug']}", level=level)
         report.append(
             {
                 "slug": spec["slug"],

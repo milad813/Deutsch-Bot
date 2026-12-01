@@ -22,6 +22,7 @@ from apps.ai import services as ai_services
 from apps.content.media import study_assets
 from apps.content.models import MediaAsset
 from apps.curriculum.content.a1_self_study import GOETHE_SAMPLE
+from apps.curriculum.levels import level_for_blueprint
 from apps.curriculum.models import ContentStatus, Lesson, LessonNight
 from apps.curriculum.selectors import starten_exam_available
 
@@ -300,39 +301,41 @@ def extra_practice(request, slug, night_number, *, api=False):
 
 @login_required
 @require_POST
-def a1_exam_start(request, *, api=False):
-    if not starten_exam_available(request.user):
-        message = "آزمون جامع بعد از تکمیل ۶۰ شب A1 باز می‌شود."
+def a1_exam_start(request, *, api=False, level="A1"):
+    level = level.upper()
+    if not starten_exam_available(request.user, level=level):
+        message = f"آزمون جامع بعد از تکمیل ۶۰ شب {level} باز می‌شود."
         if api:
             return error_response("locked", message, status=409)
         messages.warning(request, message)
-        return redirect("curriculum:starten_path")
+        return redirect("curriculum:course_path", level=level.lower())
     try:
-        session, created = tutor_services.start_a1_exam(user=request.user)
+        session, created = tutor_services.start_a1_exam(user=request.user, level=level)
     except ServiceError as exc:
         if api:
             return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.error(request, exc.message_fa)
-        return redirect("curriculum:starten_path")
+        return redirect("curriculum:course_path", level=level.lower())
     return _started(request, session.id, api=api, message=None if created else "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
 
 
 @login_required
 @require_POST
-def l1_l4_check_start(request, *, api=False):
-    if not starten_exam_available(request.user, through_unit=4):
-        message = "ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب باز می‌شود."
+def l1_l4_check_start(request, *, api=False, level="A1"):
+    level = level.upper()
+    if not starten_exam_available(request.user, through_unit=4, level=level):
+        message = f"ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب {level} باز می‌شود."
         if api:
             return error_response("locked", message, status=409)
         messages.warning(request, message)
-        return redirect("curriculum:starten_path")
+        return redirect("curriculum:course_path", level=level.lower())
     try:
-        session, created = tutor_services.start_l1_l4_check(user=request.user)
+        session, created = tutor_services.start_l1_l4_check(user=request.user, level=level)
     except ServiceError as exc:
         if api:
             return error_response(exc.code, exc.message_fa, status=exc.status)
         messages.error(request, exc.message_fa)
-        return redirect("curriculum:starten_path")
+        return redirect("curriculum:course_path", level=level.lower())
     return _started(request, session.id, api=api, message=None if created else "یک جلسهٔ باز داشتی؛ همان را ادامه دادی.")
 
 
@@ -344,10 +347,11 @@ def exam_result(request, run_id):
     if run.status == ExamRun.Status.ACTIVE:
         return redirect("learning:runner", session_id=run.session_id)
     context = exam_services.result_context(run)
+    level = level_for_blueprint(run.blueprint_key)
     if wants_partial(request):
         return partial_json(
             request, template="learning/_exam_result_body.html", context=context,
-            title="کارنامهٔ مینی‌ماک A1", nav_key="runner",
+            title=f"کارنامهٔ مینی‌ماک {level}", nav_key="runner",
         )
     return render(request, "learning/exam_result.html", context)
 

@@ -13,7 +13,7 @@ from apps.content.models import Phrase, Sense
 from apps.curriculum.models import Lesson
 
 from . import fsrs_adapter
-from .models import A1_GRAMMAR_SKILL, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent, ReviewTargetType
+from .models import GRAMMAR_SKILLS, ReviewCard, ReviewCardState, ReviewDirection, ReviewEvent, ReviewTargetType
 
 from apps.learning.models import ResultCategory  # noqa: F401  (re-exported for callers)
 
@@ -159,7 +159,7 @@ def ensure_cards_for_chapter(
 def due_cards(user, *, now=None, limit=None):
     qs = ReviewCard.objects.filter(
         user=user, due_at__lte=now or timezone.now()
-    ).exclude(state=ReviewCardState.SUSPENDED).exclude(skill=A1_GRAMMAR_SKILL).order_by("due_at")
+    ).exclude(state=ReviewCardState.SUSPENDED).exclude(skill__in=GRAMMAR_SKILLS).order_by("due_at")
     return qs[:limit] if limit else qs
 
 
@@ -256,11 +256,13 @@ def review_target_details(cards) -> dict:
                 "kind": "sense",
                 "sense_id": str(sense.id),
                 "meaning_fa": sense.meaning_fa,
+                "meaning_en": sense.meaning_en,
                 "base_form": lexeme.base_form,
                 "article": lexeme.article or "",
                 "plural_form": lexeme.plural_form or "",
                 "pos": lexeme.part_of_speech,
                 "example_de": example.text_de if example else "",
+                "example_en": example.text_en if example else "",
                 "speak_text": f"{lexeme.article} {lexeme.base_form}" if lexeme.article else lexeme.base_form,
             }
         elif card.target_type == ReviewTargetType.PHRASE:
@@ -271,6 +273,7 @@ def review_target_details(cards) -> dict:
                 "kind": "phrase",
                 "phrase_id": str(phrase.id),
                 "meaning_fa": phrase.meaning_fa,
+                "meaning_en": phrase.meaning_en,
                 "base_form": phrase.surface,
                 "article": "",
                 "plural_form": "",
@@ -296,11 +299,13 @@ def review_target_detail(card: ReviewCard):
             "kind": "sense",
             "sense_id": str(sense.id),
             "meaning_fa": sense.meaning_fa,
+            "meaning_en": sense.meaning_en,
             "base_form": lexeme.base_form,
             "article": lexeme.article or "",
             "plural_form": lexeme.plural_form or "",
             "pos": lexeme.part_of_speech,
             "example_de": example.text_de if example else "",
+            "example_en": example.text_en if example else "",
             "speak_text": f"{lexeme.article} {lexeme.base_form}" if lexeme.article else lexeme.base_form,
         }
     if card.target_type == ReviewTargetType.PHRASE:
@@ -311,6 +316,7 @@ def review_target_detail(card: ReviewCard):
             "kind": "phrase",
             "phrase_id": str(phrase.id),
             "meaning_fa": phrase.meaning_fa,
+            "meaning_en": phrase.meaning_en,
             "base_form": phrase.surface,
             "article": "",
             "plural_form": "",

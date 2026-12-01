@@ -13,21 +13,25 @@ from django.db import transaction
 from django.db.models import Max
 
 from apps.content.models import MediaAsset
-from apps.curriculum.content.a1_self_study import build_self_study_pack, self_study_gaps
+from apps.curriculum.content.a1_self_study import self_study_gaps
 from apps.curriculum.content.builder import build_lesson
 from apps.curriculum.content.tutorpack import (
-    COURSE_SLUG,
-    SOURCE_PREFIX,
     PackError,
     load_pack,
     spec_from_pack,
     validate_pack,
 )
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import LearningObjective, Lesson, LessonBeat, LessonNight, LessonObjective
 from apps.exercises.models import Exercise, LessonExercise
 from apps.speaking.models import SpeakingTask
 
 ORDER_OFFSET = 1000
+DEFAULT_CSV_BY_LEVEL = {
+    "A1": "data/startenA1Final.csv",
+    "A2": "data/startenA2Final.csv",
+    "B1": "data/startenB1Final.csv",
+}
 
 
 class Command(BaseCommand):
@@ -37,22 +41,32 @@ class Command(BaseCommand):
         source = parser.add_mutually_exclusive_group(required=True)
         source.add_argument("--path", help="مسیر pack.json")
         source.add_argument("--self-study-root", help="مسیر ۱۲ بسته و رونوشت‌های خصوصی")
+        source.add_argument("--packs", help="ریشهٔ ۱۲ بستهٔ سطح (همان ساختار self-study)")
+        parser.add_argument("--level", default="A1", help="سطح دوره (A1/A2/B1)")
+        parser.add_argument("--course-slug", help="اسلاگ دوره؛ پیش‌فرض از سطح")
+        parser.add_argument("--csv", help="مسیر CSV واژگان؛ پیش‌فرض بر اساس سطح")
         parser.add_argument("--dry-run", action="store_true", help="فقط اعتبارسنجی و گزارش")
         parser.add_argument("--owner", help="نام کاربری مالک رسانه‌ها (اختیاری)")
         parser.add_argument("--strict-media", action="store_true", help="خطا اگر فایل رسانه موجود نباشد")
 
     def handle(self, *args, **options):
-        root = options["self_study_root"]
+        root = options["self_study_root"] or options.get("packs")
         try:
+            profile = get_profile(options.get("level") or "A1")
+            self.level = profile.level
+            self.course_slug = options.get("course_slug") or profile.course_slug
+            self.source_prefix = profile.source_prefix
             if not root:
                 self._seed_pack(load_pack(options["path"]), options)
                 return
             root = Path(root)
             transcripts = json.loads((root / "self_study_transcripts.json").read_text(encoding="utf-8"))
+            csv_path = Path(options.get("csv") or DEFAULT_CSV_BY_LEVEL[self.level])
             vocabulary = defaultdict(list)
-            with Path("data/startenA1Final.csv").open(encoding="utf-8-sig", newline="") as handle:
+            with csv_path.open(encoding="utf-8-sig", newline="") as handle:
                 for row in csv.DictReader(handle):
                     vocabulary[int(row["lesson_number"])].append(row)
+            build_self_study_pack = self._self_study_builder()
             packs = [
                 build_self_study_pack(load_pack(root / f"lek{number:02d}" / "pack.json"), transcripts, vocabulary[number])
                 for number in range(1, 13)
@@ -65,11 +79,34 @@ class Command(BaseCommand):
             for pack in packs:
                 self._seed_pack(pack, options)
             if not options["dry_run"]:
-                call_command("assign_night_vocabulary", stdout=self.stdout)
+                call_command(
+                    "assign_night_vocabulary",
+                    str(csv_path),
+                    level=self.level,
+                    course_slug=self.course_slug,
+                    stdout=self.stdout,
+                )
+
+    def _self_study_builder(self):
+        if self.level == "A1":
+            from apps.curriculum.content.a1_self_study import build_self_study_pack
+        elif self.level == "A2":
+            try:
+                from apps.curriculum.content.a2_self_study import build_self_study_pack
+            except ImportError:
+                raise CommandError("محتوای A2 هنوز ساخته نشده است.") from None
+        elif self.level == "B1":
+            try:
+                from apps.curriculum.content.b1_self_study import build_self_study_pack
+            except ImportError:
+                raise CommandError("محتوای B1 هنوز ساخته نشده است.") from None
+        else:
+            raise CommandError(f"سطح ناشناخته: {self.level}")
+        return build_self_study_pack
 
     @transaction.atomic
     def _seed_pack(self, pack, options):
-        errors = validate_pack(pack)
+        errors = validate_pack(pack, course_slug=self.course_slug)
         if not errors and pack.get("self_study_goal"):
             errors = self_study_gaps(pack)
         if errors:
@@ -101,11 +138,11 @@ class Command(BaseCommand):
 
         spec = spec_from_pack(pack)
         spec["exercises"] = self._reserve_exercise_orders(spec["slug"], spec["exercises"])
-        result = build_lesson(spec, course_slug=COURSE_SLUG, source_prefix=SOURCE_PREFIX)
+        result = build_lesson(spec, course_slug=self.course_slug, source_prefix=self.source_prefix, level=self.level)
         lesson = result.lesson
         if goal := pack.get("self_study_goal"):
             objective, _ = LearningObjective.objects.update_or_create(
-                code=f"a1-study-{pack['lektion']['number']:02d}", defaults={"description_fa": goal}
+                code=f"{self.level.lower()}-study-{pack['lektion']['number']:02d}", defaults={"description_fa": goal}
             )
             last_order = lesson.lesson_objectives.aggregate(last=Max("order"))["last"] or 0
             LessonObjective.objects.get_or_create(lesson=lesson, objective=objective, defaults={"order": last_order + 1})
@@ -117,8 +154,9 @@ class Command(BaseCommand):
             for beat in night["beats"]:
                 payload = beat.get("payload", {})
                 if goal_code := payload.get("study_goal"):
+                    description = f"{night['focus_fa']} · {payload.get('situation_fa', '')}"
                     LearningObjective.objects.update_or_create(
-                        code=goal_code, defaults={"description_fa": f"{night['focus_fa']} · {payload['situation_fa']}"},
+                        code=goal_code, defaults={"description_fa": description[:300]},
                     )
                 if payload.get("speaking"):
                     speaking_tasks.append(payload)
@@ -126,8 +164,8 @@ class Command(BaseCommand):
             speaking_tasks.append(pack["final_speaking"])
         for payload in speaking_tasks:
             SpeakingTask.objects.update_or_create(slug=payload["task_slug"], defaults={
-                "lesson": lesson, "title_fa": payload["title_fa"], "prompt_fa": payload["task_fa"],
-                "prompt_de": payload["model_de"], "checklist": payload["checklist_fa"],
+                "lesson": lesson, "title_fa": payload["title_fa"][:200], "prompt_fa": payload["task_fa"],
+                "prompt_de": payload["model_de"][:300], "checklist": payload["checklist_fa"],
             })
         self.stdout.write(self.style.SUCCESS(
             f"Lektion {pack['lektion']['number']} seed شد: "
@@ -152,7 +190,7 @@ class Command(BaseCommand):
         overflow = max(max(taken), max((item.get("order", 0) for item in exercises), default=0)) + 1
         planned = []
         for item in exercises:
-            identifier = (f"{SOURCE_PREFIX}:{item['key']}", item["kind"], item["skill"])
+            identifier = (f"{self.source_prefix}:{item['key']}", item["kind"], item["skill"])
             order = item.get("order", 0)
             if identifier in existing:
                 order = existing[identifier]
@@ -171,7 +209,7 @@ class Command(BaseCommand):
             defaults = {
                 "kind": item["kind"],
                 "visibility": MediaAsset.Visibility.PRIVATE,
-                "source": "starten-wir-a1",
+                "source": self.course_slug,
                 "license": "personal-use",
                 "source_ref": ref,
                 "book_ref": item.get("book_ref", ""),
@@ -242,7 +280,7 @@ class Command(BaseCommand):
                 beat.order = order
                 beat.beat_type = beat_pack["type"]
                 beat.payload = beat_pack.get("payload") or {}
-                beat.exercise_keys = [f"{SOURCE_PREFIX}:{exercise_key}"] if exercise_key else []
+                beat.exercise_keys = [f"{self.source_prefix}:{exercise_key}"] if exercise_key else []
                 beat.media_refs = beat_pack.get("media_refs") or []
                 beat.source_refs = beat_pack.get("source_refs") or []
                 beat.estimated_minutes = beat_pack.get("minutes") or 0
@@ -253,6 +291,6 @@ class Command(BaseCommand):
 
     def _verify_exercise_sources(self, pack: dict) -> None:
         for item in pack["exercises"]:
-            source = f"{SOURCE_PREFIX}:{item['key']}"
+            source = f"{self.source_prefix}:{item['key']}"
             if not Exercise.objects.filter(source=source).exists():
                 raise CommandError(f"تمرین «{item['key']}» پس از seed پیدا نشد.")

@@ -9,6 +9,12 @@
     <time class="page-date" datetime="{{ week_end|date:'Y-m-d' }}">{{ week_start|fa_date }} تا {{ week_end|fa_date }}</time>
   </header>
 
+  <div class="level-filters" role="group" aria-label="سطح گزارش">
+    <a class="level-chip{% if course_level == 'A1' %} is-active{% endif %}" href="{% url 'curriculum:weekly_report_level' level='a1' %}">A1</a>
+    <a class="level-chip{% if course_level == 'A2' %} is-active{% endif %}" href="{% url 'curriculum:weekly_report_level' level='a2' %}">A2</a>
+    <a class="level-chip{% if course_level == 'B1' %} is-active{% endif %}" href="{% url 'curriculum:weekly_report_level' level='b1' %}">B1</a>
+  </div>
+
   <section class="kpi-grid" aria-label="شاخص‌های هفته">
     <article class="kpi-card card">
       <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='check' size=20 %}</span>

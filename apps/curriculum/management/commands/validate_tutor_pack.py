@@ -4,6 +4,7 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.curriculum.content.tutorpack import PackError, load_pack, validate_pack
+from apps.curriculum.levels import get_profile
 
 
 class Command(BaseCommand):
@@ -11,14 +12,18 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--path", required=True, help="مسیر فایل pack.json")
+        parser.add_argument("--level", default="A1", help="سطح دوره (A1/A2)")
+        parser.add_argument("--course-slug", help="اسلاگ دوره؛ پیش‌فرض از سطح")
         parser.add_argument("--json", action="store_true", help="خروجی ماشین‌خوان")
 
     def handle(self, *args, **options):
         try:
+            profile = get_profile(options.get("level") or "A1")
             pack = load_pack(options["path"])
-        except PackError as exc:
+        except (PackError, ValueError) as exc:
             raise CommandError(str(exc)) from None
-        errors = validate_pack(pack)
+        course_slug = options.get("course_slug") or profile.course_slug
+        errors = validate_pack(pack, course_slug=course_slug)
         if errors:
             if options["json"]:
                 self.stdout.write(json.dumps({"ok": False, "errors": errors}, ensure_ascii=False))

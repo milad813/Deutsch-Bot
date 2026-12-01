@@ -5,7 +5,7 @@ import unicodedata
 from dataclasses import dataclass
 from itertools import islice
 
-from apps.curriculum.content.a1_vocab_scenes import RECAPS, word_examples
+from apps.curriculum.content.level_topics import recaps_for, word_examples_for
 from apps.exercises.models import Skill
 
 
@@ -120,8 +120,8 @@ def _other_contexts(entry, entries):
             seen_fa.add(fa)
 
 
-def vocabulary_recap_questions(number):
-    source, prompts = RECAPS[number]
+def vocabulary_recap_questions(number, level="A1"):
+    source, prompts = recaps_for(level)[number]
     for index, (prompt, options, note) in enumerate(prompts):
         yield Question(
             f"vocab-recap-{number}-{index}", Skill.VOCABULARY, prompt, tuple(options.split("/")),
@@ -170,7 +170,8 @@ def vocabulary_question(entry, entries, variant):
                         picture=picture, picture_alt=alt)
 
     if variant == 3 and entry.example_de and entry.example_fa:
-        audio, meaning = next(iter(word_examples(entry.chapter.order, entry.german)),
+        level = entry.chapter.book.level or "A1"
+        audio, meaning = next(iter(word_examples_for(level)(entry.chapter.order, entry.german)),
                               (entry.example_de, entry.example_fa))
         near = tuple(islice((row.example_fa for row in _other_contexts(entry, entries)
                              if normalize(row.example_fa) != normalize(meaning)), 3))

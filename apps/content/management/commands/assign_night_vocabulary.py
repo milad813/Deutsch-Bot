@@ -18,10 +18,10 @@ from django.db import transaction
 from apps.content.management.commands.import_vocabulary_csv import DEFAULT_CSV, POS_MAP
 from apps.content.models import LessonVocabulary, Lexeme, PartOfSpeech, Phrase, VocabularyBook
 from apps.content.parsing import parse_article
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import Lesson, LessonBeat
 from apps.reviews.models import ReviewCard, ReviewDirection, ReviewTargetType
 
-COURSE_SLUG = "starten-wir-a1"
 NIGHTS = 5
 
 
@@ -30,24 +30,31 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("csv_path", nargs="?", default=str(DEFAULT_CSV))
+        parser.add_argument("--level", default="A1")
+        parser.add_argument("--course-slug")
         parser.add_argument("--dry-run", action="store_true")
         parser.add_argument("--clear-cards", action="store_true", help="حذف کارت‌های تولیدی واژه‌های تشخیصی")
 
     def handle(self, *args, **options):
+        try:
+            profile = get_profile(options.get("level") or "A1")
+        except ValueError as exc:
+            raise CommandError(str(exc)) from None
+        self.course_slug = options.get("course_slug") or profile.course_slug
         path = Path(options["csv_path"])
         if not path.exists():
             raise CommandError(f"فایل CSV پیدا نشد: {path}")
         rows = self._read_rows(path)
         lessons = {
             lesson.unit.order: lesson
-            for lesson in Lesson.objects.filter(unit__course__slug=COURSE_SLUG)
+            for lesson in Lesson.objects.filter(unit__course__slug=self.course_slug)
             .select_related("unit")
             .order_by("unit__order")
         }
         if not lessons:
-            raise CommandError("Lektionهای Starten Wir A1 پیدا نشد؛ اول پک‌ها را seed کن.")
-        if not options["dry_run"] and not VocabularyBook.objects.filter(slug=COURSE_SLUG).exists():
-            call_command("import_vocabulary_csv", str(path), stdout=self.stdout)
+            raise CommandError("Lektionهای دوره پیدا نشد؛ اول پک‌ها را seed کن.")
+        if not options["dry_run"] and not VocabularyBook.objects.filter(slug=self.course_slug).exists():
+            call_command("import_vocabulary_csv", str(path), level=profile.level, stdout=self.stdout)
         grouped: dict[int, list[dict]] = {}
         for row in rows:
             grouped.setdefault(row["lesson_number"], []).append(row)

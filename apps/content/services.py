@@ -79,20 +79,25 @@ def _pick_sense(lexeme: Lexeme, entry: VocabularyEntry) -> Sense:
         shared = current.vocab_entries.exclude(pk=entry.pk).exists()
         if not shared:
             current.meaning_fa = entry.meaning_fa
+            current.meaning_en = entry.meaning_en
             current.topic = entry.chapter.title_de
             current.contextual_note_fa = entry.collocation_fa
             current.status = ContentStatus.PUBLISHED
             current.save()
             return current
-    sense, _ = Sense.objects.get_or_create(
+    sense, created = Sense.objects.get_or_create(
         lexeme=lexeme,
         meaning_fa=entry.meaning_fa,
         defaults={
+            "meaning_en": entry.meaning_en,
             "topic": entry.chapter.title_de,
             "contextual_note_fa": entry.collocation_fa,
             "status": ContentStatus.PUBLISHED,
         },
     )
+    if not created and entry.meaning_en and sense.meaning_en != entry.meaning_en:
+        sense.meaning_en = entry.meaning_en
+        sense.save(update_fields=["meaning_en"])
     return sense
 
 
@@ -105,13 +110,15 @@ def _sync_example(sense: Sense, entry: VocabularyEntry) -> None:
             sense=sense,
             text_de=entry.example_de,
             text_fa=entry.example_fa,
+            text_en=entry.example_en,
             is_canonical=True,
             source="manual",
         )
         return
     example.text_de = entry.example_de
     example.text_fa = entry.example_fa
-    example.save(update_fields=["text_de", "text_fa"])
+    example.text_en = entry.example_en
+    example.save(update_fields=["text_de", "text_fa", "text_en"])
 
 
 def _sync_forms(lexeme: Lexeme, entry: VocabularyEntry) -> None:
@@ -131,13 +138,15 @@ def _sync_structured(entry: VocabularyEntry, pos: str) -> None:
             phrase = Phrase.objects.create(
                 surface=entry.german,
                 meaning_fa=entry.meaning_fa,
+                meaning_en=entry.meaning_en,
                 level=level,
                 status=ContentStatus.PUBLISHED,
             )
         else:
             phrase.meaning_fa = entry.meaning_fa
+            phrase.meaning_en = entry.meaning_en
             phrase.status = ContentStatus.PUBLISHED
-            phrase.save(update_fields=["meaning_fa", "status"])
+            phrase.save(update_fields=["meaning_fa", "meaning_en", "status"])
         entry.phrase = phrase
         entry.lexeme = None
         entry.sense = None
@@ -196,8 +205,10 @@ def save_entry(
     meaning_en: str = "",
     example_de: str = "",
     example_fa: str = "",
+    example_en: str = "",
     collocation_de: str = "",
     collocation_fa: str = "",
+    collocation_en: str = "",
     entry: VocabularyEntry | None = None,
     link_lesson: bool = True,
 ) -> VocabularyEntry:
@@ -216,8 +227,10 @@ def save_entry(
     entry.meaning_en = meaning_en.strip()
     entry.example_de = example_de.strip()
     entry.example_fa = example_fa.strip()
+    entry.example_en = example_en.strip()
     entry.collocation_de = collocation_de.strip()
     entry.collocation_fa = collocation_fa.strip()
+    entry.collocation_en = collocation_en.strip()
     entry.is_active = True
     entry.save()
 

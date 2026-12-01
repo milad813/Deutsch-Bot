@@ -31,7 +31,12 @@
     <article class="kpi-card card">
       <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='chart' size=20 %}</span>
       <strong class="kpi-value">{{ a1_percent|fa_number }}٪</strong>
-      <h2 class="kpi-label">پیشرفت A1</h2>
+      <h2 class="kpi-label">پیشرفت {{ course_level|default:"A1" }}</h2>
+    <div class="level-filters" role="group" aria-label="سطح گزارش">
+      <a class="level-chip{% if course_level == 'A1' %} is-active{% endif %}" href="{% url 'curriculum:monthly_report_level' level='a1' %}">A1</a>
+      <a class="level-chip{% if course_level == 'A2' %} is-active{% endif %}" href="{% url 'curriculum:monthly_report_level' level='a2' %}">A2</a>
+      <a class="level-chip{% if course_level == 'B1' %} is-active{% endif %}" href="{% url 'curriculum:monthly_report_level' level='b1' %}">B1</a>
+    </div>
       <p class="kpi-note">{{ a1_completed_nights|fa_number }} از {{ a1_total_nights|fa_number }} شب</p>
     </article>
     <article class="kpi-card card">
@@ -132,7 +137,7 @@
       <h2>دسترسی سریع</h2>
       <p class="muted">این گزارش فقط از داده‌های واقعی ساخته می‌شود؛ تمرین‌های عادی در آن شمرده نمی‌شوند.</p>
       <div class="progress-links-row">
-        <a href="{% url 'curriculum:starten_path' %}" class="btn btn-secondary">نقشهٔ A1</a>
+        <a href="{% url 'curriculum:course_path' level=course_level|default:'a1' %}" class="btn btn-secondary">نقشهٔ {{ course_level|default:"A1" }}</a>
         <a href="{% url 'curriculum:progress' %}" class="btn btn-secondary">پیشرفت</a>
         <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
         <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>

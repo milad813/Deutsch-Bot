@@ -70,6 +70,8 @@ urlpatterns = [
     path("a1/lessons/<slug:slug>/study/<slug:action>/<slug:part>/", session_views.a1_start, name="a1_study_start"),
     path("archive/exam/", post_action(learning_views.a1_exam_start), {"api": True}, name="archive_exam"),
     path("archive/check/", post_action(learning_views.l1_l4_check_start), {"api": True}, name="archive_check"),
+    path("archive/<str:level>/exam/", post_action(learning_views.a1_exam_start), {"api": True}, name="archive_course_exam"),
+    path("archive/<str:level>/check/", post_action(learning_views.l1_l4_check_start), {"api": True}, name="archive_course_check"),
     path("archive/lessons/<slug:slug>/nights/<int:night_number>/", post_action(learning_views.start_night),
          {"api": True}, name="archive_night"),
     path("archive/lessons/<slug:slug>/nights/<int:night_number>/practice/", post_action(learning_views.extra_practice),

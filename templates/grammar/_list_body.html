@@ -2,10 +2,16 @@
 <div data-nav-key="grammar">
   <header class="page-header">
     <div>
-      <h1>گرامر A1</h1>
-      <p class="muted">همهٔ ۴۶ قاعدهٔ دوره در ۱۲ درس: توضیح فارسی، جدول، مثال و خطاهای رایج. {{ total|fa_number }} موضوع.</p>
+      <h1>گرامر {{ course_level|default:"A1" }}</h1>
+      <p class="muted">همهٔ قواعد دوره در ۱۲ درس: توضیح فارسی، جدول، مثال و خطاهای رایج. {{ total|fa_number }} موضوع.</p>
     </div>
   </header>
+
+  <div class="level-filters" role="group" aria-label="سطح گرامر">
+    <a class="level-chip{% if course_level == 'A1' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='a1' %}">A1</a>
+    <a class="level-chip{% if course_level == 'A2' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='a2' %}">A2</a>
+    <a class="level-chip{% if course_level == 'B1' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='b1' %}">B1</a>
+  </div>
 
   <form class="card grammar-search" action="{% url 'grammar:index' %}" method="get" role="search" data-ajax-search>
     <label for="grammar-query">جست‌وجوی قاعده (فارسی یا آلمانی)</label>

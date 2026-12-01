@@ -36,8 +36,10 @@ def refresh_a1(book, rows, *, dry_run):
             "meaning_en": row["english"],
             "example_de": row["example_de"],
             "example_fa": row["example_fa"],
+            "example_en": row.get("example_en", ""),
             "collocation_de": row["collocation_de"],
             "collocation_fa": row["collocation_fa"],
+            "collocation_en": row.get("collocation_en", ""),
         }
         updates = {name: value for name, value in fields.items() if getattr(entry, name) != value}
         if not updates:
@@ -71,8 +73,10 @@ def _refresh_phrase(entry, fields, updates):
             LessonVocabulary.objects.filter(phrase=phrase).update(phrase=canonical)
             updates["phrase"] = canonical
             phrase = canonical
-    if "german" in updates or "meaning_fa" in updates:
-        Phrase.objects.filter(pk=phrase.pk).update(surface=fields["german"], meaning_fa=fields["meaning_fa"])
+    if {"german", "meaning_fa", "meaning_en"} & updates.keys():
+        Phrase.objects.filter(pk=phrase.pk).update(
+            surface=fields["german"], meaning_fa=fields["meaning_fa"], meaning_en=fields["meaning_en"]
+        )
 
 def _refresh_lexeme(entry, fields, updates, source):
     lexeme_fields = {
@@ -84,13 +88,15 @@ def _refresh_lexeme(entry, fields, updates, source):
         Lexeme.objects.filter(pk=entry.lexeme_id).update(**lexeme_fields)
     if "meaning_fa" in updates:
         Sense.objects.filter(pk=entry.sense_id, meaning_fa=entry.meaning_fa).update(meaning_fa=fields["meaning_fa"])
+    if "meaning_en" in updates:
+        Sense.objects.filter(pk=entry.sense_id).update(meaning_en=fields["meaning_en"])
     if "collocation_fa" in updates:
         Sense.objects.filter(pk=entry.sense_id, contextual_note_fa=entry.collocation_fa).update(
             contextual_note_fa=fields["collocation_fa"],
         )
-    if {"example_de", "example_fa"} & updates.keys():
+    if {"example_de", "example_fa", "example_en"} & updates.keys():
         Example.objects.filter(sense_id=entry.sense_id, text_de=entry.example_de, source=source).update(
-            text_de=fields["example_de"], text_fa=fields["example_fa"],
+            text_de=fields["example_de"], text_fa=fields["example_fa"], text_en=fields["example_en"],
         )
     if "verb_forms" in updates:
         old = dict(parse_verb_forms(entry.verb_forms))

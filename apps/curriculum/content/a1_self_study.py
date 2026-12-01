@@ -154,8 +154,10 @@ def _word_examples(words, words_by_name):
             label = " ".join(filter(None, (article, entry["german"])))
             yield {
                 "word": label, "plural": entry.get("plural", ""), "noun": bool(article), "meaning": entry["persian"],
-                "de": entry["example_de"], "fa": entry["example_fa"],
+                "meaning_en": entry.get("english", ""),
+                "de": entry["example_de"], "fa": entry["example_fa"], "en": entry.get("example_en", ""),
                 "collocation_de": entry.get("collocation_de", ""), "collocation_fa": entry.get("collocation_fa", ""),
+                "collocation_en": entry.get("collocation_en", ""),
             }
 
 
@@ -188,8 +190,12 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
     prefix = f"a1-study-{number:02d}"
     words_by_name = {_word_key(row["german"]): row for row in vocabulary}
     for entry in pack.get("vocab", []):
-        if entry.get("base_form") == "Gleis" and (row := words_by_name.get("Gleis")):
-            entry.update(meaning_fa=row["persian"], example_de=row["example_de"], example_fa=row["example_fa"])
+        key = entry.get("base_form") or entry.get("surface") or ""
+        if row := words_by_name.get(_word_key(key)):
+            entry.update(
+                meaning_fa=row["persian"], example_de=row["example_de"], example_fa=row["example_fa"],
+                example_en=row.get("example_en", ""),
+            )
     pack["self_study_goal"] = goal
     pack["self_study_goal_key"] = prefix
     pack["lektion"]["minutes"] = 240 if number == 12 else 250
@@ -245,6 +251,7 @@ def build_self_study_pack(raw, transcripts, vocabulary=()):
                     if key != row["german"]:
                         word["de"] = " ".join(filter(None, (_entry_article(row), row["german"])))
                     word["fa"] = row["persian"]
+                    word["en"] = row.get("english", "")
             if beat["type"] == "teach" and index <= 4:
                 deep = deep_goal(number, index)
                 payload["reference_fa"] = " | ".join(_grammar_references(number, index))

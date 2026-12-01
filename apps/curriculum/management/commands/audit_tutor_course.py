@@ -1,4 +1,4 @@
-"""Audit the seeded Starten-Wir A1 course (content QA, no writes)."""
+"""Audit the seeded Starten-Wir course (content QA, no writes)."""
 import json
 from pathlib import Path
 
@@ -6,15 +6,18 @@ from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
 
 from apps.content.models import MediaAsset
+from apps.curriculum.levels import get_profile
 from apps.curriculum.models import ContentStatus, Lesson
 from apps.exercises.models import Exercise
 from apps.curriculum.content.tutorpack import SOURCE_PREFIX, FORBIDDEN_PAYLOAD_KEYS
 
 
 class Command(BaseCommand):
-    help = "گزارش پوشش محتوا و سلامت مسیر Starten-Wir A1"
+    help = "گزارش پوشش محتوا و سلامت مسیر Starten-Wir"
 
     def add_arguments(self, parser):
+        parser.add_argument("--level", default="A1", help="سطح دوره (A1/A2/B1)")
+        parser.add_argument("--course-slug", help="اسلاگ دوره؛ پیش‌فرض از سطح")
         parser.add_argument("--json", action="store_true", help="خروجی JSON")
         parser.add_argument(
             "--strict-transcripts",
@@ -31,8 +34,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        profile = get_profile(options.get("level") or "A1")
+        course_slug = options.get("course_slug") or profile.course_slug
         lessons = (
-            Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1")
+            Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug=course_slug)
             .prefetch_related("nights__beats")
             .order_by("unit__order")
         )
@@ -73,6 +78,12 @@ class Command(BaseCommand):
                     for source in beat.exercise_keys:
                         if not Exercise.objects.filter(source=source).exists():
                             errors.append(f"{lesson.slug} بیت {beat.stable_key}: تمرین {source} غایب است.")
+                        else:
+                            revision = (
+                                Exercise.objects.get(source=source).published_revision
+                            )
+                            if revision is not None and (revision.prompt or {}).get("media_ref"):
+                                refs.add(revision.prompt["media_ref"])
                     refs.update(beat.media_refs or [])
             media = list(MediaAsset.objects.filter(source_ref__in=refs)) if refs else []
             audio = [asset for asset in media if asset.kind == MediaAsset.Kind.AUDIO]
@@ -143,7 +154,7 @@ class Command(BaseCommand):
             out = Path(options["transcripts_out"])
             assets = MediaAsset.objects.filter(source_ref__in=pending_transcripts).order_by("source_ref")
             lines = [
-                "# Transcript worklist — Starten Wir A1",
+                f"# Transcript worklist — Starten Wir {profile.level}",
                 "",
                 "برای هر ترک: گوش بده، رونوشت آلمانی را با کتاب/رونوشت رسمی تطبیق بده و سپس در MediaAsset ثبت کن.",
                 "هیچ ترک را بدون گوش‌دادن «book» علامت نزن.",

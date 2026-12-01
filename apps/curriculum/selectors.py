@@ -34,6 +34,7 @@ from apps.mistakes import services as mistake_services
 from apps.reviews import services as review_services
 from apps.reviews.models import ReviewCard, ReviewDirection
 
+from .levels import get_profile, level_for_blueprint
 from .models import ContentStatus, Course, Lesson, LessonNight
 
 STARTEN_A1_COURSE = "starten-wir-a1"
@@ -102,7 +103,7 @@ def today_status(user):
     }
 
 
-def today_data(user):
+def today_data(user, level="A1"):
     active_session = (
         LearningSession.objects.filter(user=user, state__in=[SessionState.ACTIVE, SessionState.PAUSED])
         .select_related("lesson", "current_activity")
@@ -116,7 +117,7 @@ def today_data(user):
         .order_by("unit__order", "title_fa")
     )
     starten_lessons = list(
-        starten_a1_lessons()
+        course_lessons(level)
         .select_related("unit")
         .prefetch_related("nights")
         .order_by("unit__order")
@@ -236,7 +237,7 @@ def progress_data(user):
     }
 
 
-def weekly_report_data(user):
+def weekly_report_data(user, level="A1"):
     """Seven-day, ledger-backed report: no invented time or fake retention."""
     today = timezone.localdate()
     week_start = today - timedelta(days=6)
@@ -259,6 +260,7 @@ def weekly_report_data(user):
             state=SessionState.COMPLETED,
             night_number__isnull=False,
             completed_at__gte=week_start_dt,
+            lesson__unit__course__slug=get_profile(level).course_slug,
         )
         .select_related("lesson")
         .prefetch_related("lesson__nights")
@@ -273,7 +275,7 @@ def weekly_report_data(user):
     next_night = None
     lessons = (
         Lesson.objects.filter(
-            status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1"
+            status=ContentStatus.PUBLISHED, unit__course__slug=get_profile(level).course_slug
         )
         .prefetch_related("nights")
         .order_by("unit__order")
@@ -327,17 +329,22 @@ def weekly_report_data(user):
     }
 
 
+def course_lessons(level="A1"):
+    return Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug=get_profile(level).course_slug)
+
+
 def starten_a1_lessons():
-    return Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug=STARTEN_A1_COURSE)
+    return course_lessons("A1")
 
 
-def starten_exam_available(user, *, through_unit=None):
-    lessons = starten_a1_lessons()
+def starten_exam_available(user, *, through_unit=None, level="A1"):
+    profile = get_profile(level)
+    lessons = course_lessons(level)
     if through_unit is not None:
         lessons = lessons.filter(unit__order__lte=through_unit)
     scheduled = list(LessonNight.objects.filter(lesson__in=lessons).values_list("lesson_id", "number"))
     completed = completed_nights(user)
-    expected = 20 if through_unit == 4 else 60
+    expected = profile.nights_per_unit * 4 if through_unit == 4 else profile.nights_per_unit * profile.units
     if len(scheduled) >= expected and all(number in completed.get(lesson_id, ()) for lesson_id, number in scheduled):
         return True
     from apps.learning.a1_course import progress
@@ -360,10 +367,11 @@ def starten_archive_unlocks(user, lessons):
     }
 
 
-def starten_path_data(user):
-    """A1 path map: every Starten-Wir night with its real session state."""
+def starten_path_data(user, level="A1"):
+    """Path map: every Starten-Wir night with its real session state."""
+    profile = get_profile(level)
     lessons = list(
-        Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug="starten-wir-a1")
+        Lesson.objects.filter(status=ContentStatus.PUBLISHED, unit__course__slug=profile.course_slug)
         .select_related("unit")
         .prefetch_related("nights")
         .order_by("unit__order")
@@ -423,10 +431,10 @@ def starten_path_data(user):
         "completed_nights": completed_nights,
         "completion_percent": round(100 * completed_nights / total_nights) if total_nights else 0,
         "next_night": next_night,
-        "a1_complete": total_nights >= 60 and completed_nights == total_nights,
-        "first_four_complete": first_four_total >= 20 and first_four_completed == first_four_total,
+        "a1_complete": total_nights >= profile.nights_per_unit * profile.units and completed_nights == total_nights,
+        "first_four_complete": first_four_total >= profile.nights_per_unit * 4 and first_four_completed == first_four_total,
         "first_four_completed": first_four_completed,
-        "last_exam": _last_a1_exam(user),
+        "last_exam": _last_a1_exam(user, level),
         "due_count": review_services.due_cards(user).count(),
         "open_mistakes": mistake_services.active_errors(user).count(),
         "accuracy": accuracy(user),
@@ -434,7 +442,9 @@ def starten_path_data(user):
     }
 
 
-def _last_a1_exam(user):
+def _last_a1_exam(user, level="A1"):
+    from apps.learning.models import ExamRun
+
     rows = (
         SessionActivity.objects.filter(
             session__user=user,
@@ -451,6 +461,11 @@ def _last_a1_exam(user):
             continue
         summary = payload.get("summary") or {}
         assessment = summary.get("assessment") or {}
+        run_id = (summary.get("exam") or {}).get("run_id", "")
+        run = ExamRun.objects.filter(pk=run_id).first() if run_id else None
+        run_level = level_for_blueprint(run.blueprint_key) if run is not None else "A1"
+        if run_level != level:
+            continue
         tested = sum(entry.get("tested", 0) for entry in assessment.values())
         correct = sum(entry.get("correct_independent", 0) for entry in assessment.values())
         return {
@@ -458,12 +473,12 @@ def _last_a1_exam(user):
             "correct": correct,
             "percent": round(100 * correct / tested) if tested else None,
             "completed_at": activity.session.completed_at,
-            "run_id": (summary.get("exam") or {}).get("run_id", ""),
+            "run_id": run_id,
         }
     return None
 
 
-def monthly_report_data(user, *, days: int = 30):
+def monthly_report_data(user, *, days: int = 30, level="A1"):
     """Cumulative assessment report over end-of-night assessment items.
 
     Practice drills are intentionally excluded; only ASSESSMENT_ITEM results
@@ -479,6 +494,7 @@ def monthly_report_data(user, *, days: int = 30):
             kind=ActivityKind.ASSESSMENT_ITEM,
             result__isnull=False,
             completed_at__gte=start_dt,
+            session__lesson__unit__course__slug=get_profile(level).course_slug,
         )
         .values("exercise__skill", "result")
         .annotate(n=Count("id"))
@@ -530,7 +546,7 @@ def monthly_report_data(user, *, days: int = 30):
         recent_nights.append({"session": session, "lesson": session.lesson, "night": night})
 
     total_nights = LessonNight.objects.filter(
-        lesson__unit__course__slug="starten-wir-a1"
+        lesson__unit__course__slug=get_profile(level).course_slug
     ).count()
     completed_pairs = (
         LearningSession.objects.filter(
@@ -598,11 +614,11 @@ def lesson_detail_data(user, slug, *, lesson=None):
     vocab_items = []
     for item in lesson.vocabulary.filter(role="target").select_related("lexeme", "phrase").prefetch_related("lexeme__senses").order_by("order")[:5]:
         if item.phrase_id:
-            vocab_items.append({"kind": "phrase", "base_form": item.phrase.surface, "speak_text": item.phrase.surface, "article": "", "meaning_fa": item.phrase.meaning_fa})
+            vocab_items.append({"kind": "phrase", "base_form": item.phrase.surface, "speak_text": item.phrase.surface, "article": "", "meaning_fa": item.phrase.meaning_fa, "meaning_en": item.phrase.meaning_en})
         else:
             sense = _first_sense(item.lexeme)
             spoken = f"{item.lexeme.article} {item.lexeme.base_form}" if item.lexeme.article else item.lexeme.base_form
-            vocab_items.append({"kind": "lexeme", "base_form": item.lexeme.base_form, "speak_text": spoken, "article": item.lexeme.article or "", "meaning_fa": sense.meaning_fa if sense else ""})
+            vocab_items.append({"kind": "lexeme", "base_form": item.lexeme.base_form, "speak_text": spoken, "article": item.lexeme.article or "", "meaning_fa": sense.meaning_fa if sense else "", "meaning_en": sense.meaning_en if sense else ""})
     exercises = list(lesson.exercises.select_related("exercise"))
     learn = [link for link in exercises if link.stage == "learn"]
     assessment = [link for link in exercises if link.stage == "assessment"]

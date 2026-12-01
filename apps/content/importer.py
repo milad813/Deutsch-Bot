@@ -30,6 +30,8 @@ CSV_COLUMNS = [
     "example_fa",
     "collocation_de",
     "collocation_fa",
+    "example_en",
+    "collocation_en",
 ]
 
 REQUIRED_COLUMNS = {"lesson_number", "lesson_title", "german", "word_type", "persian"}
@@ -64,6 +66,20 @@ CHAPTER_TITLES_FA_BY_LEVEL: dict[str, dict[int, str]] = {
         10: "این‌طوری خوش می‌گذرد!",
         11: "جهان در حال تغییر",
         12: "بریم تعطیلات!",
+    },
+    "B1": {
+        1: "زبان‌های خارجی",
+        2: "زوج‌ها، سریال‌ها و بیشتر",
+        3: "زیبا به شکلی دیگر",
+        4: "هوا، ورزش و هیجان",
+        5: "زندگی و کار",
+        6: "شهری و سبز",
+        7: "قوی در زندگی",
+        8: "فرصت‌ها و خطرها",
+        9: "من دیگر رفتم!",
+        10: "ارتباطات و رسانه",
+        11: "همراه بودن",
+        12: "بهترین دوستان",
     },
 }
 
@@ -137,7 +153,7 @@ def parse_csv(text: str) -> ParseResult:
                 )
                 continue
             too_long = [
-                key for key in ("german", "persian", "english", "plural", "collocation_de")
+                key for key in ("german", "persian", "english", "plural", "collocation_de", "collocation_en")
                 if len(row.get(key, "")) > MAX_FIELD
             ]
             if too_long:
@@ -224,8 +240,10 @@ def apply_merge(book: VocabularyBook, rows: list[dict], *, link_lessons: bool = 
             meaning_en=row.get("english", ""),
             example_de=row.get("example_de", ""),
             example_fa=row.get("example_fa", ""),
+            example_en=row.get("example_en", ""),
             collocation_de=row.get("collocation_de", ""),
             collocation_fa=row.get("collocation_fa", ""),
+            collocation_en=row.get("collocation_en", ""),
             link_lesson=link_lessons,
         )
         created += int(is_new)

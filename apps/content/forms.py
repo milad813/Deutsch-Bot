@@ -50,6 +50,10 @@ class VocabularyEntryForm(forms.Form):
     example_fa = forms.CharField(
         required=False, label="ترجمهٔ مثال", widget=forms.Textarea(attrs={"class": "field-input", "rows": 2})
     )
+    example_en = forms.CharField(
+        required=False, label="ترجمهٔ انگلیسی مثال",
+        widget=forms.Textarea(attrs={"class": "field-input", "rows": 2, "dir": "ltr", "lang": "en"}),
+    )
     collocation_de = forms.CharField(
         max_length=200, required=False, label="ترکیب آلمانی",
         widget=forms.TextInput(attrs={"class": "field-input", "dir": "ltr", "lang": "de"}),
@@ -57,6 +61,10 @@ class VocabularyEntryForm(forms.Form):
     collocation_fa = forms.CharField(
         max_length=200, required=False, label="ترجمهٔ ترکیب",
         widget=forms.TextInput(attrs={"class": "field-input"}),
+    )
+    collocation_en = forms.CharField(
+        max_length=200, required=False, label="ترجمهٔ انگلیسی ترکیب",
+        widget=forms.TextInput(attrs={"class": "field-input", "dir": "ltr", "lang": "en"}),
     )
     link_lesson = forms.BooleanField(
         required=False, initial=True, label="افزودن به مرور درسِ همین فصل",
@@ -79,8 +87,10 @@ class VocabularyEntryForm(forms.Form):
             self.fields["meaning_en"].initial = entry.meaning_en
             self.fields["example_de"].initial = entry.example_de
             self.fields["example_fa"].initial = entry.example_fa
+            self.fields["example_en"].initial = entry.example_en
             self.fields["collocation_de"].initial = entry.collocation_de
             self.fields["collocation_fa"].initial = entry.collocation_fa
+            self.fields["collocation_en"].initial = entry.collocation_en
 
     def clean(self):
         cleaned = super().clean()

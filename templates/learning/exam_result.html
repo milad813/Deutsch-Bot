@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}کارنامهٔ مینی‌ماک A1{% endblock %}
+{% block title %}کارنامهٔ مینی‌ماک {{ course_level|default:"A1" }}{% endblock %}
 {% block content %}
 {% include "learning/_exam_result_body.html" %}
 {% endblock %}

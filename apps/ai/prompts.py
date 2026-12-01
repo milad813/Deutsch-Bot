@@ -19,13 +19,19 @@ SYSTEM = (
 )
 
 
+def _system(context=None, level="A1") -> str:
+    if isinstance(context, dict):
+        level = context.get("level") or "A1"
+    return SYSTEM.replace("A1", level)
+
+
 def _context(value) -> str:
     return "<<<CONTEXT>>>\n" + json.dumps(value, ensure_ascii=False, default=str) + "\n<<<END CONTEXT>>>"
 
 
 def explain_messages(context: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -42,7 +48,7 @@ def explain_messages(context: dict) -> list[dict]:
 
 def writing_messages(context: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -59,7 +65,7 @@ def writing_messages(context: dict) -> list[dict]:
 
 def ask_messages(context: dict, question: str) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -76,7 +82,7 @@ def ask_messages(context: dict, question: str) -> list[dict]:
 
 def night_summary_messages(context: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -92,7 +98,7 @@ def night_summary_messages(context: dict) -> list[dict]:
 
 def weekly_summary_messages(context: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -108,7 +114,7 @@ def weekly_summary_messages(context: dict) -> list[dict]:
 
 def error_summary_messages(context: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system(context)},
         {
             "role": "user",
             "content": (
@@ -124,7 +130,7 @@ def error_summary_messages(context: dict) -> list[dict]:
 
 def drill_messages(words: list[dict]) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system()},
         {
             "role": "user",
             "content": (
@@ -140,7 +146,7 @@ def drill_messages(words: list[dict]) -> list[dict]:
 
 def roleplay_start_messages(scene: dict) -> list[dict]:
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system()},
         {
             "role": "user",
             "content": (
@@ -156,7 +162,7 @@ def roleplay_start_messages(scene: dict) -> list[dict]:
 def roleplay_reply_messages(scene: dict, transcript: list[dict], message: str) -> list[dict]:
     lines = "\n".join(f"{item['role']}: {item['text']}" for item in transcript)
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system()},
         {
             "role": "user",
             "content": (
@@ -176,7 +182,7 @@ def roleplay_reply_messages(scene: dict, transcript: list[dict], message: str) -
 def roleplay_finish_messages(scene: dict, transcript: list[dict]) -> list[dict]:
     lines = "\n".join(f"{item['role']}: {item['text']}" for item in transcript)
     return [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": _system()},
         {
             "role": "user",
             "content": (

@@ -7,7 +7,7 @@
   </header>
   <section class="card">
     <form method="get" action="{% url 'curriculum:a1_word_list' lesson.slug %}" class="a1-search" role="search" data-ajax-search>
-      <label for="a1-word-search">جست‌وجوی فارسی یا آلمانی</label>
+      <label for="a1-word-search">جست‌وجوی فارسی، آلمانی یا انگلیسی</label>
       <input type="search" class="field-input" id="a1-word-search" name="q" value="{{ query }}" maxlength="150" dir="auto">
       <button class="btn btn-secondary" type="submit">جست‌وجو</button>
     </form>
@@ -16,14 +16,17 @@
     {% for word in entries %}
       <li>
         <details class="a1-word-list-row">
-          <summary><bdi lang="de" dir="ltr">{{ word.spoken_german }}</bdi><span>{{ word.meaning_fa }}</span></summary>
+          <summary><bdi lang="de" dir="ltr">{{ word.spoken_german }}</bdi><span>{{ word.meaning_fa }}</span>{% if word.meaning_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ word.meaning_en }}</span>{% endif %}</summary>
           <div>
             {% include "partials/speak_button.html" with text=word.spoken_german %}
             <p>{{ word.word_type_fa }}{% if word.plural %} · جمع <bdi lang="de">{{ word.plural }}</bdi>{% endif %}</p>
             {% if word.verb_forms %}<p><bdi lang="de">{{ word.verb_forms }}</bdi></p>{% endif %}
             <p lang="de" dir="ltr">{{ word.example_de }}</p>
             <p>{{ word.example_fa }}</p>
-            {% if word.collocation_de %}<p><bdi lang="de">{{ word.collocation_de }}</bdi> · {{ word.collocation_fa }}</p>{% endif %}
+            {% if word.example_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ word.example_en }}</p>{% endif %}
+            {% if word.collocation_de %}<p><bdi lang="de">{{ word.collocation_de }}</bdi> · {{ word.collocation_fa }}
+              {% if word.collocation_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ word.collocation_en }}</span>{% endif %}
+            </p>{% endif %}
           </div>
         </details>
       </li>
