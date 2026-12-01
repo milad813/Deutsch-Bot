@@ -13,9 +13,9 @@ def main() -> None:
         bank = (
             VocabularyEntry.objects.filter(
                 chapter__lesson_id=link.lesson_id, lexeme_id=link.lexeme_id, is_active=True
-            ).first()
-            or VocabularyEntry.objects.filter(lexeme_id=link.lexeme_id, is_active=True).first()
-            or VocabularyEntry.objects.filter(german=link.lexeme.base_form, is_active=True).first()
+            ).exclude(meaning_en="").first()
+            or VocabularyEntry.objects.filter(lexeme_id=link.lexeme_id, is_active=True).exclude(meaning_en="").first()
+            or VocabularyEntry.objects.filter(german=link.lexeme.base_form, is_active=True).exclude(meaning_en="").first()
         )
         if bank is None or not bank.meaning_en:
             continue
