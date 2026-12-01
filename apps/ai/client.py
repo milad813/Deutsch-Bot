@@ -10,10 +10,20 @@ import time
 from urllib import error, request
 from urllib.parse import urlsplit
 
+from apps import netguard
+
 from . import crypto
 from .exceptions import AIError
 
 MAX_RESPONSE_BYTES = 64 * 1024
+
+
+class _NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = request.build_opener(_NoRedirect())
 
 
 def chat_url(base_url: str) -> str:
@@ -24,6 +34,9 @@ def chat_url(base_url: str) -> str:
 
 
 def _post_json(url: str, api_key: str, payload: dict, timeout: int) -> tuple[dict, int]:
+    host = urlsplit(url).hostname or ""
+    if not netguard.host_resolves_public(host):
+        raise AIError("ai_upstream_error", "آدرس سرویس هوش مصنوعی معتبر نیست.", status=502)
     body = json.dumps(payload).encode("utf-8")
     req = request.Request(
         url,
@@ -37,7 +50,7 @@ def _post_json(url: str, api_key: str, payload: dict, timeout: int) -> tuple[dic
         },
     )
     started = time.monotonic()
-    with request.urlopen(req, timeout=timeout) as response:
+    with _opener.open(req, timeout=timeout) as response:
         raw = response.read(MAX_RESPONSE_BYTES + 1)
     latency_ms = int((time.monotonic() - started) * 1000)
     if len(raw) > MAX_RESPONSE_BYTES:

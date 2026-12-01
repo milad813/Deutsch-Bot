@@ -105,6 +105,18 @@ def test_non_audio_upload_is_rejected(client, user, speaking_tasks, settings, tm
     assert not MediaAsset.objects.exists()
 
 
+def test_disallowed_extension_is_rejected_even_with_audio_mime(client, user, speaking_tasks, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    task = speaking_tasks.first()
+    client.force_login(user)
+    response = client.post(
+        reverse("speaking:submit", args=[task.slug]),
+        {"audio": _audio(name="x.html", content_type="audio/webm"), "duration_ms": "5000", "consent": "1"},
+    )
+    assert response.status_code == 400
+    assert not MediaAsset.objects.exists()
+
+
 def test_typed_fallback_creates_attempt_without_audio(client, user, speaking_tasks):
     task = speaking_tasks.first()
     client.force_login(user)
@@ -169,6 +181,7 @@ def test_audio_stream_is_owner_only(client, user, second_user, speaking_tasks, s
     owner_response = client.get(reverse("speaking:audio", args=[attempt.id]))
     assert owner_response.status_code == 200
     assert owner_response["Cache-Control"] == "private, no-store"
+    assert owner_response["X-Content-Type-Options"] == "nosniff"
 
     client.force_login(second_user)
     assert client.get(reverse("speaking:audio", args=[attempt.id])).status_code == 404

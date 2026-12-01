@@ -327,3 +327,30 @@ def test_ai_pages_render_and_admin_settings_are_gated(client, user, admin, lesso
     assert client.get(reverse("ai_settings")).status_code == 200
     assert client.get(reverse("settings")).status_code == 200
 
+
+def test_connection_form_rejects_insecure_base_urls(admin):
+    from apps.ai.forms import AIConfigurationForm
+
+    for value in ("http://api.example.com/v1", "https://10.0.0.5/v1", "https://localhost/v1"):
+        form = AIConfigurationForm({"base_url": value})
+        assert not form.is_valid()
+        assert "base_url" in form.errors
+
+    assert not AIConfigurationForm({"base_url": "https://api.example.com/v1"}).errors.get("base_url")
+
+
+def test_client_blocks_forbidden_hosts_before_connecting(configured, monkeypatch):
+    from apps import netguard
+    from apps.ai import client as ai_client
+
+    monkeypatch.setattr(netguard, "host_resolves_public", lambda host: False)
+    with pytest.raises(AIError) as exc:
+        ai_client.chat(configured, [{"role": "user", "content": "hi"}])
+    assert exc.value.code == "ai_upstream_error"
+
+
+def test_client_does_not_follow_redirects():
+    from apps.ai.client import _NoRedirect
+
+    assert _NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://evil.example/") is None
+

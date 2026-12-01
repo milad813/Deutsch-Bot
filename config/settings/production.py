@@ -32,8 +32,18 @@ SECURE_REDIRECT_EXEMPT = [r"^healthz/?$"]
 SESSION_COOKIE_SECURE = _use_https
 CSRF_COOKIE_SECURE = _use_https
 
-SECURE_HSTS_SECONDS = env_int("DJANGO_HSTS_SECONDS", 0)  # enable deliberately after HTTPS is verified
+SECURE_HSTS_SECONDS = env_int("DJANGO_HSTS_SECONDS", 300)  # raise after HTTPS is verified
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if _use_https else None
+
+_cache_url = env_str("DJANGO_CACHE_URL")
+if _cache_url:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": _cache_url,
+            "KEY_PREFIX": "deutsch",
+        }
+    }
 
 EMAIL_BACKEND = env_str("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 

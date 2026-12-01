@@ -1,5 +1,6 @@
 """Speaking practice views: consent-gated upload, typed fallback, delete."""
 import hashlib
+from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,6 +16,14 @@ from .models import SpeakingAttempt, SpeakingTask
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_DURATION_MS = 90_000
+AUDIO_CONTENT_TYPES = {
+    ".webm": "audio/webm",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".wav": "audio/wav",
+}
 
 
 def _task(slug):
@@ -76,6 +85,9 @@ def submit(request, slug):
         return HttpResponseBadRequest("برای ارسال صدا باید رضایت ذخیرهٔ صدا را بدهی.")
     if audio.size > MAX_AUDIO_BYTES:
         return HttpResponseBadRequest("حجم صدا بیش از ۱۰ مگابایت است.")
+    suffix = Path(audio.name or "").suffix.lower()
+    if suffix not in AUDIO_CONTENT_TYPES:
+        return HttpResponseBadRequest("فرمت فایل صدا پشتیبانی نمی‌شود.")
     if not (audio.content_type or "").startswith("audio/"):
         return HttpResponseBadRequest("فایل ارسالی صدا نیست.")
     try:
@@ -123,16 +135,14 @@ def audio(request, attempt_id):
     )
     if attempt is None or attempt.asset is None or not attempt.asset.file:
         raise Http404
-    name = attempt.asset.file.name.lower()
-    if name.endswith((".m4a", ".mp4")):
-        content_type = "audio/mp4"
-    elif name.endswith(".ogg"):
-        content_type = "audio/ogg"
-    else:
-        content_type = "audio/webm"
+    suffix = Path(attempt.asset.file.name.lower()).suffix
+    content_type = AUDIO_CONTENT_TYPES.get(suffix)
+    if content_type is None:
+        raise Http404
     response = FileResponse(attempt.asset.file.open("rb"), content_type=content_type)
     response["Cache-Control"] = "private, no-store"
     response["Content-Disposition"] = 'inline; filename="speaking-recording"'
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 

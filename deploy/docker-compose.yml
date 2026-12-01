@@ -40,8 +40,15 @@ services:
       # TLS روی gateway/edge پایان می‌یابد؛ SECURE_PROXY_SSL_HEADER در
       # production settings از X-Forwarded-Proto استفاده می‌کند.
       DJANGO_USE_HTTPS: "1"
-      DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-0}
+      DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-300}
       AI_CREDENTIALS_KEY: ${AI_CREDENTIALS_KEY:-}
+      # Reverse proxies allowed to supply X-Forwarded-For. Defaults to the
+      # Docker bridge ranges: the web port is never published, so only
+      # in-network proxies (gateway/edge Caddy) reach gunicorn.
+      DJANGO_TRUSTED_PROXIES: ${DJANGO_TRUSTED_PROXIES:-172.16.0.0/12}
+      GUNICORN_FORWARDED_ALLOW_IPS: ${GUNICORN_FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      # Optional Redis cache for cross-worker throttle counters.
+      DJANGO_CACHE_URL: ${DJANGO_CACHE_URL:-}
     volumes:
       - static:/app/staticfiles
       - media:/app/media

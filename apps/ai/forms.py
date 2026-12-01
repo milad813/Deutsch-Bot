@@ -1,6 +1,9 @@
 from urllib.parse import urlsplit
 
 from django import forms
+from django.conf import settings
+
+from apps import netguard
 
 from . import crypto
 
@@ -59,12 +62,16 @@ class AIConfigurationForm(forms.Form):
         if not value:
             return ""
         parts = urlsplit(value)
-        if parts.scheme not in {"http", "https"} or not parts.netloc:
-            raise forms.ValidationError("آدرس باید با http یا https شروع شود و میزبان داشته باشد.")
+        schemes = {"http", "https"} if settings.DEBUG else {"https"}
+        if parts.scheme not in schemes or not parts.netloc:
+            raise forms.ValidationError("آدرس باید با https شروع شود و میزبان داشته باشد.")
         if parts.username or parts.password:
             raise forms.ValidationError("آدرس نباید نام کاربری یا گذرواژه داشته باشد.")
         if len(value) > 500:
             raise forms.ValidationError("آدرس بیش از حد بلند است.")
+        host = (parts.hostname or "").lower()
+        if not host or host == "localhost" or host.endswith(".local") or netguard.is_forbidden_ip(host):
+            raise forms.ValidationError("آدرس نمی‌تواند به میزبان داخلی اشاره کند.")
         return value
 
     def clean(self):

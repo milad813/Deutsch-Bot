@@ -5,7 +5,16 @@ from django.http import JsonResponse
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
+from apps.accounts.throttle import client_ip
 from apps.api.decorators import api_rate_limit
+
+
+def _request(remote, forwarded=None):
+    request = RequestFactory().get("/")
+    request.META["REMOTE_ADDR"] = remote
+    if forwarded is not None:
+        request.META["HTTP_X_FORWARDED_FOR"] = forwarded
+    return request
 
 
 @pytest.fixture(autouse=True)
@@ -55,3 +64,27 @@ def test_api_rate_limit_rejects_the_next_call():
     assert first.status_code == 200
     assert second.status_code == 429
     assert calls == [1]
+
+
+def test_client_ip_ignores_forwarded_header_from_untrusted_peer():
+    request = _request("203.0.113.9", "198.51.100.7")
+    with override_settings(TRUSTED_PROXY_IPS=[]):
+        assert client_ip(request) == "203.0.113.9"
+
+
+def test_client_ip_trusts_forwarded_chain_from_private_proxy():
+    request = _request("172.18.0.5", "198.51.100.7, 172.18.0.5")
+    with override_settings(TRUSTED_PROXY_IPS=["172.16.0.0/12"]):
+        assert client_ip(request) == "198.51.100.7"
+
+
+def test_client_ip_skips_spoofed_left_entries():
+    request = _request("172.18.0.5", "10.9.9.9, 198.51.100.7, 172.18.0.5")
+    with override_settings(TRUSTED_PROXY_IPS=["172.16.0.0/12"]):
+        assert client_ip(request) == "198.51.100.7"
+
+
+def test_client_ip_falls_back_to_peer_without_forwarded():
+    request = _request("172.18.0.5")
+    with override_settings(TRUSTED_PROXY_IPS=["172.16.0.0/12"]):
+        assert client_ip(request) == "172.18.0.5"

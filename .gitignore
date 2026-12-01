@@ -84,6 +84,13 @@ media/
 content_packs/
 data/startenA2Final.csv
 
+# Deployment backups and local secret material
+deploy/backups/
+*.sqlite3
+*.dump
+*.pem
+*.key
+
 # Local agent/editor artifacts
 .superpowers/
 .zcode/

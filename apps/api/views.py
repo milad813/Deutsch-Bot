@@ -1,8 +1,11 @@
-from django.conf import settings
+from urllib.parse import urlsplit
+
+from django.conf import settings as django_settings
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_protect
 
+from apps import netguard
 from apps.accounts import reminders as reminder_services
 from apps.accounts.forms import SettingsForm
 from apps.accounts.models import PushSubscription
@@ -53,7 +56,7 @@ def _settings_data(user):
         "reminder_enabled": user.reminder_enabled,
         "reminder_time": user.reminder_time.strftime("%H:%M") if user.reminder_time else "",
         "reminder_consent": reminder_services.has_reminder_consent(user),
-        "push_public_key": settings.VAPID_PUBLIC_KEY if reminder_services.push_configured() else "",
+        "push_public_key": django_settings.VAPID_PUBLIC_KEY if reminder_services.push_configured() else "",
     }
 
 
@@ -75,8 +78,21 @@ def reminder_subscribe(request):
     keys = payload.get("keys") if isinstance(payload.get("keys"), dict) else {}
     p256dh = str(keys.get("p256dh") or "")
     auth = str(keys.get("auth") or "")
-    if not endpoint.startswith("https://") or not p256dh or not auth:
+    try:
+        endpoint_host = urlsplit(endpoint).hostname or ""
+    except ValueError:
+        endpoint_host = ""
+    if (
+        not endpoint.startswith("https://")
+        or not p256dh
+        or not auth
+        or not netguard.host_in_allowlist(endpoint_host, django_settings.PUSH_ENDPOINT_HOSTS)
+        or not netguard.host_resolves_public(endpoint_host)
+    ):
         return error_response("invalid", "اشتراک اعلان معتبر نیست.", status=422)
+    existing = PushSubscription.objects.filter(endpoint=endpoint).first()
+    if existing is not None and existing.user_id != request.user.id:
+        return error_response("invalid", "این اشتراک اعلان قبلاً ثبت شده است.", status=422)
     PushSubscription.objects.update_or_create(
         endpoint=endpoint,
         defaults={

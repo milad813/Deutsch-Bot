@@ -26,7 +26,7 @@ from apps.api.partials import partial_json, wants_partial
 from . import reminders as reminder_services
 from . import throttle
 from .export import build_export
-from .forms import LoginForm, SettingsForm
+from .forms import LoginForm, PasswordResetRequestForm, SettingsForm
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +136,27 @@ class PasswordChangeView(auth_views.PasswordChangeView):
 
 class PasswordChangeDoneView(auth_views.PasswordChangeDoneView):
     template_name = "accounts/password_done.html"
+
+
+class PasswordResetRequestView(auth_views.PasswordResetView):
+    """Anonymous reset requests are throttled per client IP and per email."""
+
+    def post(self, request, *args, **kwargs):
+        policy = settings.PASSWORD_RESET_THROTTLE
+        email = (request.POST.get("email") or "").strip().lower()[:254]
+        keys = [throttle.identifier_for(request)]
+        if email:
+            keys.append(f"email:{email}")
+        if any(throttle.too_many("pwreset", key, **policy) for key in keys):
+            return render(
+                request,
+                self.template_name,
+                self.get_context_data(form=PasswordResetRequestForm(request.POST)),
+                status=429,
+            )
+        for key in keys:
+            throttle.record("pwreset", key, window=policy["window"])
+        return super().post(request, *args, **kwargs)
 
 
 @login_required

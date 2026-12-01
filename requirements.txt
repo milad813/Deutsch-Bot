@@ -32,4 +32,4 @@ tzlocal==5.4.5
 vine==5.1.0
 wcwidth==0.9.4
 fsrs==6.3.2
-pywebpush>=2.0.0
+pywebpush>=2.0.0,<3

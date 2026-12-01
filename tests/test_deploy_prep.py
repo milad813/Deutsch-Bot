@@ -163,3 +163,33 @@ def test_deploy_readme_documents_safe_update_and_rollback():
     assert "rollback" in readme
     assert "cd ~/deutsch/repo/deploy\nMEDIA_BACKUP=" in readme
     assert '-v "$PWD/backups:/backup:ro"' in readme
+
+
+def test_entrypoint_passes_gunicorn_forwarded_allow_ips():
+    entrypoint = (WEBAPP / "deploy" / "entrypoint.sh").read_text(encoding="utf-8")
+    assert '--forwarded-allow-ips "${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}"' in entrypoint
+
+
+def test_compose_sets_hsts_and_trusted_proxy_defaults():
+    compose = (WEBAPP / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-300}" in compose
+    assert "DJANGO_TRUSTED_PROXIES:" in compose
+    assert "GUNICORN_FORWARDED_ALLOW_IPS:" in compose
+
+
+def test_production_hsts_default_is_enabled():
+    production = (WEBAPP / "config" / "settings" / "production.py").read_text(encoding="utf-8")
+    assert 'env_int("DJANGO_HSTS_SECONDS", 300)' in production
+
+
+def test_gitignore_covers_backups_and_secret_material():
+    patterns = {
+        line.strip()
+        for line in (WEBAPP / ".gitignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+    assert "deploy/backups/" in patterns
+    assert "*.sqlite3" in patterns
+    assert "*.dump" in patterns
+    assert "*.pem" in patterns
+    assert "*.key" in patterns

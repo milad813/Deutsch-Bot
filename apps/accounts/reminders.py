@@ -1,12 +1,14 @@
 """Daily reminder: consent, due-window, push delivery (no Celery, run by cron)."""
 import json
 from datetime import timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps import netguard
 from apps.accounts.models import ConsentRecord, PushSubscription
 from apps.curriculum.levels import LEVELS, get_profile
 from apps.learning.metrics import streak_active_today
@@ -96,6 +98,15 @@ def push_configured() -> bool:
 
 def send_push(subscription: PushSubscription, payload: dict) -> None:
     """Raises on failure; 404/410 from the push service means the endpoint is gone."""
+    try:
+        endpoint_host = urlsplit(subscription.endpoint).hostname or ""
+    except ValueError:
+        endpoint_host = ""
+    if not netguard.host_in_allowlist(
+        endpoint_host, settings.PUSH_ENDPOINT_HOSTS
+    ) or not netguard.host_resolves_public(endpoint_host):
+        raise ValueError("push endpoint failed outbound validation")
+
     from pywebpush import webpush  # optional dependency, imported lazily
 
     webpush(

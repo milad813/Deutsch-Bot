@@ -214,6 +214,7 @@ MISTAKE_RESOLUTION_POLICY = {
 LOGIN_THROTTLE = {"limit": 8, "window": 300}
 API_ATTEMPT_THROTTLE = {"limit": 120, "window": 60}
 AI_REQUEST_THROTTLE = {"limit": 6, "window": 60}
+PASSWORD_RESET_THROTTLE = {"limit": 5, "window": 900}
 
 # Encrypts the shared OpenAI-compatible API key. Leave empty to derive from
 # DJANGO_SECRET_KEY; set an explicit Fernet key in production.
@@ -223,6 +224,22 @@ AI_CREDENTIALS_KEY = env_str("AI_CREDENTIALS_KEY", "")
 VAPID_PUBLIC_KEY = env_str("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = env_str("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = env_str("VAPID_SUBJECT", "mailto:admin@localhost")
+
+# Subscription endpoints must belong to a known push service and resolve
+# publicly; anything else is rejected before the server POSTs to it.
+PUSH_ENDPOINT_HOSTS = env_list(
+    "PUSH_ENDPOINT_HOSTS",
+    [
+        "fcm.googleapis.com",
+        ".push.services.mozilla.com",
+        ".notify.windows.com",
+        ".push.apple.com",
+    ],
+)
+
+# Proxy hops allowed to supply X-Forwarded-For (CIDRs). Fail-closed: empty
+# list means the header is never trusted.
+TRUSTED_PROXY_IPS = env_list("DJANGO_TRUSTED_PROXIES", [])
 
 # Pagination for the vocabulary bank and long lists.
 VOCAB_PAGE_SIZE = 100

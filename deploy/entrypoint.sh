@@ -11,4 +11,5 @@ exec gunicorn config.wsgi:application \
     --workers 2 \
     --threads 4 \
     --timeout 60 \
+    --forwarded-allow-ips "${GUNICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}" \
     --access-logfile -
