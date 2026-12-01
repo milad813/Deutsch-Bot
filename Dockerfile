@@ -1,7 +1,7 @@
 # Production image for the Deutsch webapp (spec 26 phase C).
 # Static files are collected at container start into the shared `static`
 # volume; the gateway Caddyfile serves /static/* from that read-only volume.
-FROM python:3.13-slim
+FROM public.ecr.aws/docker/library/python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
