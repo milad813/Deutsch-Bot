@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from django.db import transaction
 
-from apps.content.models import Example, LessonVocabulary, VocabularyEntry
+from apps.content.models import Example, LessonVocabulary, Phrase, VocabularyEntry
 
 @transaction.atomic
 def main() -> None:
@@ -15,6 +15,7 @@ def main() -> None:
                 chapter__lesson_id=link.lesson_id, lexeme_id=link.lexeme_id, is_active=True
             ).first()
             or VocabularyEntry.objects.filter(lexeme_id=link.lexeme_id, is_active=True).first()
+            or VocabularyEntry.objects.filter(german=link.lexeme.base_form, is_active=True).first()
         )
         if bank is None or not bank.meaning_en:
             continue
@@ -37,7 +38,19 @@ def main() -> None:
                     example.text_en = bank.example_en
                     example.save(update_fields=["text_de", "text_fa", "text_en"])
                     examples += 1
-    print(f"synced senses={senses} examples={examples}")
+    phrases = 0
+    for link in LessonVocabulary.objects.filter(phrase__isnull=False).select_related("phrase"):
+        if link.phrase.meaning_en:
+            continue
+        bank = (
+            VocabularyEntry.objects.filter(phrase=link.phrase, is_active=True).first()
+            or VocabularyEntry.objects.filter(german=link.phrase.surface, is_active=True).first()
+        )
+        if bank is not None and bank.meaning_en:
+            link.phrase.meaning_en = bank.meaning_en
+            link.phrase.save(update_fields=["meaning_en"])
+            phrases += 1
+    print(f"synced senses={senses} examples={examples} phrases={phrases}")
 
 
 if __name__ == "__main__":
