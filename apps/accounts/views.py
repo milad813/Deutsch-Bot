@@ -19,7 +19,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.api.partials import partial_json, wants_partial
 
@@ -27,6 +27,7 @@ from . import reminders as reminder_services
 from . import throttle
 from .export import build_export
 from .forms import LoginForm, PasswordResetRequestForm, SettingsForm
+from .levels import normalize_level
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,21 @@ def logout_view(request):
     if request.method == "POST":
         auth_logout(request)
         return redirect("curriculum:home")
+    return redirect("curriculum:today")
+
+
+@login_required
+@require_POST
+def switch_level(request):
+    level = normalize_level(request.POST.get("level"))
+    if level:
+        request.user.preferred_level = level
+        request.user.save(update_fields=["preferred_level", "updated_at"])
+    next_url = request.POST.get("next", "")
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
     return redirect("curriculum:today")
 
 

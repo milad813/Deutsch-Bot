@@ -1,0 +1,9 @@
+{% if level_choices %}
+<form method="post" action="{% url 'accounts:switch_level' %}" class="level-switcher" role="group" aria-label="انتخاب سطح">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% for choice in level_choices %}
+    <button type="submit" name="level" value="{{ choice.level }}" class="level-switch{% if choice.level == nav_level %} is-active{% endif %}"{% if choice.level == nav_level %} aria-current="true"{% endif %} title="{{ choice.label_fa }}">{{ choice.level }}</button>
+  {% endfor %}
+</form>
+{% endif %}

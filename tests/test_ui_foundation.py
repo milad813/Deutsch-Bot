@@ -33,8 +33,8 @@ def test_icon_sprite_has_required_symbols():
 
 def test_css_has_accessible_tokens_and_motion_guards():
     css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
-    assert "--text-faint: #8b91a6" in css
-    assert "--btn-primary-bg: #4338ca" in css
+    assert "--text-faint: #7e8798" in css
+    assert "--btn-primary-bg: #5a46e8" in css
     assert "prefers-reduced-motion" in css
     assert "env(safe-area-inset-bottom)" in css
     assert "scroll-padding-top: 5rem" in css

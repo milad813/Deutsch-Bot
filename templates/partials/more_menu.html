@@ -1,0 +1,29 @@
+<a href="{% url 'curriculum:courses' %}" data-nav class="nav-link nav-secondary">
+  {% include "partials/icon.html" with name="route" size=20 %}<span>همهٔ دوره‌ها</span>
+</a>
+<a href="{% url 'content:vocabulary' %}" data-nav data-nav-key="vocabulary" class="nav-link nav-secondary"{% if nav_key == 'vocabulary' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="list" size=20 %}<span>واژه‌نامه</span>
+</a>
+<a href="{% url 'grammar:index' %}" data-nav data-nav-key="grammar" class="nav-link nav-secondary"{% if nav_key == 'grammar' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="book" size=20 %}<span>مرجع گرامر</span>
+</a>
+<a href="{% url 'mistakes:list' %}" data-nav data-nav-key="mistakes" class="nav-link nav-secondary"{% if nav_key == 'mistakes' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="alert" size=20 %}<span>دفترچهٔ اشتباهات</span>
+</a>
+<a href="{% url 'curriculum:weekly_report' %}" data-nav class="nav-link nav-secondary"{% if nav_key == 'progress' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="chart" size=20 %}<span>گزارش هفتگی</span>
+</a>
+<a href="{% url 'curriculum:monthly_report' %}" data-nav class="nav-link nav-secondary"{% if nav_key == 'progress' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="clock" size=20 %}<span>ارزیابی ۳۰ روزه</span>
+</a>
+<a href="{% url 'learning:goethe_sample' %}" data-nav data-nav-key="sample" class="nav-link nav-secondary"{% if nav_key == 'sample' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="target" size=20 %}<span>نمونه‌آزمون گوته</span>
+</a>
+<a href="{% url 'settings' %}" data-nav data-nav-key="settings" class="nav-link nav-secondary"{% if nav_key == 'settings' %} aria-current="page"{% endif %}>
+  {% include "partials/icon.html" with name="settings" size=20 %}<span>تنظیمات</span>
+</a>
+{% if user.can_edit_content %}
+<a href="{% url 'manage' %}" data-nav class="nav-link nav-secondary">
+  {% include "partials/icon.html" with name="lock" size=20 %}<span>مدیریت محتوا</span>
+</a>
+{% endif %}

@@ -25,6 +25,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=32, choices=Role.choices, default=Role.LEARNER)
     timezone = models.CharField(max_length=64, default="Asia/Tehran")
     ui_language = models.CharField(max_length=8, default="fa")
+    preferred_level = models.CharField(max_length=2, blank=True)
     daily_goal_minutes = models.PositiveIntegerField(default=15)
     daily_goal_new_words = models.PositiveIntegerField(default=5)
     tts_autoplay = models.BooleanField(default=False)

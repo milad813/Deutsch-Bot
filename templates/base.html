@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="دویچ‌بات؛ تمرین روزانهٔ آلمانی با مسیر یادگیری، مرور هوشمند و دفترچهٔ اشتباهات">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f7f8f4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111a18" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F6F7F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0F14" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="دویچ‌بات">
@@ -16,10 +16,7 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'icons/apple-touch-icon.png' %}">
   <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
-  <link rel="stylesheet" href="{% static 'css/app.min.css' %}">
-  <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
-  <link rel="stylesheet" href="{% static 'css/learning-v2.css' %}">
-  <link rel="stylesheet" href="{% static 'css/study-ui.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'css/app.min.css' %}?v=15">
   <script>
     (function () {
       var t;
@@ -45,8 +42,13 @@
         <span class="brand-dot" aria-hidden="true">D</span>
         <span class="brand-copy"><span class="brand-name">دویچ‌بات</span><span class="brand-sub">تمرین روزانهٔ آلمانی</span></span>
       </a>
+      <div class="sidebar-level">
+        {% include "partials/level_switcher.html" %}
+      </div>
       <nav class="sidebar-nav" aria-label="ناوبری اصلی">
         {% include "partials/nav_items.html" with variant="sidebar" %}
+        <p class="nav-group-label">بیشتر</p>
+        {% include "partials/more_menu.html" %}
       </nav>
       <div class="sidebar-footer">
         <details class="user-menu">
@@ -115,11 +117,22 @@
   {% if user.is_authenticated %}
     <nav class="bottom-nav" aria-label="ناوبری موبایل">
       {% include "partials/nav_items.html" with variant="bottom" %}
+      <details class="dock-more">
+        <summary class="bottom-link dock-more-toggle" aria-label="بیشتر">
+          {% include "partials/icon.html" with name="menu" size=20 %}<span>بیشتر</span>
+        </summary>
+        <div class="dock-sheet">
+          {% include "partials/level_switcher.html" %}
+          <div class="dock-sheet-links">
+            {% include "partials/more_menu.html" %}
+          </div>
+        </div>
+      </details>
     </nav>
   {% endif %}
 
   <script src="{% static 'js/speaking-recorder.js' %}" defer></script>
-  <script src="{% static 'js/app.js' %}?v=8" defer></script>
+  <script src="{% static 'js/app.js' %}?v=10" defer></script>
   <script src="{% static 'js/exam-timer.js' %}" defer></script>
   <script src="{% static 'js/install.js' %}" defer></script>
   <script src="{% static 'js/push.js' %}" defer></script>

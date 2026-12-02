@@ -8,9 +8,9 @@
   </header>
 
   <div class="level-filters" role="group" aria-label="سطح گرامر">
-    <a class="level-chip{% if course_level == 'A1' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='a1' %}">A1</a>
-    <a class="level-chip{% if course_level == 'A2' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='a2' %}">A2</a>
-    <a class="level-chip{% if course_level == 'B1' %} is-active{% endif %}" href="{% url 'grammar:level_index' level='b1' %}">B1</a>
+    {% for choice in level_choices %}
+      <a class="level-chip{% if choice.level == course_level %} is-active{% endif %}" href="{% url 'grammar:level_index' level=choice.level|lower %}">{{ choice.level }}</a>
+    {% endfor %}
   </div>
 
   <form class="card grammar-search" action="{% url 'grammar:index' %}" method="get" role="search" data-ajax-search>

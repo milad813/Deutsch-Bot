@@ -7,9 +7,7 @@
     </span>
   </div>
   {% if mobile %}
-    <a href="{% url 'mistakes:list' %}">{% include "partials/icon.html" with name="alert" size=18 %}دفترچهٔ اشتباهات</a>
-    <a href="{% url 'grammar:index' %}">{% include "partials/icon.html" with name="book" size=18 %}مرجع گرامر</a>
-    <a href="{% url 'learning:goethe_sample' %}">{% include "partials/icon.html" with name="target" size=18 %}نمونه‌آزمون گوته</a>
+    <a href="{% url 'curriculum:courses' %}">{% include "partials/icon.html" with name="book" size=18 %}همهٔ دوره‌ها</a>
   {% endif %}
   <a href="{% url 'settings' %}" data-nav>{% include "partials/icon.html" with name="settings" size=18 %}تنظیمات</a>
   <button type="button" data-open-install hidden>{% include "partials/icon.html" with name="download" size=18 %}نصب برنامه</button>

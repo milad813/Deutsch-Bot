@@ -149,3 +149,9 @@ def test_password_toggle_is_progressive_and_accessible():
     assert 'input.type = "password"' in source
     assert 'setAttribute("aria-pressed"' in source
     assert "initPasswordToggle(root)" in source
+
+
+def test_busy_state_keeps_submitter_button_value():
+    source = JS_PATH.read_text(encoding="utf-8")
+    assert "btn !== event.submitter" in source
+    assert "new FormData(form, event.submitter)" not in source

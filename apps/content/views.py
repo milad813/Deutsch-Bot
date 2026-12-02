@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from apps.api.partials import partial_json, wants_partial
 from apps.api.responses import ok_response
+from apps.accounts.levels import level_for_request
 from apps.curriculum.models import CEFRLevel
 from apps.reviews import services as review_services
 from apps.reviews.models import ReviewCard, ReviewCardState, ReviewTargetType
@@ -38,7 +39,9 @@ def _books():
 def _book(request):
     books = VocabularyBook.objects.order_by("level", "title")
     slug = (request.GET.get("book") or "").strip()
-    return books.filter(slug=slug).first() or books.first()
+    if slug:
+        return books.filter(slug=slug).first() or books.first()
+    return books.filter(level=level_for_request(request)).first() or books.first()
 
 
 def _manage_data(request, *, chapter_order, query, include_hidden, page_number):

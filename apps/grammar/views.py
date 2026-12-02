@@ -4,6 +4,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
 from apps.api.partials import partial_json, wants_partial
+from apps.accounts.levels import level_for_request
 from apps.curriculum.content.level_topics import lesson_titles_for, topics_for
 from apps.curriculum.levels import get_profile
 from apps.grammar.models import GrammarNote
@@ -22,7 +23,7 @@ def _lesson_number(raw, level="A1"):
 @login_required
 @require_GET
 def index(request, level=None):
-    level = (level or request.GET.get("level") or "A1").upper()
+    level = (level or request.GET.get("level") or level_for_request(request)).upper()
     try:
         profile = get_profile(level)
     except ValueError:

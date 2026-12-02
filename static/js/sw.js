@@ -1,13 +1,10 @@
 /* Cache only the public app shell. Study pages, answers and private media
    always go through normal, authenticated requests to the origin. */
-const CACHE = "deutsch-shell-v10";
+const CACHE = "deutsch-shell-v17";
 const OFFLINE = "/static/offline.html";
 const SHELL = [
-  "/static/css/redesign.css",
-  "/static/css/app.min.css",
-  "/static/css/learning-v2.css",
-  "/static/css/study-ui.css?v=8",
-  "/static/js/app.js?v=8",
+  "/static/css/app.min.css?v=15",
+  "/static/js/app.js?v=10",
   "/static/js/speaking-recorder.js",
   "/static/js/install.js",
   "/static/js/push.js",

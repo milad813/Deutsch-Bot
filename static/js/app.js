@@ -136,7 +136,7 @@
       form.setAttribute("data-busy", "1");
       form.setAttribute("aria-busy", "true");
       form.querySelectorAll("button[type='submit']").forEach(function (btn) {
-        btn.disabled = true;
+        if (btn !== event.submitter) btn.disabled = true;
       });
       // a form that never leaves (e.g. two-step confirm) resets itself
       window.setTimeout(function () {

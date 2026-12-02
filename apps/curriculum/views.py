@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 
 from apps.accounts import reminders as reminder_services
+from apps.accounts.levels import level_for_request
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -51,7 +52,7 @@ def home(request):
 @login_required
 def today(request):
     """Home of the day: real numbers only, no invented streaks (spec 16.1)."""
-    level = reminder_services.active_level(request.user)
+    level = level_for_request(request)
     profile = get_profile(level)
     lessons = list(course_lessons(level).select_related("unit").order_by("unit__order"))
     lesson_list = a1_course.progress(request.user, lessons) if lessons else []
@@ -139,12 +140,17 @@ def progress(request):
 
 
 @login_required
-def weekly_report(request, level="A1"):
+def weekly_report(request, level=None):
     """Deterministic 7-day report from the ledger; no invented time or scores."""
-    level = (level or "A1").upper()
+    level = (level or level_for_request(request)).upper()
+    try:
+        profile = get_profile(level)
+    except ValueError:
+        level = level_for_request(request)
+        profile = get_profile(level)
     context = weekly_report_data(request.user, level)
     context["course_level"] = level
-    context["course_label"] = get_profile(level).label_fa
+    context["course_label"] = profile.label_fa
     context["ai_available"] = ai_services.available()
     if wants_partial(request):
         return partial_json(
@@ -155,12 +161,17 @@ def weekly_report(request, level="A1"):
 
 
 @login_required
-def monthly_report(request, level="A1"):
+def monthly_report(request, level=None):
     """30-day cumulative assessment (assessment items only, practice excluded)."""
-    level = (level or "A1").upper()
+    level = (level or level_for_request(request)).upper()
+    try:
+        profile = get_profile(level)
+    except ValueError:
+        level = level_for_request(request)
+        profile = get_profile(level)
     context = monthly_report_data(request.user, level=level)
     context["course_level"] = level
-    context["course_label"] = get_profile(level).label_fa
+    context["course_label"] = profile.label_fa
     if wants_partial(request):
         return partial_json(
             request, template="curriculum/_monthly_report_body.html", context=context,

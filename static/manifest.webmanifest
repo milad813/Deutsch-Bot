@@ -1,15 +1,15 @@
 {
   "name": "دویچ‌بات — تمرین روزانهٔ آلمانی",
   "short_name": "دویچ‌بات",
-  "description": "آموزش روزانهٔ آلمانی A1 با توضیح فارسی، شنیداری و مرور واژه‌ها",
+  "description": "آموزش روزانهٔ آلمانی A1 تا B1 با توضیح فارسی، شنیداری و مرور واژه‌ها",
   "lang": "fa",
   "dir": "rtl",
   "id": "/today/",
   "start_url": "/today/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f8f4",
-  "theme_color": "#215f4b",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
   "icons": [
     {
       "src": "/static/icons/app-192.png",
@@ -32,7 +32,7 @@
   ],
   "shortcuts": [
     { "name": "امروز", "url": "/today/" },
-    { "name": "نقشهٔ A1", "url": "/courses/starten-a1/" },
+    { "name": "مسیر دوره", "url": "/courses/" },
     { "name": "صف مرور", "url": "/reviews/" }
   ]
 }
