@@ -34,11 +34,11 @@ cd /srv/atrin/edge && ATRIN_PUBLIC_HOST=demo.atrinfoolad.com docker compose up -
 
 ## به‌روزرسانی نسخه (فقط با تأیید صریح)
 
-اول سورس وب‌اپ را روی سرور همگام کن؛ فایل‌های محلی `.env`، `backups/`،
+اول سورس وب‌اپ را روی سرور همگام کن؛ فایل‌های محلی `.env`،
 `staticfiles/` و `media/` را با سورس جایگزین نکن:
 
 ```bash
-rsync -av --exclude '.env' --exclude 'backups/' --exclude 'staticfiles/' \
+rsync -av --exclude '.env' --exclude 'staticfiles/' \
   --exclude 'media/' --exclude '.venv/' --exclude 'node_modules/' \
   ./ "$DEPLOY_USER@$DEPLOY_HOST:~/deutsch/repo/"
 ```
@@ -50,37 +50,12 @@ cd ~/deutsch/repo
 DEPLOY_AUTHORIZED=1 sh deploy/update.sh
 ```
 
-اسکریپت قبل از build یک dump غیرخالی از PostgreSQL و یک archive معتبر و
-غیرخالی از volume رسانه در `deploy/backups/` می‌سازد. نام فایل‌ها با `mktemp`
-یکتا ساخته می‌شود تا اجرای هم‌زمان یا تکرار در یک ثانیه backup قبلی را بازنویسی
-نکند. اگر backup دیتابیس یا رسانه خالی، خراب یا ناموفق باشد، هیچ build/up انجام نمی‌شود. پس از up، سلامت
-سرور را بررسی کن:
+اسکریپت مستقیماً build و بازسازی سرویس را انجام می‌دهد. پس از up، سلامت سرور را بررسی کن:
 
 ```bash
 curl --fail https://deutsch.miladpaykar.ir/healthz/
 curl --fail https://deutsch.miladpaykar.ir/today/
 ```
-
-برای rollback، سورس یا image نسخهٔ قبل را بازیابی کن و دوباره
-`docker compose up -d` بزن. فقط اگر مهاجرت داده ناسازگار بوده، دیتابیس را از
-جدیدترین فایل `deploy/backups/deutsch-*.sql` بازیابی کن. برای بازیابی رسانه،
-پس از تأیید صریح و انتخاب backup، web را متوقف کن، archive را داخل volume
-`media` باز کن و دوباره سرویس را بالا بیاور:
-
-```bash
-cd ~/deutsch/repo/deploy
-MEDIA_BACKUP=media-YYYYMMDDTHHMMSS.tar.gz  # نام فایل انتخاب‌شده در deploy/backups
-docker compose stop web
-docker compose run --rm --no-deps --user root --entrypoint sh \
-  -v "$PWD/backups:/backup:ro" web \
-  -c 'tar -xzf "/backup/$1" -C /app/media' sh "$MEDIA_BACKUP"
-docker compose up -d web
-```
-
-بازیابی مستقیم، فایل‌های موجود را با محتوای snapshot جایگزین می‌کند؛ فایل‌هایی
-که بعد از snapshot ساخته شده‌اند باقی می‌مانند. برای بازگشت دقیق volume نیاز به
-جایگزینی کنترل‌شدهٔ volume و backup جداگانهٔ وضعیت فعلی است. اسکریپت rollback
-خودکار انجام نمی‌دهد و اجرای آن در این مرحله مجاز نیست.
 
 ## نصب روی گوشی
 
