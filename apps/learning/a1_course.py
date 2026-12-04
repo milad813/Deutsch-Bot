@@ -25,6 +25,7 @@ from apps.reviews import fsrs_adapter
 from apps.reviews.models import ReviewCard, ReviewDirection, ReviewTargetType, grammar_skill
 from apps.reviews.services import apply_result
 
+from . import sequencing
 from .a1_questions import grammar_questions, normalize, vocabulary_question, vocabulary_recap_questions, word_picture
 from .session_state import NotFoundError
 
@@ -267,13 +268,17 @@ def _word_row(entry, entries, variant, *, quiz=False):
 
 
 def _vocab_plan(entries, candidates):
-    for index, entry in enumerate(entries):
-        yield None, _word_card(entry, candidates)
-        if index >= 2:
-            word = entries[index - 2]
-            yield _word_row(word, candidates, (word.order - 1) % 3)
-    for word in entries[-2:]:
-        yield _word_row(word, candidates, (word.order - 1) % 3)
+    rng = sequencing.new_rng()
+    by_key = {entry.pk: entry for entry in entries}
+    practices = {entry.pk: [rng.randrange(3)] for entry in entries}
+    for kind, key, variant in sequencing.order_practice(
+        list(by_key), practices, rng=rng, min_gap=2, lead=3,
+    ):
+        entry = by_key[key]
+        if kind == "card":
+            yield None, _word_card(entry, candidates)
+        else:
+            yield _word_row(entry, candidates, variant)
 
 
 def _word_card(entry, candidates):
@@ -315,12 +320,21 @@ def _vocab_practice(entry, candidates, variant, *, origin=None, bank=None):
         payload.update(a1_origin=origin, a1_review=True)
     repair_variant = (3, 2, 4, 0, 5, 1)[variant]
     if bank is None:
-        question = vocabulary_question(entry, candidates, variant)
-        repair = vocabulary_question(entry, candidates, repair_variant)
-    else:
-        question, repair = bank[variant], bank[repair_variant]
-    if (question.title, question.source, question.options) == (repair.title, repair.source, repair.options):
+        bank = tuple(vocabulary_question(entry, candidates, index) for index in range(6))
+    question, repair = bank[variant], bank[repair_variant]
+
+    def same(left, right):
+        return (left.title, left.source, left.options) == (right.title, right.source, right.options)
+
+    if same(question, repair):
         repair = None
+    # Keep alternates so a deferred retry never repeats the revision that just
+    # closed the plan (the reported back-to-back duplicate).
+    payload["_a1_repair_alternatives"] = [
+        item for index, item in enumerate(bank)
+        if index not in {variant, repair_variant} and not same(question, item)
+        and (repair is None or not same(repair, item))
+    ][:3]
     return question, payload, None, repair, str(entry.chapter.order)
 
 
@@ -339,8 +353,9 @@ def _vocabulary_path_plan(user, lesson, entries, part):
     offset = (step - 1) * PATH_WORDS
     words = entries[offset:offset + PATH_WORDS]
     earlier = entries[:offset]
-    # First recover older material without clues. Introductions and practice
-    # are then staggered so the same target is never asked in a block.
+    # First recover older material without clues. New words are then
+    # introduced in a constrained random order so repeats stay spaced and the
+    # next target is not predictable.
     history = _recent_answers(user) if earlier or number > 1 else {}
     yield from _carryover(user, number, seed=step, words=4, grammar=2, history=history, level=level)
     if earlier:
@@ -357,17 +372,31 @@ def _vocabulary_path_plan(user, lesson, entries, part):
     banks = {entry.pk: tuple(vocabulary_question(entry, entries, v) for v in range(6)) for entry in words}
 
     def practice(entry, variant):
-        return _vocab_practice(entry, entries, variant, bank=banks[entry.pk])
+        if entry.pk in banks:
+            return _vocab_practice(entry, entries, variant, bank=banks[entry.pk])
+        return _vocab_practice(entry, entries, variant, origin=entry.chapter.order)
 
-    for index, entry in enumerate(words):
-        yield None, _word_card(entry, entries)
-        if index >= 2:
-            yield practice(words[index - 2], 0)
-    for entry in words[-2:]:
-        yield practice(entry, 0)
-    for variant, adjustment in ((1, 0), (2, 2), (3, 4), (4, 1), (5, 3)):
-        shift = adjustment % len(words)
-        for entry in words[shift:] + words[:shift]:
+    rng = sequencing.new_rng()
+    variant_orders = {}
+    for entry in words:
+        rest = list(range(1, 6))
+        rng.shuffle(rest)
+        variant_orders[entry.pk] = [0, *rest]
+    by_key = {entry.pk: entry for entry in words}
+    filler_items = []
+    if len(words) < 3 and earlier:
+        fillers = sorted(earlier, key=lambda word: _recall_rank(history, str(word.pk)))[:4]
+        for index, entry in enumerate(fillers):
+            by_key[entry.pk] = entry
+            filler_items.append((entry.pk, (step + index) % 6))
+    for kind, key, variant in sequencing.order_practice(
+        [entry.pk for entry in words], variant_orders, rng=rng, min_gap=2,
+        fillers=filler_items, lead=len(words) if len(words) <= 3 else 2,
+    ):
+        entry = by_key[key]
+        if kind == "card":
+            yield None, _word_card(entry, entries)
+        else:
             yield practice(entry, variant)
 
 
@@ -380,9 +409,17 @@ def _quiz_plan(user, lesson, entries):
         recency, _, result = history[str(entry.pk)]
         return (1 if result == ResultCategory.INCORRECT else 2), recency
 
-    for index, entry in enumerate(sorted(entries, key=rank)[:QUIZ_SIZE]):
-        _, seen, _ = history.get(str(entry.pk), (0, 0, ""))
-        yield _word_row(entry, entries, (index + seen + 1) % 6, quiz=True)
+    rng = sequencing.new_rng()
+    tiers = defaultdict(list)
+    for entry in sorted(entries, key=rank):
+        tiers[rank(entry)[0]].append(entry)
+    ordered = []
+    for tier in sorted(tiers):
+        rows = tiers[tier]
+        ordered.extend(rng.sample(rows, len(rows)))
+
+    for entry in ordered[:QUIZ_SIZE]:
+        yield _word_row(entry, entries, rng.randrange(6), quiz=True)
 
 
 def _grammar_target(number, topic, level="A1"):
@@ -414,17 +451,20 @@ def _grammar_plan(user, lesson, topic, extra):
 
     if extra:
         yield from _carryover(user, number, seed=sum(map(ord, topic.key)) + 1, words=2, grammar=3, level=level)
-        yield from (practice(index, question) for index, question in enumerate(questions))
+        shuffled = sequencing.new_rng().sample(questions, len(questions))
+        yield from (practice(index, question) for index, question in enumerate(shuffled))
         return
     cards = list(topic.cards())
+    rng = sequencing.new_rng()
     for index, card in enumerate(cards):
         yield None, card
         left = len(questions) * index // len(cards)
         right = len(questions) * (index + 1) // len(cards)
         group = questions[left:right]
         # Separate a sentence's interpretation, fill and correction tasks.
-        interleaved = group[::2] + group[1::2]
-        yield from (practice(left + i, question) for i, question in enumerate(interleaved))
+        shuffled = rng.sample(group, len(group))
+        shuffled = sequencing.dedupe_adjacent(shuffled, lambda item: item.key.rsplit("-", 1)[-1])
+        yield from (practice(left + i, question) for i, question in enumerate(shuffled))
     yield from _carryover(user, number, seed=sum(map(ord, topic.key)), words=2, grammar=3, level=level)
 
 
@@ -643,8 +683,12 @@ def start(user, *, lesson=None, action, part=""):
     if not plan:
         return None
 
-    questions = {(context, item.key): item for question, _, _, repair, context in plan
-                 for item in (question, repair) if item is not None}
+    questions = {
+        (context, item.key): item
+        for question, payload, _, repair, context in plan
+        for item in (question, repair, *payload.get("_a1_repair_alternatives", ()))
+        if item is not None
+    }
     revisions = _revisions(questions)
     now = timezone.now()
     session = LearningSession.objects.create(
@@ -655,6 +699,11 @@ def start(user, *, lesson=None, action, part=""):
     for order, (question, payload, card, repair, context) in enumerate(plan, start=1):
         revision = revisions[(context, question.key)] if question else None
         payload = {**payload, "minutes": payload.get("minutes", 1), "a1_choice": bool(question)}
+        alternatives = payload.pop("_a1_repair_alternatives", ())
+        if alternatives:
+            payload["a1_repair_alternatives"] = [
+                str(revisions[(context, item.key)].pk) for item in alternatives
+            ]
         if repair:
             payload["a1_repair_revision"] = str(revisions[(context, repair.key)].pk)
         kind = ActivityKind.EXERCISE if revision else (
@@ -700,8 +749,20 @@ def append_review_repair(session, activity):
     target = activity.payload.get("a1_word") or str(activity.exercise_id)
     if target and session.activities.filter(payload__a1_retry_target=target).exists():
         return
-    revision = ExerciseRevision.objects.get(pk=revision_id)
+    candidates = [str(revision_id), *[
+        str(item) for item in activity.payload.get("a1_repair_alternatives", ())
+    ]]
+    candidates = list(dict.fromkeys(candidates))
     summary = session.activities.get(kind=ActivityKind.SUMMARY)
+    recent_ids = {
+        str(row.revision_id) for row in session.activities.filter(
+            kind=ActivityKind.EXERCISE, order__lt=summary.order,
+        ).order_by("-order")[:2] if row.revision_id
+    }
+    chosen = next((item for item in candidates if item not in recent_ids), None)
+    if chosen is None:
+        return
+    revision = ExerciseRevision.objects.get(pk=chosen)
     order = summary.order
     summary.order += 1
     summary.save(update_fields=["order"])

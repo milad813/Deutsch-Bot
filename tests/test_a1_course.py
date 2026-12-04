@@ -333,3 +333,28 @@ def test_daily_review_mixes_skills_and_schedules_first_attempt_only(client, user
     assert review.state == SessionState.COMPLETED
     assert ReviewEvent.objects.filter(attempt__session=review).count() == 2
     assert missed.card.events.filter(result=ResultCategory.INCORRECT).exists()
+
+
+@pytest.mark.django_db
+def test_deferred_repair_never_repeats_the_last_two_exercises(user, a1_lessons):
+    session = a1_course.start(user, lesson=a1_lessons[1], action="vocab-path", part="continue")
+    exercises = list(
+        session.activities.filter(kind="exercise").select_related("revision").order_by("order")
+    )
+    last = exercises[-1]
+    a1_course.append_review_repair(session, last)
+    repair = session.activities.get(payload__a1_retry=True)
+    recent = {str(exercises[-1].revision_id), str(exercises[-2].revision_id)}
+    assert str(repair.revision_id) not in recent
+    assert repair.order > last.order
+
+
+@pytest.mark.django_db
+def test_carryover_never_repeats_a_word_back_to_back(user, a1_lessons):
+    session = a1_course.start(user, lesson=a1_lessons[7], action="vocab-path", part="continue")
+    words = list(
+        session.activities.filter(kind="exercise")
+        .order_by("order")
+        .values_list("payload__a1_word", flat=True)
+    )
+    assert all(left != right for left, right in zip(words, words[1:]))

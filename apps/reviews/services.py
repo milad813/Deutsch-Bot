@@ -7,6 +7,7 @@ require rewriting lesson content.
 """
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.content.models import Phrase, Sense
@@ -161,6 +162,33 @@ def due_cards(user, *, now=None, limit=None):
         user=user, due_at__lte=now or timezone.now()
     ).exclude(state=ReviewCardState.SUSPENDED).exclude(skill__in=GRAMMAR_SKILLS).order_by("due_at")
     return qs[:limit] if limit else qs
+
+
+_STATE_HARDNESS = {
+    ReviewCardState.NEW: 0, ReviewCardState.LEARNING: 1, ReviewCardState.REVIEW: 2,
+}
+
+
+def due_cards_for_session(user, *, now=None, limit=None):
+    """Due cards with one card per target, keeping the harder direction.
+
+    Recognition and production cards for the same sense share a due date, so
+    adding both verbatim made the same word appear twice in a row. Prefer the
+    card with more misses, then the less-stable state, then production.
+    """
+    cards = due_cards(user, now=now).annotate(
+        misses=Count("events", filter=Q(events__result=ResultCategory.INCORRECT)),
+    )
+    chosen = {}
+    for card in cards:
+        key = (card.target_type, card.target_id)
+        current = chosen.get(key)
+        rank = (card.misses, -_STATE_HARDNESS.get(card.state, 3),
+                card.direction == ReviewDirection.PRODUCTION)
+        if current is None or rank > current[0]:
+            chosen[key] = (rank, card)
+    rows = sorted((card for _, card in chosen.values()), key=lambda card: (card.due_at, str(card.id)))
+    return rows[:limit] if limit else rows
 
 
 def cards_for_vocabulary_entry(user, entry):

@@ -24,10 +24,8 @@
           <h2 id="today-course-title">{% if a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ {{ course_level|default:"A1" }} را کامل کردی{% endif %}</h2>
         </div>
         <div class="progress-links-row">
-          {% if a1_today.session %}
-            <a class="btn btn-primary" href="{% url 'learning:runner' a1_today.session.pk %}">ادامهٔ جلسه</a>
-          {% elif a1_today.lesson %}
-            <a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
+          {% if a1_today.lesson and not a1_today.session %}
+            <a class="btn btn-secondary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
           {% endif %}
           <a class="btn btn-secondary" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">نقشهٔ دوره</a>
         </div>

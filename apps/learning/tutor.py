@@ -1,4 +1,6 @@
 """Compose and resume a Starten Wir study session."""
+import json
+
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 from django.urls import reverse
@@ -140,6 +142,13 @@ def start_night_session(*, user, lesson, night_number: int):
     if existing is not None:
         return _resume_night(existing, night_number)
     beats = list(night.beats.order_by("order"))
+    planned_words = set()
+    planned_goals = set()
+    for beat in beats:
+        payload = beat.payload or {}
+        planned_words.update(payload.get("study_words") or ())
+        if payload.get("study_goal"):
+            planned_goals.add(payload["study_goal"])
     mobile = any(beat.payload.get("mobile_version") for beat in beats)
     if mobile and night_number > 1:
         completed = set(LearningSession.objects.filter(
@@ -182,18 +191,21 @@ def start_night_session(*, user, lesson, night_number: int):
     revisions = published_revision_map(exercises.values())
     sample = any(beat.payload.get("goethe_sample") for beat in beats)
     if mobile:
-        for card in mobile_warmup_cards(user, limit=5):
+        for card in mobile_warmup_cards(
+            user, limit=5, exclude_words=planned_words, exclude_goals=planned_goals,
+        ):
             order = add_review_activity(session, card, order, buffer=pending)
     elif not sample:
         order = _add_prior_night_retrieval(
             session=session, lesson=lesson, night_number=night_number, order=order, pending=pending
         )
-        due = review_services.due_cards(user, limit=MAX_NIGHT_WARMUP)
+        due = review_services.due_cards_for_session(user, limit=MAX_NIGHT_WARMUP)
         pool = lesson_sense_pool(lesson)
         for card in due:
             order = add_review_activity(session, card, order, pool=pool, buffer=pending)
 
     wrap_payload: dict = {}
+    seen_prompts = set()
     for beat in beats:
         payload = dict(beat.payload or {})
         payload.setdefault("schema_version", 1)
@@ -214,6 +226,10 @@ def start_night_session(*, user, lesson, night_number: int):
             revision = revisions.get(exercise.pk) if exercise is not None else None
             if revision is None:
                 continue
+            prompt_fingerprint = (exercise.kind, json.dumps(revision.prompt, sort_keys=True, default=str))
+            if prompt_fingerprint in seen_prompts:
+                continue
+            seen_prompts.add(prompt_fingerprint)
             kind = ActivityKind.ASSESSMENT_ITEM if beat.beat_type == BeatType.ASSESSMENT else ActivityKind.EXERCISE
             add(
                 order,

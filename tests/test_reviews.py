@@ -105,13 +105,13 @@ def test_review_session_flow_and_rescheduling(user, finished_lesson_session):
     session, created = services.start_review_session(user=user)
     assert created is True
     items = session.activities.filter(kind="review_warmup_item")
-    assert items.count() == 10
+    assert items.count() == 5
     assert session.current_activity.order == 0
 
-    # authored-pool distractors, never a 2-option fake (spec 9.1)
+    # one card per target: the harder production direction wins over recognition
+    assert all(a.payload["direction"] == "production" for a in items)
     recognition_items = [a for a in items if a.payload["direction"] == "recognition"]
-    assert len(recognition_items) == 5
-    assert all(len(a.payload["options"]) >= 3 for a in recognition_items)
+    assert len(recognition_items) == 0
 
     while True:
         session.refresh_from_db()
@@ -129,7 +129,7 @@ def test_review_session_flow_and_rescheduling(user, finished_lesson_session):
     # submit already applied the scheduling result per item (same transaction)
     correct_events = ReviewEvent.objects.filter(result="correct_independent", card__user=user).count()
     partial_events = ReviewEvent.objects.filter(result="partially_correct", card__user=user).count()
-    assert correct_events == 9  # 5 recognition + 4 production (non-noun items)
+    assert correct_events == 4  # 4 non-noun production items
     assert partial_events == 1  # noun production without the article
 
     noun_card = ReviewCard.objects.filter(user=user, direction=ReviewDirection.PRODUCTION).get(
@@ -159,6 +159,8 @@ def test_review_snapshot_hides_english_before_answer(user, finished_lesson_sessi
         due_at=timezone.now() + timedelta(minutes=30)
     )
     card = ReviewCard.objects.filter(user=user, direction="production").first()
+    card.due_at = timezone.now() - timedelta(minutes=10)
+    card.save(update_fields=["due_at"])
     sense = Sense.objects.get(pk=card.target_id)
     sense.meaning_en = "test meaning"
     sense.save(update_fields=["meaning_en"])

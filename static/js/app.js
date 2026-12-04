@@ -232,6 +232,7 @@
   function replaceRunnerRoot(html) {
     var root = document.getElementById("runner-root");
     if (!root) throw new Error("runner root missing");
+    stopSessionAudio();
     root.outerHTML = html;
     var nextRoot = document.getElementById("runner-root");
     if (!nextRoot) throw new Error("runner root missing");
@@ -248,6 +249,7 @@
     if (!api) return;
     event.preventDefault();
     if (form.getAttribute("data-runner-sending") === "1") return;
+    stopSessionAudio();
 
     var buttons = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])"));
     var disabledStates = buttons.map(function (button) { return button.disabled; });
@@ -515,6 +517,7 @@
   function swapMain(payload, url) {
     if (!main || !payload || typeof payload.html !== "string" || !payload.html) return false;
     main.dispatchEvent(new Event("deutsch:beforepagechange", { bubbles: true }));
+    stopSessionAudio();
     main.innerHTML = payload.html;
     if (payload.title) document.title = payload.title;
     if (payload.nav_key) setNav(payload.nav_key);
@@ -624,6 +627,11 @@
     navigateTo(window.location.href, { push: false });
   });
 
+  window.addEventListener("pagehide", stopSessionAudio);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") stopSessionAudio();
+  });
+
   function initSpeakButtons(root) {
     if (!ttsSupported()) {
       var html = document.documentElement;
@@ -645,6 +653,109 @@
   var activeSpeakButton = null;
   var ttsPrefs = { autoplay: false, rate: 0.9, voiceName: "" };
   var ttsVoiceListenerBound = false;
+
+  function audioMuted() {
+    try {
+      return window.localStorage.getItem("deutsch:audio-muted") === "1";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function setAudioMuted(muted) {
+    try {
+      window.localStorage.setItem("deutsch:audio-muted", muted ? "1" : "0");
+    } catch (error) {
+      // storage unavailable (private mode); the toggle still works per page
+    }
+  }
+
+  function stopSessionAudio() {
+    document.querySelectorAll("audio").forEach(function (audio) {
+      try { audio.pause(); } catch (error) { /* not playing */ }
+    });
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (error) { /* unsupported */ }
+    }
+    if (activeSpeakButton) {
+      activeSpeakButton.setAttribute("aria-pressed", "false");
+      activeSpeakButton = null;
+    }
+  }
+
+  function applyAudioToggleState() {
+    var muted = audioMuted();
+    document.querySelectorAll("[data-audio-toggle]").forEach(function (button) {
+      button.setAttribute("aria-pressed", muted ? "true" : "false");
+      button.setAttribute("aria-label", muted ? "روشن کردن صدا" : "قطع صدا");
+      button.title = muted ? "روشن کردن صدا" : "قطع صدا";
+      var on = button.querySelector("[data-audio-on]");
+      var off = button.querySelector("[data-audio-off]");
+      if (on) on.hidden = muted;
+      if (off) off.hidden = !muted;
+    });
+  }
+
+  function initAudioToggle(root) {
+    root.querySelectorAll("[data-audio-toggle]").forEach(function (button) {
+      if (button.dataset.audioToggleBound === "1") return;
+      button.dataset.audioToggleBound = "1";
+      button.addEventListener("click", function () {
+        var muted = !audioMuted();
+        setAudioMuted(muted);
+        if (muted) stopSessionAudio();
+        applyAudioToggleState();
+      });
+    });
+    applyAudioToggleState();
+  }
+
+  function armAudioFallback(audio) {
+    if (audio.parentNode && audio.parentNode.querySelector("[data-audio-cta]")) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-secondary btn-sm audio-cta";
+    button.setAttribute("data-audio-cta", "");
+    button.textContent = "پخش صدا";
+    button.addEventListener("click", function () {
+      var attempt = audio.play();
+      button.remove();
+      if (attempt && typeof attempt.catch === "function") attempt.catch(function () {});
+    });
+    audio.insertAdjacentElement("afterend", button);
+    var unlock = function (event) {
+      if (event && event.target && event.target.closest && event.target.closest("[data-audio-cta]")) {
+        document.removeEventListener("pointerdown", unlock, true);
+        document.removeEventListener("keydown", unlock, true);
+        return;
+      }
+      document.removeEventListener("pointerdown", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+      stopSessionAudio();
+      var attempt = audio.play();
+      if (attempt && typeof attempt.then === "function") {
+        attempt.then(function () { button.remove(); }).catch(function () {});
+      } else {
+        button.remove();
+      }
+    };
+    document.addEventListener("pointerdown", unlock, true);
+    document.addEventListener("keydown", unlock, true);
+  }
+
+  function initAutoplayAudio(root) {
+    if (audioMuted()) return;
+    var audio = root.querySelector("audio[data-autoplay-audio]");
+    if (!audio || audio.dataset.autoplayStarted === "1") return;
+    audio.dataset.autoplayStarted = "1";
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (error) { /* unsupported */ }
+    }
+    var attempt = audio.play();
+    if (attempt && typeof attempt.catch === "function") {
+      attempt.catch(function () { armAudioFallback(audio); });
+    }
+  }
 
   function readTtsPrefs() {
     var body = document.body;
@@ -707,10 +818,17 @@
   }
 
   function maybeAutoSpeak(root) {
-    if (!ttsPrefs.autoplay || !ttsSupported()) return;
+    if (!ttsSupported()) return;
+    var inSession = !!(root.id === "runner-root" || root.querySelector("#runner-root")
+      || document.getElementById("runner-root"));
+    if (inSession ? audioMuted() : !ttsPrefs.autoplay) return;
+    if (root.querySelector("[data-autoplay-audio]")) return;
     var element = root.querySelector("[data-speak-auto]");
     if (!element || element.getAttribute("data-spoken") === "1") return;
     element.setAttribute("data-spoken", "1");
+    document.querySelectorAll("audio").forEach(function (audio) {
+      try { audio.pause(); } catch (error) { /* not playing */ }
+    });
     speakGerman(element.getAttribute("data-speak-auto") || element.textContent.trim(), null);
   }
 
@@ -1105,6 +1223,8 @@
     initFeedbackFocus(root);
     initSpeakButtons(root);
     initStudyAudio(root);
+    initAutoplayAudio(root);
+    initAudioToggle(root);
     initTtsPreferences(root);
     initAiActions(root);
     initNightSummary(root);

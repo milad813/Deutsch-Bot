@@ -9,14 +9,20 @@
       <div class="session-title-box">
         <h1 class="session-title">{{ s.study_title|default:s.night_title_fa|default:s.lesson_title_fa }}</h1>
         <p class="session-meta">
-          <span>
+          <span class="session-position">
             {% if s.lesson_number %}Lektion {{ s.lesson_number|fa_number }} · {% endif %}
             {% if s.night_number %}شب {{ s.night_number|fa_number }} از ۵{% elif not s.lesson_number and not s.study_key %}{{ s.lesson_title_fa }}{% endif %}
           </span>
+          <span class="session-activity-count">فعالیت {{ s.activity_index|fa_number }} از {{ s.activity_total|fa_number }}</span>
+          <span class="session-time">≈ {{ s.estimated_remaining_minutes|fa_number }} دقیقه</span>
           <span class="badge badge-brand">{{ s.stage_label_fa }}</span>
-          <span>فعالیت {{ s.activity_index|fa_number }} از {{ s.activity_total|fa_number }} · ≈ {{ s.estimated_remaining_minutes|fa_number }} دقیقه</span>
         </p>
       </div>
+      <button type="button" class="btn btn-ghost btn-sm session-control audio-toggle"
+              data-audio-toggle aria-pressed="false" aria-label="قطع صدا" title="قطع صدا">
+        <span data-audio-on>{% include "partials/icon.html" with name="volume" size=18 %}</span>
+        <span data-audio-off hidden>{% include "partials/icon.html" with name="volume-x" size=18 %}</span>
+      </button>
       <details class="session-controls session-menu">
         <summary class="btn btn-ghost btn-sm session-menu-toggle" aria-label="کنترل‌های جلسه">
           {% include "partials/icon.html" with name="menu" size=18 %}<span class="control-label">کنترل</span>

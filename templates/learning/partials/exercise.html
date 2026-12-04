@@ -1,13 +1,13 @@
 {% load fa_dates %}
 {# Curated exercise item. data = exercise snapshot (no answer keys inside). #}
 <div class="card">
-  {% if not response %}<div class="flex items-center justify-between gap-2 mb-3">
-    {% if data.title_fa %}<h2 class="text-lg font-bold">{{ data.title_fa }}</h2>{% endif %}
+  {% if not response %}<div class="exercise-head">
+    {% if data.title_fa %}<p class="eyebrow exercise-eyebrow">{{ data.title_fa }}</p>{% endif %}
     {% if data.assessment %}
       <span class="badge badge-brand">آزمون پایان درس — بدون راهنما</span>
     {% endif %}
   </div>
-  {% if data.instructions_fa %}<p class="text-sm muted mb-3">{{ data.instructions_fa }}</p>{% endif %}{% endif %}
+  {% if data.instructions_fa %}<p class="text-sm muted mb-3 exercise-instructions">{{ data.instructions_fa }}</p>{% endif %}{% endif %}
   {% if data.a1_origin %}<p class="text-sm muted mb-2">مرورِ {{ data.title_fa }} درس {{ data.a1_origin|fa_number }}</p>
   {% elif data.a1_retry %}<p class="text-sm muted mb-2">تلاش دوباره روی یکی از اشتباه‌های همین جلسه</p>{% endif %}
 
@@ -94,6 +94,7 @@
         {% include "partials/speak_button.html" with text=data.prompt.item_de %}</div>
     {% endif %}
     {% if data.prompt.question_fa %}<p class="mb-3"{% if data.a1_choice %} data-a1-question tabindex="-1"{% endif %}>{{ data.prompt.question_fa }}</p>{% endif %}
+    {% if data.prompt.a1_audio %}<span hidden data-speak-auto="{{ data.prompt.a1_audio }}"></span>{% endif %}
 
     {% if data.hints %}
       {% for hint in data.hints %}

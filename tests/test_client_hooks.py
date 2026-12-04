@@ -155,3 +155,15 @@ def test_busy_state_keeps_submitter_button_value():
     source = JS_PATH.read_text(encoding="utf-8")
     assert "btn !== event.submitter" in source
     assert "new FormData(form, event.submitter)" not in source
+
+
+def test_session_audio_autoplay_stop_and_mute_contract():
+    source = JS_PATH.read_text(encoding="utf-8")
+    assert "function stopSessionAudio(" in source
+    assert "speechSynthesis.cancel()" in source
+    assert "function initAutoplayAudio(" in source
+    assert "data-autoplay-audio" in source
+    assert "armAudioFallback" in source
+    assert "data-audio-toggle" in source
+    assert "deutsch:audio-muted" in source
+    assert "window.addEventListener(\"pagehide\", stopSessionAudio)" in source

@@ -100,3 +100,18 @@ def test_runner_page_labels_artificial_voice(client, user, lesson):
     html = client.get(f"/learn/sessions/{session.id}/").content.decode()
     assert "صدای رایانه‌ای" in html
     assert "Guten Tag! Wie heißen Sie?" not in html.split("data-speak=")[0]
+
+
+def test_listening_autoplays_only_after_present(client, user, lesson):
+    session, _ = services.start_lesson_session(user=user, lesson=lesson)
+    activity = _listening(session)
+    _drive_to(user, session, activity.order)
+    client.force_login(user)
+    ready = client.get(f"/learn/sessions/{session.id}/").content.decode()
+    assert "data-audio-toggle" in ready
+    assert "data-autoplay-audio" not in ready
+
+    services.present_activity(user=user, session_id=session.id, order=activity.order)
+    rendered = client.get(f"/learn/sessions/{session.id}/").content.decode()
+    assert "صدای رایانه‌ای" in rendered
+    assert 'data-speak-auto="' in rendered

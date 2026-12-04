@@ -238,7 +238,7 @@ def lesson_detail(request, slug):
     if (lesson.unit.course.slug == get_profile(lesson.level or "A1").course_slug
             and lesson.unit.order in topics_for(lesson.level or "A1")
             and request.GET.get("archive") != "1"):
-        context = a1_views.lesson_context(request.user, lesson)
+        context = a1_views.lesson_context(request.user, lesson, "vocabulary")
         return a1_views._render(request, context, "curriculum/_a1_lesson.html", lesson.title_fa)
     data = lesson_detail_data(request.user, slug, lesson=lesson)
     context = {

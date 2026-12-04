@@ -3,7 +3,7 @@
   <div class="prompt-block listening-prompt" data-listen>
     <p class="muted mb-2">فقط گوش کن؛ متن آلمانی پنهان است.</p>
     {% if data.prompt.media.url %}
-      <audio controls preload="none" class="w-full" data-study-audio src="{{ data.prompt.media.url }}"></audio>
+      <audio controls preload="none" class="w-full" data-study-audio{% if data.state == 'presented' %} data-autoplay-audio{% endif %} src="{{ data.prompt.media.url }}"></audio>
       <p class="faint mt-1">
         صدای کتاب{% if data.prompt.media.book_ref %} — {{ data.prompt.media.book_ref }}{% endif %}
       </p>
@@ -12,6 +12,7 @@
         {% include "partials/speak_button.html" with text=data.prompt.audio_de size=28 %}
         <span class="faint">{{ data.prompt.listen_note_fa|default:"صدای رایانه‌ای (Web Speech)" }}</span>
       </div>
+      {% if data.state == 'presented' %}<span hidden data-speak-auto="{{ data.prompt.audio_de }}"></span>{% endif %}
     {% endif %}
     {% if data.prompt.media.missing %}
       <p class="text-xs muted mt-2">فایل صوتی کتاب برای این آیتم در دسترس نیست؛ در صورت نیاز از «صدا موجود نیست» استفاده کن.</p>

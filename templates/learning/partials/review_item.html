@@ -13,7 +13,7 @@
     {% if data.direction == 'recognition' %}
       <p class="mb-2 text-sm muted">معنی درست کدام است؟</p>
       <p class="soft rounded-lg p-3 mb-3">
-        <span class="de text-xl font-bold" lang="de">{{ data.target.base_form }}</span>
+        <span class="de text-xl font-bold" lang="de" data-speak-auto="{{ data.target.speak_text }}">{{ data.target.base_form }}</span>
         {% include "partials/speak_button.html" with text=data.target.speak_text size=20 %}
       </p>
       <form method="post" action="{% url 'learning:submit' session_id order %}"

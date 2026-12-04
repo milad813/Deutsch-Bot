@@ -4006,3 +4006,215 @@ html[dir="rtl"] .sidebar-nav .nav-link[aria-current="page"]::before { content: n
   background: var(--chip-bg);
   color: var(--brand);
 }
+
+/* ==================== session focus layout v2 (mobile-first) ==================== */
+/* Single document scroll + sticky compact header + fixed thumb-zone CTA.
+   Supersedes the older full-height focus mode and its later override. */
+@media (max-width: 1023.98px) {
+  body:has(#runner-root) .app-header,
+  .session-page .app-header { display: none; }
+
+  body:has(#runner-root) .app-body,
+  .session-page .app-body { height: auto; min-height: 100dvh; }
+
+  body:has(#runner-root) .app-main,
+  .session-page .app-main {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    max-width: none;
+    overflow: visible;
+    padding: calc(env(safe-area-inset-top) + 0.35rem) 0.8rem calc(env(safe-area-inset-bottom) + 5.7rem);
+  }
+
+  body:has(#runner-root) #runner-root,
+  .session-page #runner-root { display: block; height: auto; min-height: 0; }
+
+  body:has(#runner-root) .session-header,
+  .session-page .session-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    margin: 0 -0.2rem 0.65rem;
+    padding: 0.45rem 0.6rem 0.5rem;
+    border-radius: 0 0 16px 16px;
+    border: 1px solid var(--hairline);
+    border-top: 0;
+    background: var(--dock-bg);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: var(--shadow-soft);
+  }
+
+  body:has(#runner-root) .session-heading,
+  .session-page .session-heading { display: flex; align-items: center; gap: 0.4rem; }
+
+  .session-title-box { min-width: 0; flex: 1 1 auto; }
+
+  body:has(#runner-root) .session-title,
+  .session-page .session-title {
+    font-size: 1rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body:has(#runner-root) .session-meta,
+  .session-page .session-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .session-meta .session-time { display: none; }
+  .session-meta .session-position { overflow: hidden; text-overflow: ellipsis; }
+  .session-meta .badge { flex: none; font-size: 0.66rem; padding: 0.1rem 0.45rem; }
+
+  .session-exit,
+  .session-control,
+  [data-audio-toggle] { flex: none; min-width: 44px; min-height: 44px; }
+  .session-menu-toggle .control-label { display: none; }
+
+  body:has(#runner-root) .session-header .progress-track,
+  .session-page .session-header .progress-track { margin-top: 0.45rem; height: 0.3rem; }
+
+  body:has(#runner-root) .session-layout,
+  .session-page .session-layout { display: block; }
+  body:has(#runner-root) .session-rail,
+  .session-page .session-rail { display: none; }
+
+  body:has(#runner-root) .session-main > .card,
+  body:has(#runner-root) .session-main > div > .card,
+  .session-page .session-main > .card,
+  .session-page .session-main > div > .card {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0.95rem;
+    border-radius: 18px;
+  }
+
+  .session-main .exercise-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+  .session-main .exercise-eyebrow { margin: 0; font-size: 0.72rem; }
+  .session-main .exercise-instructions { font-size: 0.82rem; line-height: 1.6; margin-bottom: 0.6rem; }
+
+  .session-main .prompt-block {
+    padding: 0.8rem 0.85rem;
+    margin-bottom: 0.65rem;
+    border-radius: 14px;
+  }
+  .session-main .prompt-block .de { font-size: 1.18rem; line-height: 1.45; }
+
+  .session-main .option-row {
+    min-height: 56px;
+    padding: 0.65rem 0.85rem;
+    margin-bottom: 0.45rem;
+    border-radius: 14px;
+  }
+  .session-main .a1-option { min-height: 52px; }
+
+  .session-main .hint-actions { display: flex; gap: 0.4rem; margin: 0.35rem 0 0.7rem; }
+  .session-main .hint-actions .btn { min-height: 38px; font-size: 0.74rem; }
+
+  body:has(#runner-root) .session-main .action-bar,
+  .session-page .session-main .action-bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    margin: 0;
+    padding: 0.6rem 0.9rem calc(0.6rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--hairline);
+    border-radius: 18px 18px 0 0;
+    background: var(--dock-bg);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 -12px 34px -18px rgb(8 12 20 / 0.35);
+  }
+  body:has(#runner-root) .session-main .action-bar .btn,
+  .session-page .session-main .action-bar .btn {
+    width: 100%;
+    min-height: 52px;
+    border-radius: 16px;
+    font-size: 1rem;
+  }
+  body:has(#runner-root) .session-main .action-bar .btn + .btn,
+  .session-page .session-main .action-bar .btn + .btn { margin-top: 0.45rem; }
+
+  body:has(#runner-root) .session-main #session-feedback,
+  .session-page .session-main #session-feedback { margin-bottom: 0.6rem; }
+  body:has(#runner-root) .session-main .inline-study-feedback,
+  .session-page .session-main .inline-study-feedback { margin-bottom: 0.55rem; }
+
+  .audio-toggle { color: var(--text-muted); }
+  .audio-toggle[aria-pressed="true"] { color: var(--danger-text); background: var(--danger-bg); }
+  .audio-cta { margin-top: 0.45rem; }
+}
+
+/* ==================== mobile polish: shared pages ==================== */
+@media (max-width: 720px) {
+  .page-header { gap: 0.5rem; }
+  .page-header h1 { font-size: clamp(1.4rem, 6vw, 1.75rem); line-height: 1.25; }
+  .page-header .muted { font-size: 0.86rem; }
+  .progress-links-row { gap: 0.5rem; }
+  .progress-links-row .btn { min-height: 44px; }
+  .vocab-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .vocab-toolbar .btn { width: 100%; min-height: 44px; }
+  .filter-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .filter-tabs::-webkit-scrollbar { display: none; }
+  .filter-tab { flex: none; }
+  .review-row { align-items: flex-start; flex-direction: column; gap: 0.6rem; }
+  .review-row > .flex { width: 100%; justify-content: space-between; }
+  .review-row .btn { min-height: 44px; }
+  .a1-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .a1-search .btn { width: 100%; min-height: 44px; }
+  .a1-unit-list > li { min-height: 44px; }
+  .vocab-entry { padding: 0.9rem; }
+  .toast-region { inset-inline: 0.8rem; }
+}
+@media (max-width: 420px) {
+  .page-header h1 { font-size: 1.45rem; }
+  .card { border-radius: 16px; }
+}
+
+/* ==================== theme consistency: replace legacy green hero ==================== */
+.page-header {
+  padding: clamp(1rem, 3.5vw, 1.5rem);
+  margin-block-end: 1.4rem;
+}
+.study-hero {
+  background: var(--gradient-hero);
+  color: var(--hero-ink);
+}
+.study-hero::before { display: none !important; }
+.study-hero h2,
+.study-hero h1 { color: var(--hero-ink); }
+.study-hero-meta > span {
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.3);
+  color: var(--hero-ink);
+}
+.study-hero-translation { color: rgb(246 247 255 / 0.78); }
+.study-hero-description { color: rgb(246 247 255 / 0.86); }
+.study-hero-detail { color: rgb(246 247 255 / 0.82); }
+.study-hero .btn-primary {
+  background: #ffffff;
+  color: var(--hero-a);
+  box-shadow: 0 10px 24px -16px rgb(0 0 0 / 0.55);
+}
+.study-hero .btn-primary:hover { background: #eeecff; color: var(--hero-a); }
+.study-hero .btn-primary:focus-visible { outline: 2px solid var(--brand-2); }
+.study-hero .progress-track { background: rgb(255 255 255 / 0.18); border-color: rgb(255 255 255 / 0.24); }
+.study-hero .progress-fill { background: var(--brand-2); }
+@media (max-width: 599px) {
+  .study-hero { padding-top: clamp(1.25rem, 3.5vw, 2.2rem); }
+}

@@ -66,7 +66,7 @@
     {% endif %}
   {% elif data.content.a1_vocab_card %}
     <div class="a1-study-word">
-      <h2 lang="de" dir="ltr">{{ data.content.title_de }}</h2>
+      <h2 lang="de" dir="ltr" data-speak-auto="{{ data.content.title_de }}">{{ data.content.title_de }}</h2>
       {% include "partials/speak_button.html" with text=data.content.title_de %}
       <p>{{ data.content.title_fa }}</p>
       {% if data.content.title_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ data.content.title_en }}</p>{% endif %}

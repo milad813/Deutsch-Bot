@@ -78,9 +78,11 @@ def add_goal_review(session, card, order, buffer):
     return order + 1
 
 
-def mobile_warmup_cards(user, *, limit):
+def mobile_warmup_cards(user, *, limit, exclude_words=(), exclude_goals=()):
     from apps.reviews import services
 
+    exclude_words = set(exclude_words)
+    exclude_goals = set(exclude_goals)
     observed = SessionActivity.objects.filter(
         session__user=user, session__mode=SessionMode.LESSON,
         kind=ActivityKind.TEACH_CARD, state=ActivityState.COMPLETED,
@@ -101,18 +103,22 @@ def mobile_warmup_cards(user, *, limit):
     for card in cards:
         if card.target_type == ReviewTargetType.OBJECTIVE:
             goal = objective_codes.get(card.target_id)
-            if goal:
+            if goal and goal not in exclude_goals:
                 prefix = get_profile(goal[:2].upper()).source_prefix
                 priority = 0 if card.skill in MILESTONES else 1 if any(
                     key.startswith(f"exercise:{prefix}:{goal}-") for key in recurrent
                 ) else 2
                 eligible.append((priority, card))
-        elif details.get(card.id, {}).get("speak_text") in words:
+        elif details.get(card.id, {}).get("speak_text") in words - exclude_words:
             eligible.append((3, card))
     eligible.sort(key=lambda row: (row[0], row[1].due_at))
     selected = []
+    seen_targets = set()
     used_typing = False
     for _, card in eligible:
+        target = (card.target_type, card.target_id)
+        if target in seen_targets:
+            continue
         needs_typing = (
             card.skill == "retention_7d" or card.skill == "grammar" and card.previous_reviews % 2 == 1
             if card.target_type == ReviewTargetType.OBJECTIVE
@@ -121,6 +127,7 @@ def mobile_warmup_cards(user, *, limit):
         if needs_typing and used_typing:
             continue
         selected.append(card)
+        seen_targets.add(target)
         used_typing |= needs_typing
         if len(selected) == limit:
             break
@@ -142,6 +149,11 @@ def append_repair(session, activity):
     revision = exercise.published_revision if exercise else None
     summary = session.activities.filter(kind=ActivityKind.SUMMARY).first()
     if revision is None or revision.is_suspended or summary is None:
+        return
+    recent_ids = set(session.activities.filter(
+        kind=ActivityKind.EXERCISE, order__lt=summary.order,
+    ).order_by("-order")[:2].values_list("revision_id", flat=True))
+    if revision.pk in recent_ids:
         return
     order = summary.order
     summary.order += 1

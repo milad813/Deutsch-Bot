@@ -181,8 +181,16 @@ def start_lesson_session(*, user, lesson: Lesson, time_budget_minutes: int | Non
     order += 1
 
     # Due review items at the start — real cards only; a fresh user simply
-    # gets no warmup (never invented prior stats, spec 27 / AC02).
-    due = review_services.due_cards(user, limit=MAX_WARMUP_ITEMS)
+    # gets no warmup (never invented prior stats, spec 27 / AC02). Warmups do
+    # not repeat a word that this lesson is about to teach.
+    taught_targets = set()
+    for vocab in lesson.vocabulary.filter(role="target").select_related("lexeme"):
+        if vocab.lexeme_id:
+            taught_targets.update(vocab.lexeme.senses.values_list("id", flat=True))
+    due = [
+        card for card in review_services.due_cards_for_session(user, limit=MAX_WARMUP_ITEMS * 2)
+        if card.target_id not in taught_targets
+    ][:MAX_WARMUP_ITEMS]
     pool = lesson_sense_pool(lesson)
     for card in due:
         order = add_review_activity(session, card, order, pool=pool, buffer=pending)
@@ -277,7 +285,7 @@ def start_review_session(*, user, limit: int = 10):
     existing = existing_open_session(user)
     if existing is not None:
         return existing, False
-    cards = list(review_services.due_cards(user, limit=limit))
+    cards = list(review_services.due_cards_for_session(user, limit=limit))
     if not cards:
         raise InvalidError("فعلاً مرور موعدداری نداری؛ درس بعدی را ادامه بده.")
 
