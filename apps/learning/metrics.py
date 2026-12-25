@@ -315,10 +315,44 @@ def weekly_stats(user, *, days: int = 7) -> dict:
 
 
 def retention(user, *, days: int) -> dict | None:
-    """retention_1d / retention_7d (spec 16.2) need pre-defined delayed
-    probes with a baseline window. The learning flow does not schedule such
-    probes yet, so the honest answer is 'not enough data' — until the probe
-    runner ships, this stays None instead of a fabricated percentage."""
-    # A placeholder implementation would fake evidence; keep the metric
-    # explicitly unavailable (AC40) and document the reason in the UI.
-    return None
+    """Measured delayed-probe success for one window (1d / 7d).
+
+    Built only from first eligible unseen unassisted probe responses recorded
+    for the authored pilot objectives, anchored at first demonstration. This
+    is NOT FSRS prediction and not a controlled forgetting measurement.
+    Returns ``None`` when there is no eligible answered probe (insufficient
+    data) — never a fabricated percentage.
+    """
+    if days not in {1, 7}:
+        return None
+    from apps.learning import course_progress, pilot, pilot_flow
+    from apps.learning.models import LearningSession, SessionMode, SessionState
+
+    label = f"{days}d"
+    totals = {"eligible": 0, "successes": 0, "due": 0, "missed": 0, "assisted": 0, "unavailable": 0}
+    lessons = list(
+        LearningSession.objects.filter(
+            user=user, mode=SessionMode.A1_COURSE, lesson__isnull=False,
+        ).values_list("lesson_id", flat=True).distinct()
+    )
+    from apps.curriculum.models import Lesson
+
+    for lesson in Lesson.objects.filter(pk__in=lessons).select_related("unit"):
+        if not pilot.is_enabled(lesson):
+            continue
+        rows = course_progress.lesson_evidence(user, [lesson])
+        summary = course_progress.summarize(
+            rows, pilot.checkpoint_objectives(lesson), now=timezone.now(),
+        )
+        window = summary["delayed"].get(label, {})
+        for key in totals:
+            totals[key] += window.get(key, 0)
+    if totals["eligible"] == 0:
+        return None
+    return {
+        **totals,
+        "accuracy_percent": round(100 * totals["successes"] / totals["eligible"]) if totals["eligible"] else None,
+        "label_fa": "یادآوری پس از یک روز" if days == 1 else "یادآوری پس از هفت روز",
+        "window": label,
+        "note_fa": "نسبت پاسخ درست بدون راهنما به سوال‌های تازهٔ واجد شرایط در این پنجره.",
+    }

@@ -32,7 +32,7 @@
       data-tts-rate="{{ user.tts_rate|default:'0.9' }}"
       data-tts-voice="{{ user.tts_voice_name|default:'' }}">
   <a href="#main" class="skip-link">پرش به محتوای اصلی</a>
-  <div id="offline-banner" class="offline-banner" role="status" hidden>اتصال قطع است؛ کارهای ثبت‌شده روی سرور محفوظ‌اند. با برگشت اینترنت ادامه بده.</div>
+  <div id="offline-banner" class="offline-banner" role="status" hidden>اتصال اینترنت قطع است.</div>
   <div id="ajax-progress" class="ajax-progress" role="progressbar" aria-label="در حال بارگذاری" hidden></div>
   {% include "partials/install_dialog.html" %}
 
@@ -132,7 +132,7 @@
   {% endif %}
 
   <script src="{% static 'js/speaking-recorder.js' %}" defer></script>
-  <script src="{% static 'js/app.js' %}?v=11" defer></script>
+  <script src="{% static 'js/app.js' %}?v=14" defer></script>
   <script src="{% static 'js/exam-timer.js' %}" defer></script>
   <script src="{% static 'js/install.js' %}" defer></script>
   <script src="{% static 'js/push.js' %}" defer></script>

@@ -67,3 +67,17 @@ def test_course_lessons_are_level_scoped(db):
     )
     assert list(course_lessons("A1")) == [lesson1]
     assert list(course_lessons("A2")) == [lesson2]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("level", ["A1", "A2", "B1"])
+def test_course_map_posts_to_its_own_exam_routes(client, user, monkeypatch, level):
+    monkeypatch.setattr("apps.curriculum.views.starten_archive_unlocks",
+                        lambda *args: {"first_four_complete": True, "a1_complete": True})
+    client.force_login(user)
+    page = client.get(reverse("curriculum:course_path", args=[level.lower()]))
+    html = page.content.decode()
+    for legacy, name in (("l1_l4_check", "course_check"), ("a1_exam", "course_exam")):
+        path = reverse(f"learning:{legacy}") if level == "A1" else reverse(f"learning:{name}", args=[level.lower()])
+        assert f'<form method="post" action="{path}"' in html
+        assert client.post(path).status_code == 302

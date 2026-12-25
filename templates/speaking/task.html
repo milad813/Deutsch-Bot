@@ -12,23 +12,23 @@
 
   <header class="page-header">
     <div>
-      <p class="eyebrow">تمرین گفتن</p>
+      <p class="eyebrow">تمرین کاربردی</p>
       <h1>{{ task.title_fa }}</h1>
       <p class="muted">{{ task.prompt_fa }}</p>
     </div>
   </header>
 
-  <section class="card page-section" aria-labelledby="speaking-model">
-    <h2 id="speaking-model" class="section-title mb-2">نمونهٔ آلمانی</h2>
+  <details class="card page-section">
+    <summary class="section-title mb-2">دیدن نمونهٔ آلمانی</summary>
     <p class="de text-lg" lang="de">
       {{ task.prompt_de }}
       {% include "partials/speak_button.html" with text=task.prompt_de size=20 %}
     </p>
     <p class="text-xs faint mt-2">این نمونه راهنماست؛ لازم نیست کلمه‌به‌کلمه همان را بگویی.</p>
-  </section>
+  </details>
 
   <section class="card page-section" data-speaking-recorder aria-labelledby="speaking-record">
-    <h2 id="speaking-record" class="section-title mb-2">ضبط پاسخ</h2>
+    <h2 id="speaking-record" class="section-title mb-2">پاسخ خودت</h2>
     <p class="muted text-sm mb-2">حداکثر ۹۰ ثانیه و ۱۰ مگابایت. صدا فقط با ارسال صریح تو ذخیره می‌شود و هیچ امتیاز تلفظ خودکاری ساخته نمی‌شود.</p>
     <p class="text-sm" data-mic-status aria-live="polite"></p>
 
@@ -76,8 +76,8 @@
       </label>
 
       <label class="text-sm">
-        <span class="font-semibold block mb-1">اگر ضبط ممکن نیست، آنچه گفتی را بنویس</span>
-        <textarea name="note" rows="3" class="field-input" placeholder="مثلاً: Ich heiße Sara und wohne in Berlin."></textarea>
+        <span class="font-semibold block mb-1">پاسخ متنی</span>
+        <textarea name="note" rows="3" class="field-input" lang="de" dir="ltr"></textarea>
       </label>
 
       <div class="action-bar">
@@ -88,7 +88,7 @@
   </section>
 
   <section class="card page-section" aria-labelledby="speaking-history">
-    <h2 id="speaking-history" class="section-title mb-2">ضبط‌های من</h2>
+    <h2 id="speaking-history" class="section-title mb-2">پاسخ‌های من</h2>
     {% for attempt in attempts %}
       <article class="card mt-2">
         <p class="text-xs faint">{{ attempt.created_at }}</p>
@@ -103,7 +103,7 @@
         </form>
       </article>
     {% empty %}
-      <div class="empty-state"><p class="muted">هنوز ضبطی نداری. اولین تمرینت را همین‌جا انجام بده.</p></div>
+      <div class="empty-state"><p class="muted">هنوز پاسخی ثبت نکرده‌ای. اولین تمرینت را همین‌جا انجام بده.</p></div>
     {% endfor %}
   </section>
 </div>

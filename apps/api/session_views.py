@@ -11,6 +11,7 @@ from apps.curriculum.a1_views import STUDY_ACTIONS, get_lesson
 from apps.curriculum.models import ContentStatus, Lesson
 from apps.learning import a1_course
 from apps.learning import services as learning_services
+from apps.learning import vocabulary_round
 from apps.learning.models import LearningSession, SessionMode, SessionState
 from apps.mistakes import services as mistake_services
 
@@ -31,7 +32,8 @@ def _runner_response(request, session_id, *, data=None, message_fa=None, redirec
     html = render_to_string(
         "learning/_runner_body.html",
         {"snapshot": snapshot, "idempotency_key": uuid.uuid4().hex,
-         "ai_available": ai_services.available()},
+         "ai_available": ai_services.available(),
+         "vocabulary_round": vocabulary_round.package(request.user, snapshot)},
         request=request,
     )
     return ok_response(
@@ -203,6 +205,23 @@ def attempt(request, session_id, order):
     except learning_services.ServiceError as exc:
         return _service_error(exc)
     return _runner_response(request, session_id)
+
+
+@api_methods("POST")
+@api_login_required
+@api_rate_limit("vocabulary_round", setting_name="API_ATTEMPT_THROTTLE")
+@csrf_protect
+def vocabulary_round_sync(request, session_id):
+    try:
+        body = json_body(request)
+        result = vocabulary_round.sync(user=request.user, session_id=session_id, answers=body.get("answers"))
+    except ValueError as exc:
+        return error_response("invalid", str(exc), status=422)
+    except learning_services.ServiceError as exc:
+        return _service_error(exc)
+    if result["complete"]:
+        return _runner_response(request, session_id, data=result)
+    return ok_response(result)
 
 
 @api_methods("POST")

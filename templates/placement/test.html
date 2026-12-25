@@ -6,18 +6,26 @@
     <div>
       <p class="eyebrow">اختیاری</p>
       <h1>تعیین سطح کوتاه</h1>
-      <p class="muted">چند پرسش از درس‌های A1. نتیجه فقط «پیشنهاد شروع» است، نه گواهی CEFR و نه نمرهٔ رسمی.</p>
+      <p class="muted">چند پرسش از درس‌های سطح انتخابی. نتیجه فقط «پیشنهاد شروع» است، نه گواهی CEFR و نه نمرهٔ رسمی.</p>
     </div>
   </header>
+
+  <nav class="level-filters" aria-label="سطح آزمون">
+    {% for choice in placement_levels %}
+      <a class="level-chip{% if choice.level == placement_level %} is-active{% endif %}" href="?level={{ choice.level }}"{% if choice.level == placement_level %} aria-current="page"{% endif %}>{{ choice.level }}</a>
+    {% endfor %}
+  </nav>
 
   {% if questions %}
     <form method="post" class="stack gap-4" novalidate>
       {% csrf_token %}
+      <input type="hidden" name="level" value="{{ placement_level }}">
       {% for question in questions %}
         <fieldset class="card">
           <legend class="font-bold mb-2">{{ forloop.counter }}. {{ question.prompt.title_fa|default:"پرسش" }}</legend>
           {% if question.prompt.source_de %}<p class="de mb-1" lang="de">{{ question.prompt.source_de }}</p>{% endif %}
           {% if question.prompt.template_de %}<p class="de mb-1" lang="de">{{ question.prompt.template_de }}</p>{% endif %}
+          {% if question.prompt.text_de %}<p class="de mb-1" lang="de">{{ question.prompt.text_de }}</p>{% endif %}
           {% if question.prompt.question_fa %}<p class="mb-3">{{ question.prompt.question_fa }}</p>{% endif %}
           <div class="stack gap-2">
             {% for option in question.options %}

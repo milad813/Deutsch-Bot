@@ -193,9 +193,11 @@ def _grade_option(revision, answer: dict, policy: dict) -> GradingOutcome:
         }
         return GradingOutcome(CORRECT_INDEPENDENT, dims, feedback)
     correct = revision.options.filter(is_correct=True).first()
+    selected_text = option.content.get("de") or option.content.get("fa")
+    option_notes = policy.get("wrong_option_notes_fa", {})
     feedback = {
         "title_fa": "پاسخ درست نبود.",
-        "body_fa": policy.get("wrong_note_fa", ""),
+        "body_fa": option_notes.get(selected_text) or policy.get("wrong_note_fa", ""),
         "correct_form_de": (correct.content.get("de") or correct.content.get("fa") or policy.get("display_answer", ""))
         if correct else policy.get("display_answer", ""),
     }

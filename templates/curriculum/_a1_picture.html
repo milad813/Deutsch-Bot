@@ -2,7 +2,7 @@
 {% if picture == "weather" %}
   <figure class="a1-picture">
     <img src="{% static 'images/a1-weather.webp' %}" width="960" height="540"
-         alt="{{ picture_alt|default:'آفتاب در سمت چپ، ابر و باران در وسط، و برف در سمت راست یک شهر' }}" loading="lazy" decoding="async">
+         alt="{{ picture_alt|default:'آفتاب در سمت چپ، ابر و باران در وسط، و برف در سمت راست یک شهر' }}" loading="{{ picture_loading|default:'lazy' }}" decoding="async">
   </figure>
 {% elif picture %}
   <div class="a1-picture a1-scene" data-scene="{{ picture }}"

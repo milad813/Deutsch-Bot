@@ -29,6 +29,7 @@ from apps.curriculum.selectors import starten_exam_available
 from . import exam as exam_services
 from . import services as learning_services
 from . import tutor as tutor_services
+from . import vocabulary_round
 from .models import ExamRun, GoetheSampleResult, HomeworkCompletion, LearningSession, SessionMode, SessionState
 from .services import ConflictError, NotFoundError, ServiceError, get_snapshot
 
@@ -46,6 +47,7 @@ def runner(request, session_id):
         "snapshot": snapshot,
         "idempotency_key": uuid.uuid4().hex,
         "ai_available": ai_services.available(),
+        "vocabulary_round": vocabulary_round.package(request.user, snapshot),
     }
     if wants_partial(request):
         return partial_json(
@@ -304,7 +306,7 @@ def extra_practice(request, slug, night_number, *, api=False):
 def a1_exam_start(request, *, api=False, level="A1"):
     level = level.upper()
     if not starten_exam_available(request.user, level=level):
-        message = f"آزمون جامع بعد از تکمیل ۶۰ شب {level} باز می‌شود."
+        message = f"آزمون جامع پس از تکمیل ۱۲ درس یا ۶۰ شب سطح {level} باز می‌شود."
         if api:
             return error_response("locked", message, status=409)
         messages.warning(request, message)
@@ -324,7 +326,7 @@ def a1_exam_start(request, *, api=False, level="A1"):
 def l1_l4_check_start(request, *, api=False, level="A1"):
     level = level.upper()
     if not starten_exam_available(request.user, through_unit=4, level=level):
-        message = f"ارزیابی Lektion 1-4 بعد از تکمیل ۲۰ شب {level} باز می‌شود."
+        message = f"آزمون میان‌دوره پس از تکمیل چهار درس اول یا ۲۰ شب اول سطح {level} باز می‌شود."
         if api:
             return error_response("locked", message, status=409)
         messages.warning(request, message)

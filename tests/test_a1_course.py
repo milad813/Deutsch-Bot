@@ -293,6 +293,126 @@ def test_course_flow_resumes_and_correct_answer_advances_once(client, user, a1_l
 
 
 @pytest.mark.django_db
+def test_vocabulary_review_delivers_fixed_round_and_retries_batch_once(client, user, second_user, a1_lessons):
+    lesson = a1_lessons[7]
+    client.force_login(user)
+    quiz = a1_course.start(user, lesson=lesson, action="vocab-quiz")
+    for correct in (False, False, False, True):
+        quiz.refresh_from_db()
+        activity = quiz.current_activity
+        services.submit_attempt(
+            user=user, session_id=quiz.pk, order=activity.order,
+            presentation_id=str(activity.presentations.get(is_open=True).pk), idempotency_key=uuid.uuid4().hex,
+            answer=choose(activity, correct=correct),
+        )
+        if not correct:
+            next_activity = services.advance(user=user, session_id=quiz.pk, expected_order=activity.order)
+            services.prepare_activity(user=user, session_id=quiz.pk, activity=next_activity)
+
+    def check_map(independent):
+        response = client.get(reverse("curriculum:starten_path"))
+        row = next(item for item in response.context["lessons"] if item.pk == lesson.pk)
+        assert row.study["tested"] == 4
+        assert row.study["independent"] == independent
+        digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+        count = f'{independent} از {row.study["words"]}'.translate(digits)
+        assert f"پاسخ درست بدون راهنما <span>{count}</span>" in response.content.decode()
+
+    check_map(1)
+    start = reverse("api:a1_study_start", args=[lesson.slug, "vocab-repair", "review"])
+    result = client.post(start).json()
+    session = LearningSession.objects.get(pk=result["data"]["session_id"])
+    runner_url = result["redirect"]
+    for html in (result["ui"]["html"], client.get(runner_url).content.decode()):
+        assert html.count("data-round-question=") == 3
+        assert html.count("data-round-correct") == 3
+    assert "data-round-correct" not in client.get(reverse("learning:runner", args=[quiz.pk])).content.decode()
+
+    def submit(session, rows):
+        return client.post(
+            reverse("api:vocabulary_round_sync", args=[session.pk]), {"answers": rows}, content_type="application/json",
+        )
+
+    rows = [{
+        "order": activity.order, "option_id": choose(activity, correct=activity.order != 2)["option_id"],
+        "used_transcript": activity.order == 3, "idempotency_key": uuid.uuid4().hex,
+    } for activity in session.activities.filter(kind="exercise").order_by("order")]
+    assert submit(quiz, rows).status_code == 404
+    client.force_login(second_user)
+    assert submit(session, rows).status_code == 404
+    client.force_login(user)
+    assert submit(session, [rows[0], {**rows[1], "option_id": "invalid"}]).status_code == 422
+    assert not session.attempts.exists()
+    assert not submit(session, rows[:1]).json()["data"]["complete"]
+    for _ in range(2):
+        response = submit(session, rows)
+        assert response.status_code == 200, response.content
+        assert response.json()["data"]["complete"]
+    assert list(session.attempts.order_by("activity__order").values_list("evaluation__result", flat=True)) == [
+        ResultCategory.CORRECT_INDEPENDENT, ResultCategory.INCORRECT, ResultCategory.CORRECT_ASSISTED,
+    ]
+    assert submit(session, [{**rows[0], "option_id": "different"}]).status_code == 409
+    check_map(2)
+
+
+@pytest.mark.django_db
+def test_main_practice_packages_teaching_and_keeps_offline_repairs(client, user, a1_lessons):
+    client.force_login(user)
+    for lesson_number, action, part in ((1, "vocab-path", "short"), (6, "grammar", "definite-dative")):
+        lesson = a1_lessons[lesson_number]
+        session = a1_course.start(user, lesson=lesson, action=action, part=part)
+        runner = client.get(reverse("learning:runner", args=[session.pk]))
+        package = runner.context["vocabulary_round"]
+        url = reverse("api:vocabulary_round_sync", args=[session.pk])
+        assert len(package["steps"]) > 1
+        assert any("observation" in step for step in package["steps"])
+        assert package["repair_questions"]
+        primary_activities = list(session.activities.exclude(kind="summary").order_by("order"))
+        wrong_order = next(iter(package["plan"]["repairs"]))
+        expected_repair = next(pk for pk in package["plan"]["repairs"][wrong_order]["candidates"]
+                               if pk not in package["plan"]["tail"])
+        repair = next(item for item in package["repair_questions"] if item["revision"] == expected_repair)
+        rows = []
+        for activity in primary_activities:
+            row = {"order": activity.order, "idempotency_key": uuid.uuid4().hex}
+            if activity.kind == "exercise":
+                row.update(choose(activity, correct=activity.order != wrong_order))
+                row["used_transcript"] = False
+            else:
+                row["observation"] = True
+            rows.append(row)
+        rows.append({
+            "order": rows[-1]["order"] + 1, "idempotency_key": uuid.uuid4().hex,
+            "used_transcript": False,
+            "option_id": next(option["id"] for option in repair["options"] if option["correct"]),
+        })
+        size = package["plan"]["batch_size"]
+        for batch_start in range(0, len(rows), size):
+            batch = rows[batch_start:batch_start + size]
+            for _ in range(2):
+                result = client.post(url, {"answers": batch}, content_type="application/json")
+                assert result.status_code == 200, result.content
+        assert result.json()["data"]["complete"]
+        html = result.json()["ui"]["html"]
+        next_action = result.json()["data"]["snapshot"]["completion_navigation"]["primary"]
+        assert html.count("data-summary-next") == 1
+        if action == "vocab-path":
+            assert "ادامهٔ مسیر واژگان</button>" in html
+        else:
+            next_topic = next(topic for topic in TOPICS[lesson_number] if topic.key != part)
+            assert reverse("api:a1_study_start", args=[lesson.slug, "grammar", next_topic.key]) in html
+        assert "گزینه‌های دیگر" in html
+        following = client.post(next_action["api"], {}, content_type="application/json")
+        assert following.status_code == 200 and following.json()["data"]["session_id"] != str(session.pk)
+        retry = session.activities.get(payload__a1_retry=True)
+        assert str(retry.revision_id) == expected_repair
+        assert session.attempts.count() == sum("option_id" in row for row in rows)
+        assert session.activities.filter(kind__in=["teach_card", "vocab_intro"], state="completed").count() == sum(
+            row.get("observation", False) for row in rows
+        )
+
+
+@pytest.mark.django_db
 def test_daily_review_mixes_skills_and_schedules_first_attempt_only(client, user, a1_lessons):
     lesson = a1_lessons[7]
     quiz = a1_course.start(user, lesson=lesson, action="vocab-quiz")
@@ -358,3 +478,29 @@ def test_carryover_never_repeats_a_word_back_to_back(user, a1_lessons):
         .values_list("payload__a1_word", flat=True)
     )
     assert all(left != right for left, right in zip(words, words[1:]))
+
+
+@pytest.mark.django_db
+def test_short_vocabulary_round_preserves_coverage_and_today_resumes_it(client, user, a1_lessons):
+    client.force_login(user)
+    lesson = a1_lessons[1]
+    section = reverse("curriculum:a1_section", args=[lesson.slug, "vocabulary"])
+    short = reverse("curriculum:a1_study_start", args=[lesson.slug, "vocab-path", "short"])
+    regular = reverse("curriculum:a1_study_start", args=[lesson.slug, "vocab-path", "continue"])
+    response = client.post(short)
+    assert client.post(regular).url == response.url
+    assert response.url in client.get(reverse("curriculum:today")).content.decode()
+    parts = []
+    for suffix in ("a", "b"):
+        session = LearningSession.objects.get(user=user, study_key=f"{lesson.slug}:vocab-path:1{suffix}")
+        core = session.activities.filter(kind="exercise", payload__a1_origin__isnull=True)
+        counts = Counter(core.values_list("payload__a1_word", flat=True))
+        assert len(counts) == 4 and set(counts.values()) == {6}
+        parts.append(set(counts))
+        session.activities.filter(kind="exercise").update(state="completed", result=ResultCategory.CORRECT_ASSISTED)
+        session.activities.filter(kind__in=["teach_card", "vocab_intro"]).update(state="completed")
+        services.finish(user=user, session_id=session.pk)
+        assert client.get(section).context["path"]["covered"] == (4 if suffix == "a" else 8)
+        if suffix == "a":
+            assert client.post(regular).url != response.url
+    assert not (parts[0] & parts[1])

@@ -8,7 +8,6 @@ from itertools import islice
 from apps.curriculum.content.level_topics import recaps_for, word_examples_for
 from apps.exercises.models import Skill
 
-
 _PERSIAN_LETTERS = str.maketrans("يك", "یک")
 
 
@@ -24,6 +23,20 @@ class Question:
     picture: str = ""
     picture_alt: str = ""
     audio: str = ""
+    wrong_option_notes: tuple[tuple[str, str], ...] = ()
+
+
+def _article_feedback(topic, row):
+    if topic.key != "mit-dative":
+        return ()
+    notes = {
+        "den": "برای اسم مفرد بعد از mit به den نیاز نداری. آرتیکل مذکر و خنثی در Dativ می‌شود dem.",
+        "die": "die در اینجا صورت Nominativ یا Akkusativ است. mit حرف اضافهٔ Dativ است.",
+        "das": "das صورت مستقیم اسم خنثی است. بعد از mit شکل Dativ آن، dem، را به کار ببر.",
+        "der": "der بعد از mit برای اسم مؤنث درست است. برای اسم مذکر یا خنثی dem بگذار.",
+        "dem": "dem بعد از mit برای اسم مذکر یا خنثی است. برای اسم مؤنث der بگذار.",
+    }
+    return tuple((form, notes[form]) for form in row.forms[1:] if form in notes)
 
 
 def _grammar_alternatives(examples, *, answer, language, index):
@@ -64,7 +77,7 @@ def grammar_questions(topic, *, extra=False):
                      source=de, answer_de=False),
             Question(f"{topic.key}-blank-{index}", Skill.GRAMMAR, f"جای خالی را پر کن. {row.fa}",
                      row.forms, f"جملهٔ کامل «{row.de}» است. {row.why or topic.steps[index % len(topic.steps)]}",
-                     source=row.frame.replace("_", "___")),
+                     source=row.frame.replace("_", "___"), wrong_option_notes=_article_feedback(topic, row)),
             Question(f"{topic.key}-fix-{index}", Skill.GRAMMAR, f"جمله را با حفظ معنی اصلاح کن. {row.fa}",
                      tuple(row.frame.replace("_", form) for form in row.forms),
                      f"در این جمله «{row.forms[0]}» درست است. {row.why or topic.steps[index % len(topic.steps)]}",

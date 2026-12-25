@@ -1,0 +1,95 @@
+{% load fa_dates %}
+<div class="a1-page pilot-report" data-nav-key="courses" data-pilot-report>
+  <header class="a1-hero">
+    <p class="eyebrow">درس ۱ · گزارش سنجش</p>
+    <h1>{{ lesson.title_fa }}</h1>
+    <p class="muted">نتیجه‌ها فقط از پاسخ‌های واقعی ثبت‌شده می‌آید. این صفحه نشان می‌دهد چه چیزی را تمرین کردی، چه چیزی را نشان دادی و قدم بعدی چیست.</p>
+  </header>
+
+  {% if study.checkpoint_achieved %}
+    <section class="card pilot-result pilot-pass">
+      <h2>سنجش درس انجام شد</h2>
+      <p>همهٔ هدف‌های اصلی درس در یک سنجش چهارسوالی، بدون راهنما و با یک سوال انتقال تازه نشان داده شدند.</p>
+      <p class="text-sm muted">این نشانهٔ تسلط دائمی نیست. برای دیدن حفظ در فاصلهٔ زمانی، یادآوری‌ها را ادامه بده.</p>
+    </section>
+  {% elif study.needs_support %}
+    <section class="card pilot-result pilot-needs-support">
+      <h2>برای سنجش درس هنوز شواهد کافی نیست</h2>
+      <p>سنجش قبول نشد یا یک یادآوری تأخیری خطا داشت. این به معنی پاک‌شدن تمرین‌های تو نیست؛ قدم بعدی تمرین جبرانی با سوال‌های تازه است.</p>
+    </section>
+  {% else %}
+    <section class="card pilot-result">
+      <h2>سنجش درس هنوز انجام نشده است</h2>
+      <p>وقتی هر سه هدف را در سنجش نشان بدهی، اینجا «سنجش درس انجام شد» را می‌بینی.</p>
+    </section>
+  {% endif %}
+
+  <section class="card" aria-labelledby="pilot-objectives">
+    <h2 id="pilot-objectives">هدف‌های اصلی درس ۱</h2>
+    <ul class="pilot-objective-list">
+      {% for row in objectives %}
+        <li>
+          <strong>{{ row.objective_label|default:row.objective }}</strong>
+          <p class="muted">
+            {% if row.demonstrated %}نشان داده شد{% elif row.needs_support %}نیازمند پشتیبانی{% elif row.practicing %}در حال تمرین{% endif %}
+            {% if row.seen %} · دیده شد{% endif %}
+            · پاسخ بدون راهنما: {{ row.counts.unassisted_correct|fa_number }} از {{ row.counts.responses|fa_number }}
+          </p>
+          {% for checkpoint in row.checkpoints %}
+            <p class="text-sm muted">سنجش: {{ checkpoint.correct|fa_number }} از {{ checkpoint.declared_size|fa_number }} درست{% if checkpoint.transfer_correct %} · سوال انتقال درست{% endif %}{% if checkpoint.passed %} · قبول{% else %} · قبول نشده{% endif %}</p>
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="pilot-retention">
+    <h2 id="pilot-retention">یادآوری در فاصلهٔ زمانی</h2>
+    <p class="text-sm muted">این اعداد از پاسخ اول به سوال‌های تازه و بدون راهنما در پنجرهٔ زمانی ساخته می‌شوند؛ نه از تمرین‌های معمولی.</p>
+    {% for key, window in delayed.items %}
+      <div class="pilot-delay-row">
+        <strong>{% if key == "1d" %}یادآوری پس از ۱ روز{% elif key == "7d" %}یادآوری پس از ۷ روز{% else %}یادآوری {{ key }}{% endif %}</strong>
+        {% if window.insufficient_data %}
+          <p class="muted">دادهٔ کافی نداریم.</p>
+        {% else %}
+          <p>{{ window.successes|fa_number }} درست از {{ window.eligible|fa_number }} سوال واجد شرایط · {{ window.due|fa_number }} موعددار · {{ window.missed|fa_number }} خطا · {{ window.assisted|fa_number }} با کمک · {{ window.unavailable|fa_number }} در دسترس نبود</p>
+        {% endif %}
+        {% if window.pending %}<p class="text-sm muted">این پنجره هنوز شروع نشده است.</p>{% endif %}
+      </div>
+    {% endfor %}
+  </section>
+
+  {% if study.needs_support %}
+    <section class="card" aria-labelledby="pilot-recovery">
+      <h2 id="pilot-recovery">تمرین جبرانی</h2>
+      <p>یک توضیح کوتاه و سوال‌های تازه، نه تکرار سوال‌های قبلی.</p>
+      <form method="post" action="{% url 'curriculum:pilot_start' lesson.slug 'pilot-recovery' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-primary">شروع تمرین جبرانی</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="card pilot-next">
+    <h2>گام بعدی</h2>
+    {% if study.delayed.1d.due or study.delayed.7d.due %}
+      <form method="post" action="{% url 'curriculum:pilot_start' lesson.slug 'pilot-probe-1d' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-primary">یادآوری ۱ روزه (سوال تازه)</button>
+      </form>
+      <form method="post" action="{% url 'curriculum:pilot_start' lesson.slug 'pilot-probe-7d' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-secondary">یادآوری ۷ روزه (سوال تازه)</button>
+      </form>
+    {% else %}
+      <p class="muted">وقتی زمان یادآوری برسد، دکمهٔ آن در همین صفحه ظاهر می‌شود.</p>
+    {% endif %}
+    <div class="progress-links-row">
+      <form method="post" action="{% url 'curriculum:pilot_start' lesson.slug 'pilot-checkpoint' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-secondary">{% if study.checkpoint_achieved %}سنجش دوباره با سوال‌های تازه{% else %}سنجش درس ۱{% endif %}</button>
+      </form>
+      <form method="post" action="{% url 'curriculum:pilot_start' lesson.slug 'pilot' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-secondary">تمرین و درس‌نامه</button>
+      </form>
+      <a class="btn btn-ghost" href="{% url 'curriculum:today' %}">بازگشت به امروز</a>
+      <a class="btn btn-ghost" href="{% url 'curriculum:a1_section' lesson.slug 'vocabulary' %}">واژه‌نامه و درس</a>
+    </div>
+  </section>
+</div>

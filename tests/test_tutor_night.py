@@ -4,8 +4,9 @@ import uuid
 
 import pytest
 from django.core.management import call_command
+from django.urls import reverse
 
-from apps.curriculum.models import Lesson, LessonBeat
+from apps.curriculum.models import Lesson, LessonBeat, LessonNight, Unit
 from apps.curriculum.selectors import completed_lesson_ids, today_data
 from apps.learning import services
 from apps.learning.models import ActivityKind, LearningSession
@@ -238,6 +239,24 @@ def test_summary_offers_the_next_night(client, user, starten_lesson):
     assert "شب ۱ از ۵ تمام شد" in html
     assert "ادامه به شب ۲" in html
     assert "امشب یاد گرفتی" in html
+    assert html.count("data-summary-next") == 1
+
+
+@pytest.mark.django_db
+def test_summary_of_last_night_offers_first_night_of_next_lesson(client, user, starten_lesson):
+    unit = Unit.objects.create(course=starten_lesson.unit.course, order=2, title_fa="درس دوم")
+    next_lesson = Lesson.objects.create(unit=unit, slug="next-night-lesson", title_fa="درس دوم", status="published")
+    LessonNight.objects.create(lesson=next_lesson, number=1, title_fa="شب نخست")
+    for number in range(1, 5):
+        LearningSession.objects.create(user=user, lesson=starten_lesson, state="completed", night_number=number)
+    session, _ = start_night_session(user=user, lesson=starten_lesson, night_number=5)
+    services.finish(user=user, session_id=session.id, force=True)
+    client.force_login(user)
+    page = client.get(reverse("learning:runner", args=[session.pk]))
+    html = page.content.decode()
+    assert html.count("data-summary-next") == 1
+    assert "درس بعدی · درس دوم" in html
+    assert reverse("api:archive_night", args=[next_lesson.slug, 1]) in html
 
 
 @pytest.mark.django_db

@@ -16,29 +16,59 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.content.models import VocabularyEntry
-from apps.curriculum.content.level_topics import scene_for, topics_for, word_examples_for
+from apps.curriculum.content.level_topics import (
+    scene_for,
+    topics_for,
+    word_examples_for,
+)
 from apps.curriculum.levels import get_profile
 from apps.curriculum.models import ContentStatus, LearningObjective
-from apps.exercises.models import AnswerPolicy, Exercise, ExerciseKind, ExerciseRevision, RevisionOption
-from apps.learning.models import ActivityKind, ActivityState, LearningSession, ResultCategory, SessionActivity, SessionMode, SessionState
+from apps.exercises.models import (
+    AnswerPolicy,
+    Exercise,
+    ExerciseKind,
+    ExerciseRevision,
+    RevisionOption,
+)
+from apps.learning.models import (
+    ActivityKind,
+    ActivityState,
+    LearningSession,
+    ResultCategory,
+    SessionActivity,
+    SessionMode,
+    SessionState,
+)
 from apps.reviews import fsrs_adapter
-from apps.reviews.models import ReviewCard, ReviewDirection, ReviewTargetType, grammar_skill
+from apps.reviews.models import (
+    ReviewCard,
+    ReviewDirection,
+    ReviewTargetType,
+    grammar_skill,
+)
 from apps.reviews.services import apply_result
 
-from . import sequencing
-from .a1_questions import grammar_questions, normalize, vocabulary_question, vocabulary_recap_questions, word_picture
+from . import course_progress, sequencing
+from .a1_questions import (
+    grammar_questions,
+    normalize,
+    vocabulary_question,
+    vocabulary_recap_questions,
+    word_picture,
+)
 from .session_state import NotFoundError
-
 
 COURSE_SLUG = "starten-wir-a1"
 PACK_SIZE = 8
 PATH_WORDS = 8
+SHORT_PATH_WORDS = 4
 QUIZ_SIZE = 12
 DAILY_PRIMARY = 10
 DAILY_REPAIRS = 2
 PRACTICE_REPAIRS = 6
 OPEN = (SessionState.ACTIVE, SessionState.PAUSED)
 GRADED = (ResultCategory.CORRECT_INDEPENDENT, ResultCategory.INCORRECT)
+ANSWERED = (*GRADED, ResultCategory.CORRECT_ASSISTED)
 
 
 def _level(lesson):
@@ -80,15 +110,36 @@ def vocabulary_path(lesson, word_count):
     running = lesson.study["running"]
     count = (word_count + PATH_WORDS - 1) // PATH_WORDS
     keys = [f"{lesson.slug}:vocab-path:{index}" for index in range(1, count + 1)]
-    current = next((index for index, key in enumerate(keys, 1) if key not in completed), count + 1)
+    covered = 0
+    current = count + 1
+    for index, key in enumerate(keys, 1):
+        size = min(PATH_WORDS, word_count - (index - 1) * PATH_WORDS)
+        first = min(SHORT_PATH_WORDS, size)
+        first_done = f"{key}a" in completed
+        second_done = size == first or f"{key}b" in completed
+        done = key in completed or (first_done and second_done)
+        covered += size if done else (first if first_done else 0)
+        if current > count and not done:
+            current = index
+
     key = keys[current - 1] if current <= count else f"{lesson.slug}:vocab-path:recap"
+    part = str(current) if current <= count else "recap"
+    short_part = ""
+    if current <= count and key not in running:
+        short_part = part + ("b" if f"{key}a" in completed else "a")
+        if f"{key}a" in running or f"{key}b" in running or f"{key}a" in completed:
+            part = short_part
+    selected_key = f"{lesson.slug}:vocab-path:{part}"
+    max_words = min(PATH_WORDS, max(0, word_count - (current - 1) * PATH_WORDS))
+    if part.endswith("b"):
+        max_words -= SHORT_PATH_WORDS
+    elif part.endswith("a"):
+        max_words = min(max_words, SHORT_PATH_WORDS)
     return {
-        "covered": sum(
-            min(PATH_WORDS, word_count - index * PATH_WORDS)
-            for index, step in enumerate(keys) if step in completed
-        ),
-        "total": word_count, "current": current, "steps": count, "running": key in running,
-        "part": str(current) if current <= count else "recap",
+        "covered": covered,
+        "total": word_count, "current": current, "steps": count, "running": selected_key in running,
+        "part": part, "short_available": bool(short_part and part != short_part and max_words > SHORT_PATH_WORDS),
+        "questions": max_words * 6 if current <= count else 0,
         "recapped": current > count and key in completed,
     }
 
@@ -100,7 +151,7 @@ def objective_code(number, topic, level="A1"):
 def _practice_attempts(user, **filters):
     return SessionActivity.objects.filter(
         session__user=user, session__mode=SessionMode.A1_COURSE, kind=ActivityKind.EXERCISE,
-        result__in=GRADED, **filters,
+        result__in=ANSWERED, **filters,
     )
 
 
@@ -128,7 +179,7 @@ def progress(user, lessons, *, entries=None):
         user=user, mode=SessionMode.A1_COURSE, state=SessionState.COMPLETED, lesson_id__in=lesson_ids,
     ).annotate(
         questions=Count("activities", filter=Q(activities__kind=ActivityKind.EXERCISE)),
-        graded=Count("activities", filter=Q(activities__kind=ActivityKind.EXERCISE, activities__result__in=GRADED)),
+        graded=Count("activities", filter=Q(activities__kind=ActivityKind.EXERCISE, activities__result__in=ANSWERED)),
     ).values_list("lesson_id", "study_key", "questions", "graded")
     for lesson_id, key, questions, graded in completed_runs:
         if questions and questions == graded:
@@ -145,26 +196,43 @@ def progress(user, lessons, *, entries=None):
     words = (
         VocabularyEntry.objects.filter(
             chapter__book__slug__in=book_slugs, chapter__order__in=[lesson.unit.order for lesson in lessons], is_active=True,
-        ).order_by().values_list("chapter__order", "pk")
-        if entries is None else ((entry.chapter.order, entry.pk) for entry in entries)
+        ).order_by().values_list("chapter__book__slug", "chapter__order", "pk")
+        if entries is None else ((entry.chapter.book.slug, entry.chapter.order, entry.pk) for entry in entries)
     )
-    for number, entry_id in words:
-        word_ids[number].add(str(entry_id))
+    for book_slug, number, entry_id in words:
+        word_ids[book_slug, number].add(str(entry_id))
 
     for lesson in lessons:
         number = lesson.unit.order
-        topics = topics_for(_level(lesson)).get(number, ())
-        tally = {key: result for key, result in tested[lesson.pk].items() if key in word_ids[number]}
+        level = _level(lesson)
+        topics = topics_for(level).get(number, ())
+        lesson_words = word_ids[get_profile(level).course_slug, number]
+        tally = {key: result for key, result in tested[lesson.pk].items() if key in lesson_words}
         prefix = f"{lesson.slug}:grammar:"
         lesson.study = {
-            "words": len(word_ids[number]), "tested": len(tally),
+            "words": len(lesson_words), "tested": len(tally),
             "wrong": sum(result == ResultCategory.INCORRECT for result in tally.values()),
+            "independent": sum(result == ResultCategory.CORRECT_INDEPENDENT for result in tally.values()),
+            "needs_review": sum(result != ResultCategory.CORRECT_INDEPENDENT for result in tally.values()),
             "topics": len(topics), "grammar_done": sum(prefix + topic.key in completed[lesson.pk] for topic in topics),
             "completed": completed[lesson.pk], "running": open_sessions[lesson.pk],
         }
-        lesson.study["done"] = bool(lesson.study["words"] and topics) and (
-            lesson.study["tested"] == lesson.study["words"] and lesson.study["grammar_done"] == len(topics)
+        # Coverage (what was practised) is no longer achievement. Achievement
+        # comes only from the checkpoint evidence resolved by course_progress.
+        legacy_coverage_complete = bool(lesson.study["words"] and topics) and (
+            lesson.study["tested"] == lesson.study["words"]
+            and lesson.study["grammar_done"] == len(topics)
         )
+        lesson.study["coverage_complete"] = legacy_coverage_complete
+        lesson.study["legacy_coverage_only"] = True
+        lesson.study["checkpoint_achieved"] = False
+        lesson.study["needs_support"] = bool(lesson.study["tested"] and lesson.study["needs_review"])
+        lesson.study["objective_progress"] = None
+        lesson.study["policy_version"] = course_progress.POLICY_VERSION
+        # Completion requires an authored, demonstrated checkpoint. There is
+        # none for legacy content yet, so visiting every screen never claims
+        # completion; practice coverage and review needs stay visible.
+        lesson.study["done"] = False
     return lessons
 
 
@@ -172,6 +240,8 @@ def _exercise_id(question, scope):
     content = asdict(question)
     if not question.audio:
         del content["audio"]
+    if not question.wrong_option_notes:
+        del content["wrong_option_notes"]
     encoded = json.dumps(content, sort_keys=True, ensure_ascii=False).encode()
     digest = hashlib.sha256(encoded).hexdigest()
     return uuid.uuid5(uuid.NAMESPACE_URL, f"{scope}:{question.key}:{digest}")
@@ -206,6 +276,8 @@ def _publish_missing(questions, missing):
             "answer_kind": "option", "display_answer": question.options[0],
             "wrong_note_fa": question.explanation, "correct_note_fa": question.explanation,
         })
+        if question.wrong_option_notes:
+            policy.payload["wrong_option_notes_fa"] = dict(question.wrong_option_notes)
         revision = ExerciseRevision(
             exercise_id=pk, revision_number=latest.get(pk, 0) + 1, is_published=True, answer_policy=policy,
             prompt={
@@ -349,9 +421,10 @@ def _vocabulary_path_plan(user, lesson, entries, part):
         yield from ((question, {}) for question in vocabulary_recap_questions(number, level))
         return
 
-    step = int(part)
-    offset = (step - 1) * PATH_WORDS
-    words = entries[offset:offset + PATH_WORDS]
+    half = part[-1] if part[-1] in "ab" else ""
+    step = int(part[:-1] if half else part)
+    offset = (step - 1) * PATH_WORDS + (SHORT_PATH_WORDS if half == "b" else 0)
+    words = entries[offset:offset + (SHORT_PATH_WORDS if half else PATH_WORDS)]
     earlier = entries[:offset]
     # First recover older material without clues. New words are then
     # introduced in a constrained random order so repeats stay spaced and the
@@ -361,7 +434,7 @@ def _vocabulary_path_plan(user, lesson, entries, part):
     if earlier:
         for index, entry in enumerate(sorted(earlier, key=lambda word: _recall_rank(history, str(word.pk)))[:3]):
             yield _vocab_practice(entry, entries, (step + index) % 6, origin=number)
-    if step == 1:
+    if step == 1 and not offset:
         title, lines = scene_for(level)(number)
         yield None, {
             "title_fa": title,
@@ -447,7 +520,11 @@ def _grammar_plan(user, lesson, topic, extra):
     repairs = grammar_questions(topic, extra=not extra)
 
     def practice(index, question):
-        return _grammar_practice(question, repairs[(index + 5) % len(repairs)], number, target)
+        repair = repairs[(index + 5) % len(repairs)]
+        if question.wrong_option_notes and not extra and len(topic.drills) > 1:
+            next_drill = (int(question.key.rsplit("-", 1)[-1]) + 1) % len(topic.drills)
+            repair = repairs[len(topic.examples) + next_drill]
+        return _grammar_practice(question, repair, number, target)
 
     if extra:
         yield from _carryover(user, number, seed=sum(map(ord, topic.key)) + 1, words=2, grammar=3, level=level)
@@ -631,14 +708,14 @@ def start(user, *, lesson=None, action, part=""):
     entries = None
     route = None
     if lesson and action == "vocab-path":
-        if part != "continue":
+        if part not in {"continue", "short"}:
             raise NotFoundError("مسیر واژگان پیدا نشد.")
         entries = entries_for(lesson)
         if not entries:
             return None
         progress(user, [lesson], entries=entries)
         route = vocabulary_path(lesson, len(entries))
-        part = route["part"]
+        part = route["part"] + "a" if part == "short" and route["short_available"] else route["part"]
     key = f"{lesson.slug}:{action}:{part}" if lesson else "review"
     existing = LearningSession.objects.filter(
         user=user, mode=SessionMode.A1_COURSE, study_key=key, state__in=OPEN,
@@ -661,6 +738,16 @@ def start(user, *, lesson=None, action, part=""):
     elif lesson and action == "vocab-quiz" and not part:
         items = _quiz_plan(user, lesson, entries_for(lesson))
         title = "آزمون واژگان"
+    elif lesson and action == "vocab-repair" and part == "review":
+        entries = entries_for(lesson)
+        history = quiz_history(user, lesson)
+        needs_review = (
+            entry for entry in entries
+            if str(entry.pk) in history and history[str(entry.pk)][-1] != ResultCategory.CORRECT_INDEPENDENT
+        )
+        rng = sequencing.new_rng()
+        items = (_word_row(entry, entries, rng.randrange(6), quiz=True) for entry in islice(needs_review, QUIZ_SIZE))
+        title = "تمرین واژه‌های نیازمند مرور"
     elif route:
         items = _vocabulary_path_plan(user, lesson, entries, part)
         title = "جمع‌بندی واژگان" if part == "recap" else "مسیر یادگیری واژگان"
@@ -741,25 +828,34 @@ def record_practice_result(session, activity, result, *, attempt, now):
         apply_result(card, result, attempt=attempt, now=now)
 
 
-def append_review_repair(session, activity):
+def repair_details(activity):
     revision_id = activity.payload.get("a1_repair_revision")
-    limit = DAILY_REPAIRS if session.study_key == "review" else PRACTICE_REPAIRS
-    if not revision_id or session.activities.filter(payload__a1_retry=True).count() >= limit:
-        return
-    target = activity.payload.get("a1_word") or str(activity.exercise_id)
-    if target and session.activities.filter(payload__a1_retry_target=target).exists():
-        return
+    if not revision_id:
+        return None
     candidates = [str(revision_id), *[
         str(item) for item in activity.payload.get("a1_repair_alternatives", ())
     ]]
-    candidates = list(dict.fromkeys(candidates))
+    return {
+        "target": activity.payload.get("a1_word") or str(activity.exercise_id),
+        "candidates": list(dict.fromkeys(candidates)),
+    }
+
+
+def append_review_repair(session, activity):
+    repair = repair_details(activity)
+    limit = DAILY_REPAIRS if session.study_key == "review" else PRACTICE_REPAIRS
+    if not repair or session.activities.filter(payload__a1_retry=True).count() >= limit:
+        return
+    target = repair["target"]
+    if session.activities.filter(payload__a1_retry_target=target).exists():
+        return
     summary = session.activities.get(kind=ActivityKind.SUMMARY)
     recent_ids = {
         str(row.revision_id) for row in session.activities.filter(
             kind=ActivityKind.EXERCISE, order__lt=summary.order,
         ).order_by("-order")[:2] if row.revision_id
     }
-    chosen = next((item for item in candidates if item not in recent_ids), None)
+    chosen = next((item for item in repair["candidates"] if item not in recent_ids), None)
     if chosen is None:
         return
     revision = ExerciseRevision.objects.get(pk=chosen)

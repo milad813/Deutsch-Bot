@@ -22,8 +22,15 @@ from apps.curriculum.content.tutorpack import (
     validate_pack,
 )
 from apps.curriculum.levels import get_profile
-from apps.curriculum.models import LearningObjective, Lesson, LessonBeat, LessonNight, LessonObjective
+from apps.curriculum.models import (
+    LearningObjective,
+    Lesson,
+    LessonBeat,
+    LessonNight,
+    LessonObjective,
+)
 from apps.exercises.models import Exercise, LessonExercise
+from apps.speaking.missions import MISSIONS, mission_slug
 from apps.speaking.models import SpeakingTask
 
 ORDER_OFFSET = 1000
@@ -167,6 +174,10 @@ class Command(BaseCommand):
                 "lesson": lesson, "title_fa": payload["title_fa"][:200], "prompt_fa": payload["task_fa"],
                 "prompt_de": payload["model_de"][:300], "checklist": payload["checklist_fa"],
             })
+        if mission := MISSIONS.get(lesson.slug):
+            SpeakingTask.objects.get_or_create(
+                slug=mission_slug(lesson.slug), defaults={"lesson": lesson, **mission},
+            )
         self.stdout.write(self.style.SUCCESS(
             f"Lektion {pack['lektion']['number']} seed شد: "
             f"درس {'جدید' if result.created else 'موجود'}، {result.created_exercises} تمرین جدید، "

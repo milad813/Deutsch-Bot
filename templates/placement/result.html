@@ -12,7 +12,10 @@
         <h2 class="section-title mb-2">پیشنهاد شروع</h2>
         <p>{{ result.recommended_lesson.title_fa }} <span class="de muted" lang="de">{{ result.recommended_lesson.title_de }}</span></p>
         <div class="flex gap-2 mt-3">
-          <a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' result.recommended_lesson.slug %}">دیدن این درس</a>
+          <form method="post" action="{% url 'placement:accept' result.id %}">{% csrf_token %}
+            <button type="submit" class="btn btn-primary">از این درس شروع می‌کنم</button>
+          </form>
+          <a class="btn btn-secondary" href="{% url 'curriculum:lesson_detail' result.recommended_lesson.slug %}">دیدن این درس</a>
           <a class="btn btn-secondary" href="{% url 'curriculum:today' %}">برگشت به امروز</a>
         </div>
       </section>

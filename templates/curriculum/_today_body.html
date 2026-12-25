@@ -21,15 +21,35 @@
       <section class="card a1-review" aria-labelledby="today-course-title">
         <div>
           <p class="eyebrow">Starten wir! {{ course_level|default:"A1" }}</p>
-          <h2 id="today-course-title">{% if a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ {{ course_level|default:"A1" }} را کامل کردی{% endif %}</h2>
+          <h2 id="today-course-title">{% if a1_today.next_action.user_label %}{{ a1_today.next_action.user_label }}{% elif a1_today.session %}{{ a1_today.session.study_title }}{% elif a1_today.lesson %}{{ a1_today.lesson.title_fa }}{% else %}دورهٔ {{ course_level|default:"A1" }} را کامل کردی{% endif %}</h2>
+          {% if a1_today.session %}
+            <p class="muted">{{ a1_today.session.lesson.title_fa }}{% if a1_today.session.current_activity %} · فعالیت {{ a1_today.session.current_activity.order|fa_number }}{% endif %}</p>
+          {% endif %}
+          {% if a1_today.next_action.reason %}<p class="text-sm muted">{{ a1_today.next_action.reason }}</p>{% endif %}
         </div>
         <div class="progress-links-row">
-          {% if a1_today.lesson and not a1_today.session %}
+          {% if a1_today.next_action.method == 'post' and a1_today.next_action.url %}
+            <form method="post" action="{{ a1_today.next_action.url }}">{% csrf_token %}
+              <button type="submit" class="btn btn-primary" data-next-action>{{ a1_today.next_action.user_label }}</button>
+            </form>
+          {% elif a1_today.next_action.url %}
+            <a class="btn btn-primary" href="{{ a1_today.next_action.url }}" data-next-action>{{ a1_today.next_action.user_label }}</a>
+          {% endif %}
+          {% if a1_today.lesson and a1_today.learn.enabled %}
+            <a class="btn btn-ghost" href="{% url 'curriculum:pilot_report' a1_today.lesson.slug %}">گزارش سنجش و نیاز مرور</a>
+          {% endif %}
+          {% if a1_today.lesson %}
             <a class="btn btn-secondary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
+            {% if a1_today.next_action.action != 'next_lesson' and a1_today.next_lesson %}
+              <a class="btn btn-ghost" href="{% url 'curriculum:lesson_detail' a1_today.next_lesson.slug %}">ادامه به درس بعد</a>
+            {% endif %}
           {% endif %}
           <a class="btn btn-secondary" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">نقشهٔ دوره</a>
         </div>
       </section>
+      {% if a1_today.other_session %}
+        <p><a class="text-link" href="{% url 'learning:runner' a1_today.other_session.pk %}">ادامهٔ {{ a1_today.other_session.study_title }} در سطح <bdi>{{ a1_today.other_session.lesson.level }}</bdi></a></p>
+      {% endif %}
       {% include "curriculum/_a1_review.html" with review=a1_today.review %}
     </div>
   {% else %}

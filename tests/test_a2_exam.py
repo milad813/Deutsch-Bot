@@ -4,7 +4,8 @@ import pytest
 from apps.curriculum.models import Course, LessonBeat, LessonNight, Unit
 from apps.exercises.models import LessonExercise
 from apps.learning import services
-from apps.learning.tutor import start_a1_exam
+from apps.learning.session_state import ConflictError
+from apps.learning.tutor import start_a1_exam, start_l1_l4_check
 from apps.reviews.models import ReviewCard
 
 
@@ -29,6 +30,12 @@ def test_a2_exam_assessment_only_and_no_cards(user, lesson):
 
     session, created = start_a1_exam(user=user, level="A2")
     assert created is True
+    resumed, created = start_a1_exam(user=user, level="A2")
+    assert resumed == session and not created
+    with pytest.raises(ConflictError):
+        start_a1_exam(user=user, level="B1")
+    with pytest.raises(ConflictError):
+        start_l1_l4_check(user=user, level="A2")
     kinds = list(session.activities.order_by("order").values_list("kind", flat=True))
     assert kinds[0] == "teach_card"
     assert kinds[-1] == "summary"

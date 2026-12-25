@@ -14,6 +14,7 @@ from apps.learning.models import (
     SessionMode,
 )
 from apps.learning.session_state import get_session_or_404, open_presentation
+from apps.learning.summary_navigation import navigation as completion_navigation
 from apps.reviews.models import ReviewDirection
 
 
@@ -180,6 +181,7 @@ def get_snapshot(*, user, session_id) -> dict:
         "feedback": last_feedback,
         "recent_feedback": recent_feedback,
         "summary": summary,
+        "completion_navigation": completion_navigation(user, session, summary) if summary is not None else None,
     }
     run = getattr(session, "exam_run", None)
     if run is not None and run.status == ExamRun.Status.ACTIVE and current is not None:

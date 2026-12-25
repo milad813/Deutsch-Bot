@@ -339,12 +339,39 @@ def _pick_readiness_item(lesson, *, kind=None, skill=None, stage=None, predicate
     return None
 
 
+def _resume_assessment(user, level, kind):
+    existing = existing_open_session(user)
+    if existing is None:
+        return None
+
+    key = f"course-{kind}:{level}"
+    matches = existing.study_key == key
+    if existing.mode == SessionMode.REVIEW and not existing.study_key:
+        intro = existing.activities.filter(order=0).values_list("payload__title_de", flat=True).first()
+        if kind == "exam":
+            matches = intro in {f"{level} Mini-Mock", f"{level}-Check"}
+        elif intro == "Checkpoint 1–4":
+            lesson_slug = existing.activities.filter(kind=ActivityKind.ASSESSMENT_ITEM).order_by("order").values_list(
+                "payload__lesson_ref", flat=True,
+            ).first()
+            matches = Lesson.objects.filter(slug=lesson_slug, unit__course__slug=get_profile(level).course_slug).exists()
+
+    if not matches:
+        raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.")
+    if existing.state == SessionState.PAUSED:
+        from apps.learning.services import resume
+
+        resume(user=user, session_id=existing.pk)
+        existing.refresh_from_db()
+    return existing
+
+
 @transaction.atomic
 def start_l1_l4_check(*, user, level="A1"):
     """A 15-item checkpoint after Lektion 1-4: listening, reading, grammar,
     vocabulary and one free-writing task. It runs as REVIEW so it never
     schedules lesson cards."""
-    existing = existing_open_session(user)
+    existing = _resume_assessment(user, level, "check")
     if existing is not None:
         return existing, False
 
@@ -406,12 +433,14 @@ def start_l1_l4_check(*, user, level="A1"):
                 user=user,
                 mode=SessionMode.REVIEW,
                 state=SessionState.ACTIVE,
+                study_key=f"course-check:{level}",
+                study_title=f"آزمون میان‌دورهٔ {level}",
                 time_budget_minutes=35,
                 started_at=now,
                 last_active_at=now,
             )
     except IntegrityError:
-        existing = existing_open_session(user)
+        existing = _resume_assessment(user, level, "check")
         if existing is None:
             raise
         return existing, False
@@ -507,8 +536,9 @@ def _legacy_a1_exam_items(lessons):
 @transaction.atomic
 def start_a1_exam(*, user, level="A1"):
     """Start the timed A1 mini-mock; only one open flow session at a time."""
-    if existing_open_session(user) is not None:
-        raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.")
+    existing = _resume_assessment(user, level, "exam")
+    if existing is not None:
+        return existing, False
 
     lessons = list(
         Lesson.objects.filter(status="published", unit__course__slug=get_profile(level).course_slug)
@@ -529,12 +559,17 @@ def start_a1_exam(*, user, level="A1"):
                 user=user,
                 mode=SessionMode.REVIEW,
                 state=SessionState.ACTIVE,
+                study_key=f"course-exam:{level}",
+                study_title=f"آزمون پایانی {level}",
                 time_budget_minutes=exam_services.RUN_MINUTES,
                 started_at=now,
                 last_active_at=now,
             )
     except IntegrityError:
-        raise ConflictError("یک جلسهٔ باز داری؛ اول آن را تمام یا لغو کن.") from None
+        existing = _resume_assessment(user, level, "exam")
+        if existing is None:
+            raise
+        return existing, False
 
     if plan is None:
         intro_body = "شنیدن، خواندن، گرامر، واژگان و نوشتن؛ پاسخ‌ها در جمع‌بندی نمایش داده می‌شوند."

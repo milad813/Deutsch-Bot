@@ -23,8 +23,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
 
+from apps.content.a2_collocations import A2_COLLOCATIONS
 from apps.content.importer import chapter_titles_fa
-from apps.content.parsing import POS_MAP, parse_article, parse_verb_forms
 from apps.content.models import (
     Example,
     LessonVocabulary,
@@ -37,6 +37,7 @@ from apps.content.models import (
     VocabularyEntry,
     WordForm,
 )
+from apps.content.parsing import POS_MAP, parse_article, parse_verb_forms
 from apps.content.vocabulary_refresh import VocabularyRefreshError, refresh_a1
 from apps.curriculum.models import CEFRLevel, ContentStatus
 from apps.learning.models import SessionActivity
@@ -107,6 +108,12 @@ class Command(BaseCommand):
             raise CommandError(
                 f"سطح ردیف‌های CSV ({', '.join(sorted(row_levels))}) با --level {level} نمی‌خواند."
             )
+        if slug == DEFAULT_SLUGS["A2"]:
+            for row in rows:
+                collocation = A2_COLLOCATIONS.get((row["lesson_number"], row["german"]))
+                fields = ("collocation_de", "collocation_fa", "collocation_en")
+                if collocation and row["word_type"] == "Verb" and not any(row[field] for field in fields):
+                    row.update(zip(fields, collocation))
         existing = VocabularyBook.objects.filter(slug=slug).first()
         if existing is not None and existing.level != level:
             raise CommandError(f"کتاب «{slug}» با سطح {existing.level} وجود دارد؛ سطح ناسازگار است.")

@@ -274,6 +274,12 @@ def finish(*, user, session_id, force: bool = False) -> dict:
         session.state_version += 1
         session.save(update_fields=["state", "completed_at", "current_activity", "state_version", "updated_at"])
         return summary
+    if session.mode == SessionMode.A1_COURSE and ":pilot" in (session.study_key or ""):
+        from apps.learning import pilot_flow
+
+        pilot_data = pilot_flow.summary(user, session)
+        summary = {**summary, **pilot_data}
+        summary["pilot"] = True
     summary_activity.payload = {**summary_activity.payload, "summary": summary}
     summary_activity.state = ActivityState.COMPLETED
     summary_activity.completed_at = now

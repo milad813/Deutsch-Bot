@@ -11,11 +11,11 @@
   {% if data.a1_origin %}<p class="text-sm muted mb-2">مرورِ {{ data.title_fa }} درس {{ data.a1_origin|fa_number }}</p>
   {% elif data.a1_retry %}<p class="text-sm muted mb-2">تلاش دوباره روی یکی از اشتباه‌های همین جلسه</p>{% endif %}
 
-  {% if data.prompt.a1_audio %}
+  {% if data.prompt.a1_audio and not data.assessment %}
     <div class="prompt-block">
       {% include "partials/speak_button.html" with text=data.prompt.a1_audio size=28 accessible_label="شنیدن جملهٔ آلمانی" %}
-      <details{% if response %} open{% endif %}>
-        <summary>خواندن متن آلمانی</summary>
+      <details data-transcript{% if response %} open{% endif %}>
+        <summary>خواندن متن آلمانی (کمک)</summary>
         <p lang="de" dir="ltr">{{ data.prompt.a1_audio }}</p>
       </details>
     </div>

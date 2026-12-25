@@ -176,11 +176,16 @@
       <span class="kpi-icon" aria-hidden="true">{% include 'partials/icon.html' with name='clock' size=20 %}</span>
       <h2>نگهداری دانش</h2>
       {% if retention_1d %}
-        <strong>۱ روزه: {% widthratio retention_1d 100 100|fa_number %}٪</strong>
-        <strong>۷ روزه: {% widthratio retention_7d 100 100|fa_number %}٪</strong>
+        <p><strong>۱ روزه:</strong> {{ retention_1d.successes|fa_number }} درست از {{ retention_1d.eligible|fa_number }} سوال واجد شرایط · {{ retention_1d.due|fa_number }} موعددار</p>
       {% else %}
-        <p class="muted">دادهٔ کافی نداریم؛ این عدد بعد از بررسی‌های دیرهنگام محاسبه می‌شود.</p>
+        <p class="muted">یادآوری ۱ روزه: دادهٔ کافی نداریم.</p>
       {% endif %}
+      {% if retention_7d %}
+        <p><strong>۷ روزه:</strong> {{ retention_7d.successes|fa_number }} درست از {{ retention_7d.eligible|fa_number }} سوال واجد شرایط · {{ retention_7d.due|fa_number }} موعددار</p>
+      {% else %}
+        <p class="muted">یادآوری ۷ روزه: دادهٔ کافی نداریم.</p>
+      {% endif %}
+      <p class="text-xs faint">این‌ها پاسخ به سوال‌های تازه و بدون راهنما در پنجرهٔ زمانی‌اند؛ نه پیش‌بینی FSRS و نه تمرین معمولی.</p>
     </article>
     <article class="card progress-actions-card">
       <h2>قدم بعدی</h2>

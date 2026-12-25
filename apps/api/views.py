@@ -183,8 +183,28 @@ def goals(request):
 @api_methods("GET")
 @api_login_required
 def today(request):
+    from apps.accounts.levels import level_for_request
+    from apps.curriculum.selectors import course_lessons as course_lessons_query
+    from apps.learning import a1_course, next_action as next_action_service, pilot, pilot_flow
+    from apps.learning.models import LearningSession, SessionMode
+
     data = today_data(request.user)
     active_session = data["active_session"]
+    level = level_for_request(request)
+    lessons = list(course_lessons_query(level).select_related("unit").order_by("unit__order"))
+    if lessons:
+        a1_course.progress(request.user, lessons)
+        for lesson in lessons:
+            if pilot.is_enabled(lesson):
+                pilot_flow.progress_snapshot(request.user, lesson)
+        open_sessions = list(LearningSession.objects.filter(
+            user=request.user, mode=SessionMode.A1_COURSE,
+            state__in=a1_course.OPEN, lesson__isnull=False,
+        ).select_related("lesson__unit__course"))
+        from apps.curriculum.views import resolve_today_action
+
+        action = resolve_today_action(request, level, lessons, open_sessions, data.get("due_count", 0))
+        data["next_action"] = action.as_dict()
     return ok_response(
         {
             "active_session": None
@@ -212,6 +232,7 @@ def today(request):
             ],
             "today": {key: data["today"][key] for key in ("attempts", "observations", "sessions")},
             "goals": data["goals"],
+            "next_action": data.get("next_action"),
         }
     )
 

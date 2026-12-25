@@ -4218,3 +4218,32 @@ html[dir="rtl"] .sidebar-nav .nav-link[aria-current="page"]::before { content: n
 @media (max-width: 599px) {
   .study-hero { padding-top: clamp(1.25rem, 3.5vw, 2.2rem); }
 }
+
+/* ---- Learning redesign pilot (A1 lesson 1) ---- */
+.pilot-dialogue { display: grid; gap: .6rem; margin-top: .75rem; }
+.pilot-line {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem;
+  padding: .6rem .75rem; border-radius: .75rem;
+  background: var(--surface-subtle, var(--soft, #f4f5fb));
+  line-height: 1.55;
+}
+.pilot-speaker { font-size: .8rem; font-weight: 700; opacity: .75; }
+.pilot-line .de { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.pilot-option { width: 100%; min-height: 48px; text-align: start; }
+.pilot-check { margin-bottom: .4rem; }
+.pilot-ok { color: var(--success-fg, #166534); }
+.pilot-example { padding-block: .35rem; }
+.pilot-example + .pilot-example { border-top: 1px dashed var(--border, #d7dae5); }
+.pilot-entry { margin-block: 1rem; }
+.pilot-reason { flex-basis: 100%; }
+.pilot-objective-list { display: grid; gap: .9rem; }
+.pilot-result h2 { font-weight: 700; }
+.pilot-pass { border-inline-start: 4px solid var(--success-fg, #166534); }
+.pilot-needs-support { border-inline-start: 4px solid var(--warning-fg, #92400e); }
+.pilot-delay-row { margin-block: .6rem; }
+@media (max-width: 420px) {
+  .pilot-reason { font-size: .9rem; }
+  .a1-today .progress-links-row .btn { width: 100%; min-height: 48px; }
+  .pilot-entry .progress-links-row .btn,
+  .pilot-report .progress-links-row .btn { width: 100%; min-height: 48px; }
+}

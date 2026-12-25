@@ -68,6 +68,10 @@
 
   <div class="session-layout">
     <div class="session-main">
+      {% if vocabulary_round %}
+        {% include "learning/partials/vocabulary_round.html" %}
+        <div data-vocabulary-round-fallback>
+      {% endif %}
       {% if snapshot.recent_feedback and snapshot.session.state == 'active' %}
         <details class="inline-study-feedback">
           <summary><span role="status">{% include "partials/icon.html" with name="check" size=16 %} پاسخ قبلی درست بود</span>
@@ -149,6 +153,7 @@
           </form>
         </div>
       {% endif %}
+      {% if vocabulary_round %}</div>{% endif %}
     </div>
 
     <aside class="session-rail" aria-label="مراحل جلسه">

@@ -18,3 +18,5 @@ def test_a2_csv_import_builds_level_book():
     assert book.level == "A2"
     assert book.chapters.count() == 12
     assert book.chapters.get(order=1).entries.count() == 68
+
+    assert sum(chapter.entries.exclude(collocation_de="").count() for chapter in book.chapters.all()) == 67

@@ -6,17 +6,18 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.ai import services as ai_services
 from apps.api.partials import partial_json, wants_partial
 from apps.curriculum.content.level_topics import topics_for
 from apps.curriculum.levels import PROFILES, get_profile
 from apps.learning import a1_course
 from apps.learning.a1_questions import grammar_question_counts, normalize
 from apps.learning.session_state import NotFoundError
+from apps.speaking.missions import mission_slug
 
 from .models import ContentStatus, Lesson
 
-
-STUDY_ACTIONS = {"vocab", "vocab-path", "grammar", "grammar-extra"}
+STUDY_ACTIONS = {"vocab", "vocab-path", "grammar", "grammar-extra", "vocab-repair"}
 
 
 def get_lesson(slug):
@@ -33,7 +34,12 @@ def get_lesson(slug):
 
 
 def lesson_context(user, lesson, section=""):
-    a1_course.progress(user, [lesson])
+    from apps.learning import pilot, pilot_flow
+
+    if pilot.is_enabled(lesson):
+        pilot_flow.progress_snapshot(user, lesson)
+    else:
+        a1_course.progress(user, [lesson])
     prefix = lesson.slug + ":"
     completed, running = lesson.study["completed"], lesson.study["running"]
 
@@ -55,9 +61,31 @@ def lesson_context(user, lesson, section=""):
                 "extra_running": f"{prefix}grammar-extra:{topic.key}" in running,
                 "main_count": main_count, "extra_count": extra_count,
             })
+    tasks = list(lesson.speaking_tasks.filter(status=ContentStatus.PUBLISHED))
+    mission = next((task for task in tasks if task.slug == mission_slug(lesson.slug)), tasks[0] if tasks else None)
+    pilot_info = None
+    if pilot.is_enabled(lesson):
+        content = pilot.content_for(lesson) or {}
+        study = lesson.study
+        delayed = study.get("delayed", {})
+        due = next((key for key, window in delayed.items() if window.get("due")), None)
+        pilot_info = {
+            "enabled": True,
+            "content": content,
+            "study": study,
+            "checkpoint_achieved": bool(study.get("checkpoint_achieved")),
+            "needs_support": bool(study.get("needs_support")),
+            "due_probe": due,
+            "objectives": study.get("objective_progress") or [],
+        }
     return {
         "lesson": lesson, "section": section, "path": path, "topics": topics,
+        "pilot": pilot_info,
         "quiz": {"ready": bool(lesson.study["words"]), "running": f"{prefix}vocab-quiz:" in running},
+        "repair_running": f"{prefix}vocab-repair:review" in running,
+        "mission": mission,
+        "speaking_tasks": [task for task in tasks if task != mission],
+        "ai_available": ai_services.available(),
         "has_archive": lesson.nights.exists(),
         "course_level": lesson.level or "A1",
         "course_label": get_profile(lesson.level or "A1").label_fa,
@@ -126,3 +154,40 @@ def quiz_start(request, slug):
 @require_POST
 def review_start(request):
     return _start(request, action="review")
+
+@login_required
+@require_POST
+def pilot_start(request, slug, purpose):
+    from apps.learning import pilot, pilot_flow
+
+    lesson = get_lesson(slug)
+    if not pilot.is_enabled(lesson):
+        raise Http404
+    if purpose not in pilot_flow.ACTION_PURPOSES and purpose != "pilot-checkpoint":
+        raise Http404
+    action = "pilot-checkpoint" if purpose == "pilot-checkpoint" else purpose
+    try:
+        session, resumed = pilot_flow.start(request.user, lesson=lesson, purpose=action)
+    except Exception as exc:  # ServiceError
+        from apps.learning.services import ServiceError
+
+        if isinstance(exc, ServiceError):
+            messages.error(request, exc.message_fa)
+            return redirect("curriculum:a1_section", slug=slug, section="vocabulary")
+        raise
+    return redirect("learning:runner", session_id=session.pk)
+
+
+@login_required
+def pilot_summary(request, slug):
+    """Persian evidence report for the pilot lesson (what was practised/demonstrated)."""
+    from apps.learning import pilot, pilot_flow
+
+    lesson = get_lesson(slug)
+    if not pilot.is_enabled(lesson):
+        raise Http404
+    study = pilot_flow.progress_snapshot(request.user, lesson)
+    return render(request, "curriculum/_pilot_report.html" if wants_partial(request) else "curriculum/pilot_report.html", {
+        "lesson": lesson, "study": study, "objectives": study.get("objective_progress") or [],
+        "delayed": study.get("delayed", {}),
+    })

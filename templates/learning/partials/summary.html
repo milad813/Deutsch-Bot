@@ -6,7 +6,17 @@
     <div>
       {% if summary.a1_title %}
         <h2 class="text-xl font-bold">{{ summary.a1_title }} · پایان جلسه</h2>
-        {% if summary.a1_quiz %}
+        {% if summary.pilot %}
+          <p>{{ summary.title_fa }}</p>
+          {% if summary.checkpoint_achieved %}
+            <p class="font-semibold">سنجش درس انجام شد: {{ summary.demonstrated|length|fa_number }} هدف از {{ summary.objectives|length|fa_number }} هدف نشان داده شد.</p>
+          {% elif summary.needs_support %}
+            <p class="font-semibold">این جلسه سنجش درس را قبول نکرد؛ تمرین جبرانی با سوال‌های تازه پیشنهاد می‌شود.</p>
+          {% elif summary.practiced %}
+            <p>تمرین شد: {% for row in summary.practiced %}{{ row.objective_label|default:row.objective }} ({{ row.counts.responses|fa_number }} پاسخ) {% if not forloop.last %}· {% endif %}{% endfor %}. این تمرین، سنجش درس نیست.</p>
+          {% endif %}
+          {% if summary.next_action %}<p class="text-sm muted">گام بعدی: {{ summary.next_action.reason }}</p>{% endif %}
+        {% elif summary.a1_quiz %}
           <p>{{ summary.a1_quiz.tested|fa_number }} از {{ summary.a1_quiz.words|fa_number }} واژه آزموده شد · {{ summary.a1_quiz.wrong|fa_number }} مورد برای تمرین دوباره</p>
         {% endif %}
       {% elif mode == 'review' %}
@@ -32,25 +42,23 @@
       <p class="font-semibold">مینی‌ماک A1: {{ summary.exam.total_points|fa_number }} از ۱۰۰ ·
         {% if summary.exam.passed %}قبول{% elif summary.exam.passed is None %}در انتظار خودارزیابی نوشتن{% else %}زیر حد قبولی{% endif %}
       </p>
-      <a class="btn btn-secondary btn-sm mt-2" href="{{ summary.exam.result_url }}">کارنامهٔ آزمون و پاسخ‌ها</a>
     </div>
   {% endif %}
-  {% if summary.a1_title %}
-    <div class="progress-links-row">
-      {% if summary.a1_vocab_next %}
-        <form method="post" action="{% url 'curriculum:a1_study_start' summary.a1_lesson_slug 'vocab-path' 'continue' %}" data-ajax-form data-api="{% url 'api:a1_study_start' summary.a1_lesson_slug 'vocab-path' 'continue' %}">{% csrf_token %}
-          <button class="btn btn-primary" type="submit">ادامهٔ مسیر واژگان</button>
-        </form>
-      {% endif %}
-      {% if summary.a1_lesson_slug %}<a class="btn btn-primary" href="{% url 'curriculum:lesson_detail' summary.a1_lesson_slug %}">برگشت به درس</a>{% endif %}
-      <a class="btn btn-secondary" href="{% url 'curriculum:starten_path' %}">نقشهٔ دوره</a>
-    </div>
-    {% if summary.a1_wrong_answers %}
-      <details class="a1-errors">
-        <summary>سؤال‌هایی که نیاز به تمرین دارند</summary>
-        <ul>{% for item in summary.a1_wrong_answers %}<li>{{ item.question }} {% if item.source %}<bdi lang="de">{{ item.source }}</bdi>{% endif %}</li>{% endfor %}</ul>
-      </details>
+  {% with action=snapshot.completion_navigation.primary %}
+    {% if action.api %}
+      <form method="post" action="{{ action.url }}" data-ajax-form data-api="{{ action.api }}" class="my-4">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary" data-summary-next>{{ action.label }}</button>
+      </form>
+    {% else %}
+      <div class="my-4"><a class="btn btn-primary" data-summary-next href="{{ action.url }}">{{ action.label }}</a></div>
     {% endif %}
+  {% endwith %}
+  {% if summary.a1_wrong_answers %}
+    <details class="a1-errors">
+      <summary>سؤال‌هایی که نیاز به تمرین دارند</summary>
+      <ul>{% for item in summary.a1_wrong_answers %}<li>{{ item.question }} {% if item.source %}<bdi lang="de">{{ item.source }}</bdi>{% endif %}</li>{% endfor %}</ul>
+    </details>
   {% endif %}
 
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 my-4">
@@ -79,38 +87,6 @@
           {% endfor %}
         </div>
       {% endif %}
-    </div>
-  {% endif %}
-
-  {% if summary.has_extra_practice %}
-    <form method="post" action="{% url 'learning:extra_practice' summary.lesson_slug summary.night_number %}" data-ajax-form data-api="{% url 'api:archive_practice' summary.lesson_slug summary.night_number %}" class="my-3">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-secondary">تمرین بیشتر همین موضوع</button>
-    </form>
-  {% endif %}
-
-  {% if summary.next_night %}
-    <div class="next-night-card">
-      <div>
-        <p class="text-xs muted mb-1">شب بعد</p>
-        <p class="font-semibold">شب {{ summary.next_night.number|fa_number }} — {{ summary.next_night.title_fa }}</p>
-        <p class="text-sm muted de" lang="de">{{ summary.next_night.title_de }}</p>
-        <p class="text-xs faint mt-1">حدود {{ summary.next_night.minutes|fa_number }} دقیقه</p>
-      </div>
-      <form method="post" action="{% url 'learning:start_night' summary.next_night.lesson_slug summary.next_night.number %}" data-ajax-form data-api="{% url 'api:archive_night' summary.next_night.lesson_slug summary.next_night.number %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-primary">
-          {% include "partials/icon.html" with name="play" size=18 %}ادامه به شب {{ summary.next_night.number|fa_number }}
-        </button>
-      </form>
-    </div>
-  {% elif summary.lesson_complete %}
-    <div class="next-night-card">
-      <div>
-        <p class="font-semibold">این Lektion کامل شد.</p>
-        <p class="text-sm muted">از نقشهٔ A1 Lektion بعد را انتخاب کن یا یک مرور کوتاه انجام بده.</p>
-      </div>
-      <a href="{% url 'curriculum:starten_path' %}" class="btn btn-primary">نقشهٔ A1</a>
     </div>
   {% endif %}
 
@@ -214,12 +190,34 @@
 
   <p class="text-xs faint mt-3">تکمیل جلسه معیار تسلط بلندمدت نیست؛ یادآوری مستقل با فاصله، شاهد ماندگاری است.</p>
 
-  <div class="flex gap-3 flex-wrap mt-4">
-    <a href="{% url 'curriculum:today' %}" class="btn btn-primary">بازگشت به امروز</a>
-    {% if summary.lesson_slug and summary.night_number and summary.has_homework != False %}
-      <a href="{% url 'learning:homework' summary.lesson_slug summary.night_number %}" class="btn btn-secondary">تمرین بیشتر و Arbeitsbuch</a>
-    {% endif %}
-    <a href="{% url 'reviews:queue' %}" class="btn btn-secondary">صف مرور</a>
-    <a href="{% url 'mistakes:list' %}" class="btn btn-secondary">دفترچهٔ اشتباهات</a>
-  </div>
+  <details class="summary-details">
+    <summary class="cursor-pointer text-sm link-brand">گزینه‌های دیگر</summary>
+    {% url 'curriculum:today' as today_url %}
+    {% with nav=snapshot.completion_navigation %}
+      <ul class="mt-2 space-y-2">
+        {% if nav.lesson and nav.lesson.url != nav.primary.url %}
+          <li><a href="{{ nav.lesson.url }}" class="text-link">{{ nav.lesson.label }}</a></li>
+        {% endif %}
+        {% if nav.course and nav.course.url != nav.primary.url %}
+          <li><a href="{{ nav.course.url }}" class="text-link">{{ nav.course.label }}</a></li>
+        {% endif %}
+        {% if nav.primary.url != today_url %}
+          <li><a href="{{ today_url }}" class="text-link">بازگشت به امروز</a></li>
+        {% endif %}
+        {% if summary.lesson_slug and summary.night_number and summary.has_homework != False %}
+          <li><a href="{% url 'learning:homework' summary.lesson_slug summary.night_number %}" class="text-link">تمرین بیشتر و Arbeitsbuch</a></li>
+        {% endif %}
+        {% if summary.has_extra_practice and summary.lesson_slug and summary.night_number %}
+          <li>
+            <form method="post" action="{% url 'learning:extra_practice' summary.lesson_slug summary.night_number %}" data-ajax-form data-api="{% url 'api:archive_practice' summary.lesson_slug summary.night_number %}">
+              {% csrf_token %}
+              <button type="submit" class="text-link">تمرین بیشتر همین موضوع</button>
+            </form>
+          </li>
+        {% endif %}
+        <li><a href="{% url 'reviews:queue' %}" class="text-link">صف مرور</a></li>
+        <li><a href="{% url 'mistakes:list' %}" class="text-link">دفترچهٔ اشتباهات</a></li>
+      </ul>
+    {% endwith %}
+  </details>
 </div>

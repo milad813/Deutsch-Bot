@@ -1,0 +1,28 @@
+{% load static %}
+<section class="card" hidden data-course-round
+         data-sync-url="{% url 'api:vocabulary_round_sync' snapshot.session.id %}">
+  {% csrf_token %}
+  {{ vocabulary_round.plan|json_script }}
+  {% if vocabulary_round.preload_scene %}<img hidden src="{% static 'images/a1-scenes.webp' %}" alt="" decoding="async">{% endif %}
+  {% if vocabulary_round.preload_weather %}<img hidden src="{% static 'images/a1-weather.webp' %}" alt="" decoding="async">{% endif %}
+  <div data-round-steps>
+    {% for item in vocabulary_round.steps %}
+      {% if item.observation %}
+        <div data-round-question="{{ item.order }}" data-round-card hidden>
+          {% include "learning/partials/observation.html" with data=item.observation round_observation=True picture_loading="eager" only %}
+        </div>
+      {% else %}
+        {% include "learning/partials/round_question.html" with item=item only %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% for item in vocabulary_round.repair_questions %}
+    <template data-round-repair="{{ item.revision }}">
+      {% include "learning/partials/round_question.html" with item=item only %}
+    </template>
+  {% endfor %}
+  <h2 hidden data-round-finished tabindex="-1">راند را تمام کردی</h2>
+  <p class="text-sm muted mt-3" role="status" data-round-status></p>
+  <button type="button" class="btn btn-secondary" hidden data-round-retry>تلاش دوباره</button>
+  <a class="btn btn-primary" hidden data-round-summary href="{% url 'learning:runner' snapshot.session.id %}">دیدن جمع‌بندی</a>
+</section>

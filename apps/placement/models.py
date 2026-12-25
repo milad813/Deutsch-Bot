@@ -13,6 +13,7 @@ class PlacementResult(models.Model):
     recommended_lesson = models.ForeignKey(
         "curriculum.Lesson", on_delete=models.SET_NULL, null=True, blank=True, related_name="placement_recommendations"
     )
+    accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

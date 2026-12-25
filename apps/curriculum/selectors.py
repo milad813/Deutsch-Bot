@@ -347,11 +347,23 @@ def starten_exam_available(user, *, through_unit=None, level="A1"):
     expected = profile.nights_per_unit * 4 if through_unit == 4 else profile.nights_per_unit * profile.units
     if len(scheduled) >= expected and all(number in completed.get(lesson_id, ()) for lesson_id, number in scheduled):
         return True
-    from apps.learning.a1_course import progress
+    from apps.learning import course_progress
 
-    completed_units = {lesson.unit.order for lesson in progress(user, list(lessons.select_related("unit")))
-                       if lesson.study["done"]}
-    return set(range(1, (through_unit or 12) + 1)) <= completed_units
+    scope = list(lessons.select_related("unit"))
+    evidence = course_progress.lesson_evidence(user, scope)
+    # Course-mode eligibility: every scoped lesson has an authored checkpoint
+    # and all of its designated core objectives are demonstrated. Visiting or
+    # failing every item is coverage only and never unlocks the exam.
+    from apps.learning.pilot import checkpoint_objectives
+    objectives = {str(lesson.pk): checkpoint_objectives(lesson) for lesson in scope}
+    summaries = course_progress.aggregate(
+        evidence, objectives, now=timezone.now(),
+    )
+    scoped_units = set(range(1, (through_unit or 12) + 1))
+    return bool(scope) and all(
+        lesson.unit.order in scoped_units and summaries[str(lesson.pk)]["checkpoint_achieved"]
+        for lesson in scope
+    ) and scoped_units <= {lesson.unit.order for lesson in scope}
 
 
 def starten_archive_unlocks(user, lessons):

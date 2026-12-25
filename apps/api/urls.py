@@ -81,6 +81,7 @@ urlpatterns = [
     path("sessions/<uuid:session_id>/", session_views.snapshot, name="session_snapshot"),
     path("sessions/<uuid:session_id>/present/<int:order>/", session_views.present, name="session_present"),
     path("sessions/<uuid:session_id>/attempts/<int:order>/", session_views.attempt, name="session_attempt"),
+    path("sessions/<uuid:session_id>/vocabulary-round/", session_views.vocabulary_round_sync, name="vocabulary_round_sync"),
     path("sessions/<uuid:session_id>/hint/<int:order>/", session_views.hint, name="session_hint"),
     path("sessions/<uuid:session_id>/observe/<int:order>/", session_views.observe, name="session_observe"),
     path("sessions/<uuid:session_id>/unavailable/<int:order>/", session_views.unavailable, name="session_unavailable"),

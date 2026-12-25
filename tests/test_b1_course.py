@@ -51,3 +51,19 @@ def test_b1_goal_codes_are_level_scoped(b1_lesson):
 
     codes = set(LearningObjective.objects.filter(code__startswith="b1-").values_list("code", flat=True))
     assert any(code.startswith("b1-study-") for code in codes)
+
+
+def test_placement_and_mission_use_published_b1_lesson(client, user, b1_lesson):
+    from django.urls import reverse
+
+    client.force_login(user)
+    page = client.get(reverse("placement:test"), {"level": "B1"})
+    questions = page.context["questions"]
+    assert questions and questions[0]["lesson"] == b1_lesson
+    lesson_page = client.get(reverse("curriculum:lesson_detail", args=[b1_lesson.slug]))
+    mission_url = reverse("speaking:task", args=[f"lesson-mission-{b1_lesson.slug}"])
+    assert mission_url in lesson_page.content.decode()
+    assert client.get(mission_url).status_code == 200
+    submit = reverse("speaking:submit", args=[f"lesson-mission-{b1_lesson.slug}"])
+    response = client.post(submit, {"note": "Ich lerne Deutsch."}, follow=True)
+    assert "Ich lerne Deutsch." in response.content.decode()

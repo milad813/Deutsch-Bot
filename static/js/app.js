@@ -312,6 +312,246 @@
   }
 
   document.addEventListener("submit", submitRunnerForm);
+
+  var activeVocabularyRoundSync;
+  window.addEventListener("online", function () { activeVocabularyRoundSync?.(); });
+  window.addEventListener("offline", function () { activeVocabularyRoundSync?.(); });
+
+  function initVocabularyRound(root) {
+    var round = root.querySelector("[data-course-round]");
+    if (!round || round.dataset.ready || !window.crypto?.randomUUID) return;
+    var url = round.dataset.syncUrl;
+    var storageKey = "deutsch:round:" + url;
+    var questions = Array.from(round.querySelectorAll("[data-round-question]"));
+    var done = round.querySelector("[data-round-finished]");
+    var status = round.querySelector("[data-round-status]");
+    var retry = round.querySelector("[data-round-retry]");
+    var summary = round.querySelector("[data-round-summary]");
+    var steps = round.querySelector("[data-round-steps]");
+    var plan = JSON.parse(round.querySelector('script[type="application/json"]').textContent);
+    var repaired = new Set(plan.targets);
+    var csrf = round.querySelector("[name='csrfmiddlewaretoken']").value;
+    var index = 0;
+    var answered = false;
+    var syncing = false;
+    var complete = false;
+    var summaryUi;
+    var timer;
+
+    function pending() {
+      return JSON.parse(localStorage.getItem(storageKey) || "[]");
+    }
+
+    function appendRepair(question, choice) {
+      // Match the server's ordered candidates, repeated-target guard and two-question tail.
+      var repair = plan.repairs[choice.order];
+      if (!repair || repaired.has(repair.target) || repaired.size >= plan.limit ||
+          question.querySelector("[data-round-correct]").dataset.roundOption === choice.option_id) return;
+      var revision = repair.candidates.find(function (candidate) { return !plan.tail.includes(candidate); });
+      if (!revision) return;
+      var template = round.querySelector('[data-round-repair="' + revision + '"]');
+      var step = template.content.firstElementChild.cloneNode(true);
+      step.dataset.roundQuestion = Number(questions[questions.length - 1].dataset.roundQuestion) + 1;
+      steps.appendChild(step);
+      questions.push(step);
+      initSpeakButtons(step);
+      repaired.add(repair.target);
+      plan.tail = plan.tail.concat(revision).slice(-2);
+    }
+
+    try {
+      var saved = pending();
+      if (!Array.isArray(saved)) return;
+      // Probe for disabled/quota-limited storage before replacing the online form.
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+      var byOrder = new Map(saved.map(function (row) { return [row.order, row]; }));
+      while (index < questions.length) {
+        var savedChoice = byOrder.get(Number(questions[index].dataset.roundQuestion));
+        if (!savedChoice) break;
+        if (!savedChoice.observation) appendRepair(questions[index], savedChoice);
+        index += 1;
+      }
+    } catch (error) {
+      return;
+    }
+
+    function localeNumber(number) {
+      return number.toLocaleString("fa-IR");
+    }
+
+    function showQuestion(focus) {
+      questions.forEach(function (question, position) { question.hidden = position !== index; });
+      var question = questions[index];
+      var lastOrder = Number(questions[questions.length - 1].dataset.roundQuestion);
+      var runner = round.closest("#runner-root");
+      var progress = runner.querySelector(".progress-track");
+      var completed = question ? Number(question.dataset.roundQuestion) - 1 : lastOrder;
+      progress.setAttribute("aria-valuemax", lastOrder);
+      progress.setAttribute("aria-valuenow", completed);
+      progress.querySelector(".progress-fill").style.width = (100 * completed / lastOrder) + "%";
+      runner.querySelector(".session-activity-count").textContent = question
+        ? "فعالیت " + localeNumber(completed + 1) + " از " + localeNumber(lastOrder)
+        : localeNumber(lastOrder) + " فعالیت کامل شد";
+      answered = false;
+      done.hidden = Boolean(question);
+      summary.hidden = !complete || Boolean(question);
+      if (!question && showSummary()) return;
+      if (focus) {
+        var heading = question ? question.querySelector("h2") : done;
+        if (heading) {
+          heading.setAttribute("tabindex", "-1");
+          heading.focus();
+        }
+        if (question) maybeAutoSpeak(question);
+      }
+    }
+
+    function schedule(delay) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(sync, delay);
+    }
+
+    function showSummary() {
+      if (!round.isConnected || index < questions.length || !summaryUi?.html) return false;
+      return window.deutschApp.swapMain(summaryUi);
+    }
+
+    async function sync() {
+      window.clearTimeout(timer);
+      if (!round.isConnected || syncing) return;
+      var batch;
+      try {
+        batch = pending().slice(0, plan.batch_size);
+      } catch (error) {
+        status.textContent = "مرورگر اجازهٔ خواندن پاسخ‌های ذخیره‌شده را نمی‌دهد.";
+        return;
+      }
+      if (!batch.length) return;
+      if (!navigator.onLine) {
+        retry.hidden = true;
+        status.textContent = "پاسخ‌ها روی این دستگاه ذخیره‌اند. با وصل‌شدن اینترنت ارسال می‌شوند.";
+        return;
+      }
+
+      syncing = true;
+      retry.hidden = true;
+      status.textContent = "در حال ثبت پاسخ‌ها…";
+      var controller = new AbortController();
+      var timeout = window.setTimeout(function () { controller.abort(); }, 18000);
+      try {
+        var response = await fetch(url, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {"Accept": "application/json", "Content-Type": "application/json", "X-CSRFToken": csrf},
+          body: JSON.stringify({answers: batch}),
+          signal: controller.signal,
+        });
+        var result = await response.json().catch(function () { return {}; });
+        if (!response.ok || !result.ok) {
+          if (response.status < 500 && response.status !== 429) {
+            status.textContent = (result.error?.message_fa || "راند در سرور در دسترس نیست.")
+              + " پاسخ‌های ارسال‌نشده روی این دستگاه محفوظ‌اند.";
+            retry.hidden = false;
+            return;
+          }
+          throw new Error("sync failed");
+        }
+        var accepted = new Set(batch.map(function (row) { return row.idempotency_key; }));
+        var remaining = pending().filter(function (row) { return !accepted.has(row.idempotency_key); });
+        if (remaining.length) localStorage.setItem(storageKey, JSON.stringify(remaining));
+        else localStorage.removeItem(storageKey);
+        complete = Boolean(result.data.complete);
+        summaryUi = result.ui;
+        summary.hidden = !complete || index < questions.length;
+        status.textContent = remaining.length ? "پاسخ‌های تازه آمادهٔ ارسال‌اند." : "پاسخ‌ها ثبت شدند.";
+        if (!showSummary() && remaining.length) schedule(0);
+      } catch (error) {
+        status.textContent = "ثبت پاسخ‌ها طول کشید. پاسخ‌ها روی این دستگاه محفوظ‌اند.";
+        retry.hidden = false;
+        schedule(12000);
+      } finally {
+        window.clearTimeout(timeout);
+        syncing = false;
+      }
+    }
+
+    round.addEventListener("toggle", function (event) {
+      if (event.target.matches("[data-round-transcript]") && event.target.open) {
+        event.target.dataset.used = "1";
+      }
+    }, true);
+
+    round.addEventListener("click", function (event) {
+      var button = event.target.closest("button");
+      if (!button) return;
+      if (button === retry) {
+        sync();
+        return;
+      }
+      if (button.hasAttribute("data-round-next")) {
+        if (answered) {
+          index += 1;
+          showQuestion(true);
+          if (index === questions.length) schedule(0);
+        }
+        return;
+      }
+      var observation = button.hasAttribute("data-round-observe");
+      if ((!observation && !button.hasAttribute("data-round-option")) || answered) return;
+      var question = questions[index];
+      var order = Number(question.dataset.roundQuestion);
+      var transcript = question.querySelector("[data-round-transcript]");
+      var choice;
+      try {
+        var queued = pending();
+        choice = queued.find(function (row) { return row.order === order; });
+        if (!choice) {
+          choice = {order: order, idempotency_key: window.crypto.randomUUID()};
+          if (observation) choice.observation = true;
+          else {
+            choice.option_id = button.dataset.roundOption;
+            choice.used_transcript = Boolean(transcript && (transcript.open || transcript.dataset.used));
+          }
+          localStorage.setItem(storageKey, JSON.stringify(queued.concat(choice)));
+        }
+      } catch (error) {
+        status.textContent = "ذخیرهٔ پاسخ روی دستگاه ممکن نشد. دوباره تلاش کن.";
+        return;
+      }
+      stopSessionAudio();
+      status.textContent = "پیشرفت روی این دستگاه ذخیره شد.";
+      schedule(900);
+      if (observation) {
+        index += 1;
+        showQuestion(true);
+        if (index === questions.length) schedule(0);
+        return;
+      }
+      answered = true;
+      appendRepair(question, choice);
+      var correct = question.querySelector("[data-round-correct]");
+      var isCorrect = correct.dataset.roundOption === choice.option_id;
+      var selected = question.querySelector('[data-round-option="' + choice.option_id + '"]');
+      question.querySelectorAll("[data-round-option]").forEach(function (option) { option.disabled = true; });
+      correct.classList.replace("btn-ghost", "btn-primary");
+      question.querySelector("[data-round-result]").textContent = isCorrect
+        ? (choice.used_transcript ? "درست بود، با کمک متن." : "درست بود.")
+        : "پاسخ درست نبود. گزینهٔ درست مشخص شده است.";
+      question.querySelector("[data-round-feedback]").hidden = false;
+      question.querySelector("[data-round-explanation]").textContent = selected.dataset.roundNote;
+      var next = question.querySelector("[data-round-next]");
+      next.textContent = index + 1 === questions.length ? "پایان راند"
+        : questions[index + 1].hasAttribute("data-round-card") ? "ادامه" : "سؤال بعد";
+      next.focus();
+    });
+
+    round.dataset.ready = "1";
+    round.parentElement.querySelector("[data-vocabulary-round-fallback]").hidden = true;
+    round.hidden = false;
+    showQuestion(false);
+    activeVocabularyRoundSync = sync;
+    schedule(0);
+  }
   var pointerOption = null;
   function optionAt(node) {
     var row = node.closest("label.option-row");
@@ -823,7 +1063,9 @@
       || document.getElementById("runner-root"));
     if (inSession ? audioMuted() : !ttsPrefs.autoplay) return;
     if (root.querySelector("[data-autoplay-audio]")) return;
-    var element = root.querySelector("[data-speak-auto]");
+    var element = Array.from(root.querySelectorAll("[data-speak-auto]")).find(function (candidate) {
+      return !candidate.parentElement.closest("[hidden]");
+    });
     if (!element || element.getAttribute("data-spoken") === "1") return;
     element.setAttribute("data-spoken", "1");
     document.querySelectorAll("audio").forEach(function (audio) {
@@ -1203,10 +1445,11 @@
   function initAutopresent(root) {
     var form = root.querySelector("form[data-autopresent]");
     if (!form) return;
+    if (form.closest("[data-vocabulary-round-fallback][hidden]")) return;
     if (form.dataset.autopresentStarted) return;
     form.dataset.autopresentStarted = "1";
     window.setTimeout(function () {
-      if (!form.isConnected) return;
+      if (!form.isConnected || form.closest("[data-vocabulary-round-fallback][hidden]")) return;
       if (form.requestSubmit) form.requestSubmit();
       else form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     }, 60);
@@ -1214,6 +1457,7 @@
 
   function initAll(root) {
     root = root || document;
+    initVocabularyRound(root);
     initAutopresent(root);
     initReorderWidgets(root);
     initUmlautKeys(root);

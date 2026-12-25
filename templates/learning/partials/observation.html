@@ -1,5 +1,57 @@
 {# Observation activities: objectives intro, dialog reading, vocab intro. #}
 <div class="card">
+  {% if data.content.a1_pilot_encounter %}
+    <section class="pilot-encounter" aria-labelledby="pilot-encounter-title">
+      <p class="eyebrow">گفت‌وگوی کوتاه</p>
+      <h2 id="pilot-encounter-title" class="text-lg font-bold">{{ data.content.title_fa }}</h2>
+      <p class="text-sm muted">{{ data.content.body_fa }}</p>
+      <div class="pilot-dialogue">
+        {% for line in data.content.lines %}
+          <div class="pilot-line">
+            <span class="pilot-speaker">{{ line.speaker }}</span>
+            <span class="de" lang="de" dir="ltr">{{ line.de }}</span>
+            {% include "partials/speak_button.html" with text=line.de %}
+          </div>
+        {% endfor %}
+      </div>
+      <details class="mt-2">
+        <summary class="cursor-pointer text-sm link-brand">نمایش ترجمه (کمک)</summary>
+        <p class="text-sm muted mt-2">{{ data.content.translation_fa }}</p>
+      </details>
+      {% if data.content.question_fa %}
+        <p class="mt-3 font-semibold">{{ data.content.question_fa }}</p>
+        <div class="a1-options">
+          {% for option in data.content.check_options %}
+            <details class="pilot-check">
+              <summary class="btn btn-ghost pilot-option">{{ option.text }}</summary>
+              <p class="text-sm mt-1 {% if option.correct %}pilot-ok{% else %}muted{% endif %}">{{ data.content.explanation_fa }}</p>
+            </details>
+          {% endfor %}
+        </div>
+        <p class="text-xs faint">این بررسی فقط برای فهم است و نمره‌ای ثبت نمی‌کند.</p>
+      {% endif %}
+    </section>
+  {% elif data.content.a1_pilot_card %}
+    <section class="pilot-card">
+      <p class="eyebrow">{% if data.content.optional_extension %}بخش اختیاری{% else %}الگوی کلیدی{% endif %}</p>
+      <h2 class="text-lg font-bold">{{ data.content.title_fa }}</h2>
+      {% if data.content.title_de %}<p class="de text-xl font-bold" lang="de" dir="ltr">{{ data.content.title_de }}</p>{% endif %}
+      <p class="study-explanation mt-2">{{ data.content.body_fa }}</p>
+      {% if data.content.examples %}
+        <div class="study-examples mt-3">
+          {% for example in data.content.examples %}
+            <div class="pilot-example">
+              <p><bdi class="de font-semibold" lang="de" dir="ltr">{{ example.de }}</bdi>{% include "partials/speak_button.html" with text=example.de %}</p>
+              <p class="text-sm muted">{{ example.fa }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if data.content.contrast_fa %}
+        <p class="why-box text-sm mt-3"><strong>تضاد:</strong> {{ data.content.contrast_fa }}</p>
+      {% endif %}
+    </section>
+  {% endif %}
   {% if data.kind == 'objectives_intro' %}
     <h2 class="text-lg font-bold">{{ data.content.title_fa }} <span class="de muted" lang="de">{{ data.content.title_de }}</span></h2>
     <p class="text-sm muted">{{ data.content.minutes }} دقیقه</p>
@@ -70,7 +122,7 @@
       {% include "partials/speak_button.html" with text=data.content.title_de %}
       <p>{{ data.content.title_fa }}</p>
       {% if data.content.title_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ data.content.title_en }}</p>{% endif %}
-      {% if data.content.picture %}{% include "curriculum/_a1_picture.html" with picture=data.content.picture picture_alt=data.content.title_fa %}{% endif %}
+      {% if data.content.picture %}{% include "curriculum/_a1_picture.html" with picture=data.content.picture picture_alt=data.content.title_fa picture_loading=picture_loading %}{% endif %}
       {% if data.content.plural %}<p>جمع <bdi lang="de">{{ data.content.plural }}</bdi></p>{% endif %}
       {% if data.content.verb_forms %}<p>شکل‌های فعل <bdi lang="de">{{ data.content.verb_forms }}</bdi></p>{% endif %}
       <div class="a1-example">
@@ -351,11 +403,16 @@
     </div>
   {% endif %}
 
+  {% if round_observation %}
+  <div class="action-bar mt-4">
+    <button type="button" class="btn btn-primary" data-round-observe>
+  {% else %}
   <form method="post" action="{% url 'learning:observe' session_id order %}" class="action-bar mt-4"
         data-runner-form data-api="/api/v1/sessions/{{ session_id }}/observe/{{ order }}/">
     {% csrf_token %}
     <input type="hidden" name="payload" value='{"confirmed_ready": true}'>
     <button type="submit" class="btn btn-primary">
+  {% endif %}
       {% if data.kind == 'vocab_intro' %}
         {% include "partials/icon.html" with name="check" size=18 %}آماده‌ام
       {% elif data.kind == 'teach_card' %}
@@ -364,7 +421,7 @@
         {% include "partials/icon.html" with name="check" size=18 %}ادامه
       {% endif %}
     </button>
-  </form>
+  {% if round_observation %}</div>{% else %}</form>{% endif %}
   {% if data.kind == 'vocab_intro' %}
     <p class="text-xs faint mt-2">«آماده‌ام» فقط ثبت می‌کند که واژه را دیدی؛ پاسخ درست حساب نمی‌شود.</p>
   {% endif %}
