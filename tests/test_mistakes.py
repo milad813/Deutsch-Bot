@@ -26,6 +26,10 @@ def _wrong_option_answer(session, order):
 
 
 def _pres_and_submit(user, session, order, answer, help_flags=None):
+    session.refresh_from_db()
+    current = session.current_activity
+    if current is not None and current.order != order:
+        order = current.order  # immediate retries may have shifted orders
     pres = services.present_activity(user=user, session_id=session.id, order=order)
     return services.submit_attempt(
         user=user, session_id=session.id, order=order,
@@ -35,9 +39,17 @@ def _pres_and_submit(user, session, order, answer, help_flags=None):
 
 
 def _order_of(session, ex_key):
-    for a in session.activities.order_by("order"):
-        if a.revision_id and a.revision.exercise.source.endswith(f":{ex_key}"):
+    # Immediate retries shift orders and duplicate the source; resolve the
+    # first still-unanswered occurrence at call time.
+    candidates = [
+        a for a in session.activities.order_by("order")
+        if a.revision_id and a.revision.exercise.source.endswith(f":{ex_key}")
+    ]
+    for a in candidates:
+        if a.state in {"ready", "presented"}:
             return a.order
+    if candidates:
+        return candidates[0].order
     raise AssertionError(f"exercise {ex_key} not in session")
 
 
@@ -46,10 +58,11 @@ def _error(user, ex_key):
 
 
 def _drive_to(user, session, order):
+    target_id = session.activities.get(order=order).id
     while True:
         session.refresh_from_db()
         current = session.current_activity
-        if current is None or current.order >= order:
+        if current is None or current.id == target_id:
             return
         if current.kind in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM, ActivityKind.REVIEW_WARMUP_ITEM}:
             pres = services.present_activity(user=user, session_id=session.id, order=current.order)

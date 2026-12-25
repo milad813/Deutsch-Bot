@@ -33,6 +33,7 @@
         </p>
       {% else %}
         <h2 class="text-xl font-bold">جلسه تمام شد</h2>
+        <p class="muted">برای امروز کافی است؛ مرور بعدی خودکار در روز موعد می‌آید.</p>
         <p class="text-sm muted">این اعداد فقط همین جلسه را نشان می‌دهند.</p>
       {% endif %}
     </div>
@@ -110,7 +111,7 @@
       <ul class="text-sm space-y-1">
         {% for skill, data in summary.assessment.items %}
           <li>
-            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
+            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}انتخاب صورت نوشتاری{% else %}{{ skill }}{% endif %}:
             {% if data.tested %}
               <strong>{{ data.correct_independent|fa_number }}</strong> پاسخ مستقل درست از <strong>{{ data.tested|fa_number }}</strong> آیتم
             {% elif data.results.pending_evaluation %}در انتظار بازبینی
@@ -157,7 +158,7 @@
       <ul class="text-sm space-y-1">
         {% for skill, data in summary.skills_tested.items %}
           <li>
-            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}نوشتن{% else %}{{ skill }}{% endif %}:
+            {% if skill == 'vocabulary' %}واژگان{% elif skill == 'grammar' %}گرامر{% elif skill == 'reading' %}خواندن{% elif skill == 'listening' %}شنیدن{% elif skill == 'writing' %}انتخاب صورت نوشتاری{% else %}{{ skill }}{% endif %}:
             {{ data.correct_independent|fa_number }} از {{ data.tested|fa_number }}
           </li>
         {% endfor %}

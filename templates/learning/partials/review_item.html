@@ -1,4 +1,5 @@
-{# Review item generated from a card (warmup or review session). #}
+{# Review item generated from a card (warmup or review session). Tap-only:
+   both directions are four-option questions. #}
 <div class="card">
   <p class="text-xs faint mb-3">مرور موعددار</p>
   {% if data.state == 'ready' %}
@@ -13,77 +14,56 @@
     {% if data.direction == 'recognition' %}
       <p class="mb-2 text-sm muted">معنی درست کدام است؟</p>
       <p class="soft rounded-lg p-3 mb-3">
-        <span class="de text-xl font-bold" lang="de" data-speak-auto="{{ data.target.speak_text }}">{{ data.target.base_form }}</span>
+        <span class="de text-xl font-bold" lang="de" dir="ltr" data-speak-auto="{{ data.target.speak_text }}">{% if data.target.article %}{{ data.target.article }} {% endif %}{{ data.target.base_form }}</span>
         {% include "partials/speak_button.html" with text=data.target.speak_text size=20 %}
+        {% if data.target.plural_form %}<span class="text-sm muted block">جمع: <bdi lang="de" dir="ltr">{{ data.target.plural_form }}</bdi></span>{% endif %}
       </p>
-      <form method="post" action="{% url 'learning:submit' session_id order %}"
-            data-runner-form data-answer-type="option" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
-        {% csrf_token %}
-        <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
-        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
-        <input type="hidden" name="answer_type" value="option">
-        {% for option in data.rendered.items %}
-          <label class="option-row">
-            <input type="radio" name="option_id" value="{{ option.option_id }}" required class="mt-1">
-            <span>{{ option.meaning_fa }}</span>
-          </label>
-        {% endfor %}
-        <div class="action-bar">
-          <button type="submit" class="btn btn-primary">
-            {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
-          </button>
-        </div>
-      </form>
     {% else %}
       {% if data.cloze_de %}
-        <p class="mb-2 text-sm muted">جمله را کامل کن (اگر اسم است، با آرتیکل):</p>
+        <p class="mb-2 text-sm muted">کدام گزینه جمله را کامل می‌کند؟</p>
         <p class="soft rounded-lg p-3 mb-2">
-          <span class="de text-lg" lang="de">{{ data.cloze_de }}</span>
+          <span class="de text-lg" lang="de" dir="ltr">{{ data.cloze_de }}</span>
         </p>
         <p class="text-sm mb-3">{{ data.target.meaning_fa }}</p>
       {% else %}
-        <p class="mb-2 text-sm muted">شکل آلمانی را یادآوری کن و بنویس (اگر اسم است، با آرتیکل):</p>
+        <p class="mb-2 text-sm muted">شکل آلمانی درست کدام است؟ (اسم با آرتیکل)</p>
         <p class="soft rounded-lg p-3 mb-3">
           <span class="text-lg">{{ data.target.meaning_fa }}</span>
         </p>
       {% endif %}
-      <form method="post" action="{% url 'learning:submit' session_id order %}"
-            data-runner-form data-answer-type="text" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
-        {% csrf_token %}
-        <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
-        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
-        <input type="hidden" name="answer_type" value="text">
-        <label for="review-answer-input" class="block text-sm font-semibold mb-1">پاسخ آلمانی:</label>
-        <input type="text" id="review-answer-input" name="answer" class="field-input de" lang="de" dir="ltr"
-               autocomplete="off" autocapitalize="off" spellcheck="false" required>
-        <div class="flex gap-1.5 mt-2" role="toolbar" aria-label="کلیدهای حروف ویژه">
-          <button type="button" class="kbd-key" data-insert-char="ä" data-target="#review-answer-input">ä</button>
-          <button type="button" class="kbd-key" data-insert-char="ö" data-target="#review-answer-input">ö</button>
-          <button type="button" class="kbd-key" data-insert-char="ü" data-target="#review-answer-input">ü</button>
-          <button type="button" class="kbd-key" data-insert-char="ß" data-target="#review-answer-input">ß</button>
-        </div>
-        <div class="action-bar">
-          <button type="submit" class="btn btn-primary">
-            {% include "partials/icon.html" with name="check" size=18 %}ارسال پاسخ
-          </button>
-        </div>
-      </form>
     {% endif %}
+    <form method="post" action="{% url 'learning:submit' session_id order %}"
+          data-runner-form data-answer-type="option" data-api="/api/v1/sessions/{{ session_id }}/attempts/{{ order }}/">
+      {% csrf_token %}
+      <input type="hidden" name="presentation_id" value="{{ data.presentation_id }}">
+      <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+      <input type="hidden" name="answer_type" value="option">
+      <div class="a1-options" role="group" aria-label="گزینه‌ها">
+        {% for option in data.rendered.items %}
+          <button type="submit" name="option_id" value="{{ option.option_id }}"
+                  class="a1-option{% if option.de %} a1-option-de{% endif %}">
+            {% if option.de %}<bdi lang="de" dir="ltr">{{ option.de }}</bdi>{% endif %}
+            {% if option.meaning_fa %}<span>{{ option.meaning_fa }}</span>{% endif %}
+          </button>
+        {% endfor %}
+      </div>
+    </form>
   {% elif data.state == 'evaluated' or data.state == 'feedback_shown' %}
     <div class="answered-prompt" aria-label="سؤال">
       {% if data.direction == 'recognition' %}
         <p class="mb-2 text-sm muted">معنی درست کدام است؟</p>
         <p class="soft rounded-lg p-3 mb-3">
-          <span class="de text-xl font-bold" lang="de">{{ data.target.base_form }}</span>
+          <span class="de text-xl font-bold" lang="de" dir="ltr">{% if data.target.article %}{{ data.target.article }} {% endif %}{{ data.target.base_form }}</span>
+          {% if data.target.plural_form %}<span class="text-sm muted block">جمع: <bdi lang="de" dir="ltr">{{ data.target.plural_form }}</bdi></span>{% endif %}
         </p>
       {% elif data.cloze_de %}
-        <p class="mb-2 text-sm muted">جمله را کامل کن (اگر اسم است، با آرتیکل):</p>
+        <p class="mb-2 text-sm muted">کدام گزینه جمله را کامل می‌کند؟</p>
         <p class="soft rounded-lg p-3 mb-2">
-          <span class="de text-lg" lang="de">{{ data.cloze_de }}</span>
+          <span class="de text-lg" lang="de" dir="ltr">{{ data.cloze_de }}</span>
         </p>
         <p class="text-sm mb-3">{{ data.target.meaning_fa }}</p>
       {% else %}
-        <p class="mb-2 text-sm muted">شکل آلمانی را یادآوری کن و بنویس (اگر اسم است، با آرتیکل):</p>
+        <p class="mb-2 text-sm muted">شکل آلمانی درست کدام است؟ (اسم با آرتیکل)</p>
         <p class="soft rounded-lg p-3 mb-3">
           <span class="text-lg">{{ data.target.meaning_fa }}</span>
         </p>

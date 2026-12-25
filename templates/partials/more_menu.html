@@ -17,13 +17,13 @@
   {% include "partials/icon.html" with name="clock" size=20 %}<span>ارزیابی ۳۰ روزه</span>
 </a>
 <a href="{% url 'learning:goethe_sample' %}" data-nav data-nav-key="sample" class="nav-link nav-secondary"{% if nav_key == 'sample' %} aria-current="page"{% endif %}>
-  {% include "partials/icon.html" with name="target" size=20 %}<span>نمونه‌آزمون گوته</span>
+  {% include "partials/icon.html" with name="target" size=20 %}<span>نمونه‌آزمون گوته (مرحلهٔ بعد)</span>
 </a>
 <a href="{% url 'settings' %}" data-nav data-nav-key="settings" class="nav-link nav-secondary"{% if nav_key == 'settings' %} aria-current="page"{% endif %}>
   {% include "partials/icon.html" with name="settings" size=20 %}<span>تنظیمات</span>
 </a>
 {% if user.can_edit_content %}
 <a href="{% url 'manage' %}" data-nav class="nav-link nav-secondary">
-  {% include "partials/icon.html" with name="lock" size=20 %}<span>مدیریت محتوا</span>
+  {% include "partials/icon.html" with name="lock" size=20 %}<span>مدیریت محتوا (مالک)</span>
 </a>
 {% endif %}

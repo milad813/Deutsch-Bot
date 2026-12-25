@@ -89,13 +89,9 @@ def test_no_due_cards_for_new_lesson_user(user, lesson):
 
 
 def _review_answer(activity):
+    # Both directions are four-option questions now (tap-only loop).
     payload = activity.payload
-    if payload["direction"] == "recognition":
-        return {"type": "option", "option_id": str(payload["policy"]["correct_option"])}
-    target = payload["target"]
-    if target["pos"] == "noun":
-        return {"type": "text", "value": "Name"}  # article missing → partial
-    return {"type": "text", "value": target["base_form"]}
+    return {"type": "option", "option_id": str(payload["policy"]["correct_option"])}
 
 
 def test_review_session_flow_and_rescheduling(user, finished_lesson_session):
@@ -129,13 +125,13 @@ def test_review_session_flow_and_rescheduling(user, finished_lesson_session):
     # submit already applied the scheduling result per item (same transaction)
     correct_events = ReviewEvent.objects.filter(result="correct_independent", card__user=user).count()
     partial_events = ReviewEvent.objects.filter(result="partially_correct", card__user=user).count()
-    assert correct_events == 4  # 4 non-noun production items
-    assert partial_events == 1  # noun production without the article
+    assert correct_events == 5  # all production items, noun with article chosen
+    assert partial_events == 0
 
     noun_card = ReviewCard.objects.filter(user=user, direction=ReviewDirection.PRODUCTION).get(
         target_id__in=[a.payload["target"]["sense_id"] for a in items if a.payload["target"]["pos"] == "noun"]
     )
-    assert noun_card.last_result == "partially_correct"
+    assert noun_card.last_result == "correct_independent"
 
 
 def test_review_snapshot_production_hides_german_before_answer(user, finished_lesson_session):
@@ -206,7 +202,7 @@ def test_wrong_review_preserves_target_identity(user, finished_lesson_session):
     error = ErrorInstance.objects.get(user=user, attempt__activity=activity)
     target = activity.payload["target"]
     assert error.target_type == target["kind"]
-    assert str(error.target_id) == target["sense_id"]
+    assert str(error.target_id) == (target.get("sense_id") or target.get("phrase_id"))
     assert error.revision_id is None
 
 

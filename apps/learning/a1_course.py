@@ -646,8 +646,12 @@ def _review_inputs(user):
 def review_status(user):
     now = timezone.now()
     rows = _review_inputs(user)
+    due = len({(card.target_type, card.target_id) for card, _ in rows if card.due_at <= now})
     return {
-        "due": len({(card.target_type, card.target_id) for card, _ in rows if card.due_at <= now}),
+        "due": due,
+        # One capped session per day; the rest rolls forward silently.
+        "session_size": min(due, DAILY_PRIMARY),
+        "session_minutes": max(3, min(due, DAILY_PRIMARY)),
         "next_due": min((card.due_at for card, _ in rows if card.due_at > now), default=None),
         "running": LearningSession.objects.filter(user=user, study_key="review", mode=SessionMode.A1_COURSE,
                                                   state__in=OPEN).values_list("pk", flat=True).first(),

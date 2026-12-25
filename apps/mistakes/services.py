@@ -263,7 +263,7 @@ def remediation_due(user, *, limit: int = 5, now=None):
 
 
 @transaction.atomic
-def start_remediation_session(user, *, limit: int = 5):
+def start_remediation_session(user, *, limit: int = 5, error_id=None):
     """A remediation session re-presents authored failed items or review cards.
 
     Suspended/unpublished revisions are skipped, never silently degraded
@@ -289,6 +289,8 @@ def start_remediation_session(user, *, limit: int = 5):
         return existing, False
 
     errors = remediation_due(user, limit=limit)
+    if error_id:
+        errors = [e for e in active_errors(user).filter(pk=error_id)] or errors[:1]
     rows = []
     for error in errors:
         revision = error.revision

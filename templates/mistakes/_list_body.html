@@ -62,8 +62,7 @@
               <span class="badge badge-{{ error.status }}">{{ error.get_status_display }}</span>
               <span class="badge badge-neutral">{{ error.get_error_type_display }}</span>
             </div>
-            <h2 class="error-title">{{ error.title_fa|default:error.source_key }}</h2>
-            <p class="muted error-source">{{ error.source_key }}</p>
+            <h2 class="error-title">{{ error.title_fa|default:"نکته‌ای برای تمرین دوباره" }}</h2>
           </header>
 
           <dl class="error-details">
@@ -80,21 +79,25 @@
           <div class="error-answers">
             <div class="error-answer">
               <span class="answer-label">پاسخ تو</span>
-              {% if error.user_answer.value %}
-                <p class="de" lang="de" dir="ltr">{{ error.user_answer.value }}</p>
+              {% if error.display_answer %}
+                <p class="de" lang="de" dir="ltr">{{ error.display_answer }}</p>
               {% else %}
-                <p class="muted">پاسخ متنی ثبت نشده است.</p>
+                <p class="muted">گزینه‌ای انتخاب نشده بود (پاسخ نمایش داده شد).</p>
               {% endif %}
             </div>
             <div class="error-answer reference-answer">
-              <span class="answer-label">پاسخ مرجع</span>
+              <span class="answer-label">پاسخ درست</span>
               <p class="de" lang="de" dir="ltr">{{ error.reference_answer }}</p>
             </div>
           </div>
 
           {% if error.note_fa %}
-            <p class="error-note"><strong>یادداشت:</strong> {{ error.note_fa }}</p>
+            <p class="error-note"><strong>چرا؟</strong> {{ error.note_fa }}</p>
           {% endif %}
+          <form method="post" action="{% url 'mistakes:practice' %}" class="mt-2">
+            {% csrf_token %}<input type="hidden" name="error_id" value="{{ error.id }}">
+            <button type="submit" class="btn btn-primary">تمرین دوبارهٔ همین نکته (چهارگزینه‌ای)</button>
+          </form>
 
           <details class="error-actions">
             <summary>اقدام‌های این خطا</summary>
@@ -112,8 +115,6 @@
               <form method="post" action="{% url 'mistakes:report' error.id %}" class="report-action" data-ajax-form data-api="{% url 'api:mistakes_report' error.id %}">
                 {% csrf_token %}
                 <input type="hidden" name="status" value="{{ status }}">
-                <label for="report-{{ error.id }}">گزارش اشکال داده (اختیاری)</label>
-                <textarea id="report-{{ error.id }}" name="note" rows="2" maxlength="1000" class="field-input"></textarea>
                 <button type="submit" class="btn btn-danger">ثبت گزارش</button>
               </form>
             </div>
@@ -137,7 +138,7 @@
         {% for error in resolved %}
           <li class="closed-row">
             <div>
-              <strong>{{ error.title_fa|default:error.source_key }}</strong>
+              <strong>{{ error.title_fa|default:"نکتهٔ تمرینی" }}</strong>
               <p class="muted">{{ error.get_status_display }}{% if error.resolved_at %} · {{ error.resolved_at|fa_datetime }}{% endif %}</p>
             </div>
             <span class="badge badge-{{ error.status }}">{{ error.get_status_display }}</span>

@@ -21,8 +21,8 @@ def test_today_has_primary_action_and_status_strip(client, user, lesson, partial
 
     assert "سلام، Learner" in html
     assert "امشب" in html or "اقدام اصلی" in html
-    assert "کارت مرور" in html
-    assert "خطای باز" in html
+    assert "موضوع موعددار مرور" in html
+    assert "نکته برای تمرین دوباره" in html
     assert "روز پیوسته" in html
     assert "چک‌لیست امروز" not in html
     assert 'class="page-header"' in html
@@ -137,7 +137,7 @@ def test_primary_partials_keep_page_structure(client, user, lesson, page):
     assert body["ok"] is True
     assert body["data"]["html"]
     if page == "today":
-        assert "کارت مرور" in body["data"]["html"]
+        assert "موضوع موعددار مرور" in body["data"]["html"]
     elif page == "courses":
         assert "<details" in body["data"]["html"]
     else:

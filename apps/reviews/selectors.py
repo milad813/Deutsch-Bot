@@ -20,7 +20,13 @@ def review_queue_data(user, direction=None):
     due = services.due_cards(user, now=now)
     if direction is not None:
         due = due.filter(direction=direction)
-    cards = list(due[:50])
+    # One row per target (directions merged), capped for a short session.
+    seen = set(); cards = []
+    for card in due:
+        key = (card.target_type, str(card.target_id))
+        if key in seen: continue
+        seen.add(key); cards.append(card)
+        if len(cards) >= 15: break
     details = services.review_target_details(cards)
     items = [
         {
@@ -30,6 +36,9 @@ def review_queue_data(user, direction=None):
             "direction_label": card.get_direction_display(),
             "meaning_fa": details.get(card.id, {}).get("meaning_fa", ""),
             "base_form": details.get(card.id, {}).get("base_form", ""),
+            "article": details.get(card.id, {}).get("article", ""),
+            "plural_form": details.get(card.id, {}).get("plural_form", ""),
+            "topic": details.get(card.id, {}).get("topic", "") or card.skill,
         }
         for card in cards
     ]
@@ -43,6 +52,7 @@ def review_queue_data(user, direction=None):
     return {
         "items": items,
         "total_due": counts["total"],
+        "session_size": min(counts["total"], 15),
         "recognition_count": counts["recognition"],
         "production_count": counts["production"],
         "direction": direction or "",

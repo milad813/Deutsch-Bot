@@ -188,9 +188,12 @@
     <details class="card ai-drawer mt-3" data-ai-drawer data-lesson-id="{{ snapshot.session.lesson_id }}">
       <summary class="ai-drawer-toggle">از معلم بپرس</summary>
       <div class="mt-3">
-        <label for="ai-drawer-question" class="text-sm">سؤال دربارهٔ همین درس</label>
-        <textarea id="ai-drawer-question" data-ai-drawer-question rows="3" maxlength="300" class="w-full"></textarea>
-        <button type="button" class="btn btn-primary btn-sm mt-2" data-ai-drawer-send>بپرس</button>
+        <p class="text-sm muted">بدون تایپ؛ یکی را انتخاب کن:</p>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-ai-preset="این درس را با یک مثال سادهٔ فارسی توضیح بده.">توضیح سادهٔ درس</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-ai-preset="مهم‌ترین اشتباه فارسی‌زبان‌ها در این درس چیست؟">اشتباه رایج فارسی‌زبان‌ها</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-ai-preset="برای این درس سه جملهٔ کاربردی برای کار و زندگی در آلمان بده.">جمله‌های کاربردی مهاجرت و کار</button>
+        </div>
         <div data-ai-drawer-output hidden class="mt-2 text-sm" aria-live="polite"></div>
         <p class="text-xs faint mt-2">پاسخ سطح جاری؛ AI هرگز نمرهٔ رسمی، FSRS یا دفترچهٔ اشتباهات را تغییر نمی‌دهد.</p>
       </div>

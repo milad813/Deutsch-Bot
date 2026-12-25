@@ -31,7 +31,7 @@ def list_errors(request):
 @require_POST
 def practice(request):
     """Start (or resume) a remediation session over due mistakes."""
-    session, _ = services.start_remediation_session(request.user)
+    session, _ = services.start_remediation_session(request.user, error_id=request.POST.get("error_id") or None)
     if session is None:
         messages.info(request, "فعلاً خطایی برای تمرین آماده نیست.")
         return redirect("mistakes:list")

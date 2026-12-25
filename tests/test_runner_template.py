@@ -123,29 +123,20 @@ def test_evaluated_review_item_keeps_prompt_visible_and_offers_advance(
 
 
 def test_token_partial_renders_enabled_no_javascript_fallback(client, user, lesson):
+    """Reorder is four sentence options; plain POST works without JS."""
     session, _ = services.start_lesson_session(user=user, lesson=lesson)
     activity = _drive_to_exercise_kind(user, session, "reorder")
     presentation = services.present_activity(
         user=user, session_id=session.id, order=activity.order
     )
     client.force_login(user)
-
     html = client.get(reverse("learning:runner", args=[session.id])).content.decode()
-    fallback = re.search(r"<noscript>(.*?)</noscript>", html, re.DOTALL)
-
-    assert fallback is not None
-    assert 'name="token_order_fallback"' in fallback.group(1)
-    assert 'name="token_order"' in html
-    assert "data-index" not in html
-    assert "data-token-id" in html
-    assert str(presentation.id) in fallback.group(1) or str(presentation.id) in html
-    for position, token in enumerate(presentation.rendered["items"], start=1):
-        assert token["text"] in fallback.group(1)
-        assert f'data-token-id="{token["token_id"]}"' in html
-        assert f'class="token-fallback-number">{position}</span>' in fallback.group(1)
-    submit = re.search(r"<button\b[^>]*type=\"submit\"[^>]*>", fallback.group(1))
-    assert submit is not None
-    assert "disabled" not in submit.group(0)
+    assert presentation.rendered["type"] == "options"
+    assert len(presentation.rendered["items"]) == 4
+    for item in presentation.rendered["items"]:
+        assert f'value="{item["option_id"]}"' in html
+        assert item["de"] in html
+    assert 'name="token_order' not in html
 
 
 def test_no_javascript_token_order_form_completes_exercise(client, user, lesson):
@@ -156,20 +147,20 @@ def test_no_javascript_token_order_form_completes_exercise(client, user, lesson)
     )
     client.force_login(user)
     activity.refresh_from_db()
-    token_map = activity.payload["token_order_map"]
-    position_by_id = {item["token_id"]: position for position, item in enumerate(presentation.rendered["items"], start=1)}
-    correct_positions = [position_by_id[token_id] for token_id in sorted(token_map, key=token_map.get)]
-
+    expected = activity.revision.answer_policy.payload["correct_order"]
+    correct_id = next(
+        oid for oid, mapped in activity.payload["mcq_map"].items()
+        if mapped.get("order") == expected
+    )
     response = client.post(
         reverse("learning:submit", args=[session.id, activity.order]),
         {
             "presentation_id": str(presentation.id),
             "idempotency_key": uuid.uuid4().hex,
-            "answer_type": "tokens",
-            "token_order_fallback": ",".join(str(position) for position in correct_positions),
+            "answer_type": "option",
+            "option_id": correct_id,
         },
     )
-
     assert response.status_code == 302
     activity.refresh_from_db()
     assert activity.result == "correct_independent"
@@ -206,7 +197,6 @@ def test_text_answer_input_does_not_force_open_mobile_keyboard(client, user, les
     client.force_login(user)
 
     html = client.get(reverse("learning:runner", args=[session.id])).content.decode()
-    answer_input = re.search(r'<input\b[^>]*name="answer"[^>]*>', html)
-
-    assert answer_input is not None
-    assert "autofocus" not in answer_input.group(0)
+    # Tap-only: no text answer field (mobile keyboard never opens).
+    assert 'name="answer"' not in html
+    assert html.count('name="option_id"') >= 4

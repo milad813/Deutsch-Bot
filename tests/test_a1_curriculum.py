@@ -9,7 +9,7 @@ from apps.curriculum.models import ContentStatus, Lesson, Prerequisite
 from apps.exercises.models import RevisionOption
 from apps.learning import services
 from apps.learning.models import LearningSession, SessionMode, SessionState
-from tests.test_learning_flow import _token_answer
+from tests.test_learning_flow import _correct_option_answer, _token_answer
 
 
 @pytest.fixture
@@ -46,8 +46,7 @@ def _drive_best_effort(user, session):
             pres = services.present_activity(user=user, session_id=session.id, order=current.order)
             rendered = pres.rendered
             if rendered["type"] == "options":
-                correct = RevisionOption.objects.get(revision=current.revision, is_correct=True)
-                answer = {"type": "option", "option_id": str(correct.id)}
+                answer = _correct_option_answer(current, pres)
             elif rendered["type"] == "tokens":
                 answer = _token_answer(current)
             else:
@@ -166,9 +165,7 @@ class TestA1Curriculum:
                 pres = services.present_activity(user=any_user, session_id=session.id, order=current.order)
                 rendered = pres.rendered
                 if rendered["type"] == "options":
-                    answer = {"type": "option", "option_id": str(
-                        RevisionOption.objects.get(revision=current.revision, is_correct=True).id
-                    )}
+                    answer = _correct_option_answer(current, pres)
                 elif rendered["type"] == "tokens":
                     answer = _token_answer(current)
                 else:
@@ -208,9 +205,18 @@ def test_lesson2_fully_correct_answers(any_user, a1_db):
             rendered = pres.rendered
             source = current.revision.exercise.source.rsplit(":", 1)[-1]
             if rendered["type"] == "options":
-                answer = {"type": "option", "option_id": str(
-                    RevisionOption.objects.get(revision=current.revision, is_correct=True).id
-                )}
+                vidx = rendered.get("variant_index") or 0
+                key = "e8:v" if vidx and source == "e8" else source
+                wanted = answers_by_key.get(key, "").casefold().strip(" .!?")
+                match = next(
+                    (i for i in rendered["items"]
+                     if wanted and str(i.get("de", "")).casefold().strip(" .!?") == wanted),
+                    None,
+                )
+                answer = (
+                    {"type": "option", "option_id": str(match["option_id"])}
+                    if match else _correct_option_answer(current, pres)
+                )
             elif rendered["type"] == "tokens":
                 answer = _token_answer(current)
             else:
@@ -231,7 +237,7 @@ def test_lesson2_fully_correct_answers(any_user, a1_db):
     summary = services.finish(user=any_user, session_id=session.id)
     counts = summary["counts"]
     results = [
-        (a.order, a.kind, a.result)
+        (a.order, a.kind, a.result, a.revision.exercise.source if a.revision_id else "")
         for a in session.activities.order_by("order")
         if a.kind in {"exercise", "assessment_item"}
     ]

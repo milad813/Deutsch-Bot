@@ -96,7 +96,7 @@ def test_review_production_rows_never_show_german_answer(client, user, lesson, d
     for item in response.context["items"]:
         assert item["base_form"] not in html
         assert item["meaning_fa"] in html
-    assert "پاسخ آلمانی" in html
+    assert "صورت آلمانی درست" in html
 
 
 def test_review_direction_filter_partial_preserves_selection(client, user, lesson, due_reviews):

@@ -35,16 +35,7 @@
           {% elif a1_today.next_action.url %}
             <a class="btn btn-primary" href="{{ a1_today.next_action.url }}" data-next-action>{{ a1_today.next_action.user_label }}</a>
           {% endif %}
-          {% if a1_today.lesson and a1_today.learn.enabled %}
-            <a class="btn btn-ghost" href="{% url 'curriculum:pilot_report' a1_today.lesson.slug %}">گزارش سنجش و نیاز مرور</a>
-          {% endif %}
-          {% if a1_today.lesson %}
-            <a class="btn btn-secondary" href="{% url 'curriculum:lesson_detail' a1_today.lesson.slug %}">باز کردن درس</a>
-            {% if a1_today.next_action.action != 'next_lesson' and a1_today.next_lesson %}
-              <a class="btn btn-ghost" href="{% url 'curriculum:lesson_detail' a1_today.next_lesson.slug %}">ادامه به درس بعد</a>
-            {% endif %}
-          {% endif %}
-          <a class="btn btn-secondary" href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">نقشهٔ دوره</a>
+          <span class="muted text-sm">جلسهٔ امروز حدود ۱۰ دقیقه؛ همهٔ تمرین‌ها چهارگزینه‌ای و لمسی‌اند.</span>
         </div>
       </section>
       {% if a1_today.other_session %}
@@ -142,12 +133,12 @@
     <div class="stat-strip dashboard-stats">
       <a class="dashboard-stat" href="{% url 'reviews:queue' %}">
         <span class="dashboard-tile-icon icon-mint">{% include "partials/icon.html" with name="repeat" size=22 %}</span>
-        <span><strong>{{ due_count|fa_number }}</strong><span>کارت مرور</span></span>
+        <span><strong>{{ due_count|fa_number }}</strong><span>موضوع موعددار مرور</span></span>
         {% include "partials/icon.html" with name="arrow-left" size=16 %}
       </a>
       <a class="dashboard-stat" href="{% url 'mistakes:list' %}">
         <span class="dashboard-tile-icon icon-peach">{% include "partials/icon.html" with name="alert" size=22 %}</span>
-        <span><strong>{{ open_mistakes|fa_number }}</strong><span>خطای باز</span></span>
+        <span><strong>{{ open_mistakes|fa_number }}</strong><span>نکته برای تمرین دوباره</span></span>
         {% include "partials/icon.html" with name="arrow-left" size=16 %}
       </a>
       <a class="dashboard-stat" href="{% url 'curriculum:progress' %}">
@@ -158,12 +149,12 @@
     </div>
   </section>
 
-  <section class="dashboard-section" aria-labelledby="today-library-title">
-    <h2 id="today-library-title">منابع یادگیری</h2>
-    <div class="dashboard-resources">
+  <details class="dashboard-section">
+    <summary>منابع مرجع (اختیاری)</summary>
+    <div class="dashboard-resources mt-2">
       <a href="{% url 'content:vocabulary' %}">{% include "partials/icon.html" with name="list" size=22 %}<span><strong>واژه‌نامه</strong><small>معنی، مثال و تلفظ</small></span></a>
       <a href="{% url 'grammar:index' %}">{% include "partials/icon.html" with name="book" size=22 %}<span><strong>مرجع گرامر</strong><small>قاعده‌ها با مثال آلمانی</small></span></a>
-      <a href="{% url 'learning:goethe_sample' %}">{% include "partials/icon.html" with name="target" size=22 %}<span><strong>نمونه‌آزمون گوته</strong><small>سنجش چهار مهارت A1</small></span></a>
+      <a href="{% url 'curriculum:course_path' level=course_level|default:'A1'|lower %}">{% include "partials/icon.html" with name="route" size=22 %}<span><strong>نقشهٔ دوره</strong><small>جای فعلی و قدم بعد</small></span></a>
     </div>
-  </section>
+  </details>
 </div>

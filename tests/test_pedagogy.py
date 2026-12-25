@@ -11,7 +11,7 @@ from apps.learning import services
 from apps.learning.models import ResultCategory
 from apps.curriculum.templatetags.fa_dates import fa_datetime, fa_date
 from apps.learning.jalali import to_jalali
-from tests.test_learning_flow import _token_answer
+from tests.test_learning_flow import _correct_option_answer, _token_answer
 
 
 @pytest.fixture
@@ -157,10 +157,7 @@ def test_assessment_under_50_percent_recommends_review(user, session):
                 else:
                     answer = {"type": "text", "value": "ganz falsch"}
             elif rendered["type"] == "options":
-                from apps.exercises.models import RevisionOption
-
-                correct = RevisionOption.objects.get(revision=current.revision, is_correct=True)
-                answer = {"type": "option", "option_id": str(correct.id)}
+                answer = _correct_option_answer(current, pres)
             elif rendered["type"] == "tokens":
                 answer = _token_answer(current)
             else:

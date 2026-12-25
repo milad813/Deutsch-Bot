@@ -33,7 +33,7 @@
       <span class="summary-icon" aria-hidden="true">{% include 'partials/icon.html' with name='repeat' size=24 %}</span>
       <div>
         <h2>{% if total_due %}آمادهٔ یک مرور کوتاه{% else %}صف خالی است{% endif %}</h2>
-        <p class="muted">شناسایی و تولید را جدا تمرین کن؛ پاسخ تولید پس از ثبت تلاش مشخص می‌شود.</p>
+        <p class="muted">امروز حداکثر {{ session_size|fa_number }} موضوع، همه چهارگزینه‌ای؛ پاسخ‌ها تا وقتی انتخاب نکنی دیده نمی‌شوند.</p>
       </div>
     </div>
     <div class="review-summary-stats">
@@ -79,18 +79,13 @@
               <span class="badge review-direction">{{ item.direction_label }}</span>
               {% if item.direction == 'production' %}
                 <p class="review-prompt">{{ item.meaning_fa }}</p>
-                <p class="review-answer-note">پاسخ آلمانی پس از ارسال تلاش مشخص می‌شود.</p>
+                <p class="review-answer-note">صورت آلمانی درست را از چهار گزینه انتخاب می‌کنی.</p>
               {% else %}
-                <p class="review-word de" lang="de" dir="ltr">{{ item.base_form }}</p>
-                <p class="muted">{{ item.meaning_fa }}</p>
+                <p class="review-word de" lang="de" dir="ltr">{% if item.article %}{{ item.article }} {% endif %}{{ item.base_form }}{% if item.plural_form %} <span class="muted">(جمع: {{ item.plural_form }})</span>{% endif %}</p>
+                <p class="muted">معنی را از چهار گزینه انتخاب می‌کنی.</p>
               {% endif %}
             </div>
             <div class="flex items-center gap-2">
-              <form method="post" action="{% url 'reviews:card_known' item.card.id %}?next={{ request.get_full_path|urlencode }}"
-                    data-ajax-form data-api="{% url 'reviews:card_known' item.card.id %}?next={{ request.get_full_path|urlencode }}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-ghost btn-sm" data-confirm="این کارت از صف مرور خارج شود؟">یاد گرفتم</button>
-              </form>
               <span class="review-row-icon" aria-hidden="true">{% include 'partials/icon.html' with name='repeat' size=24 %}</span>
             </div>
           </li>

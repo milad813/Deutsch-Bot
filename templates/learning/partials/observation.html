@@ -20,15 +20,16 @@
       </details>
       {% if data.content.question_fa %}
         <p class="mt-3 font-semibold">{{ data.content.question_fa }}</p>
-        <div class="a1-options">
+        <div class="a1-options" data-pilot-check>
           {% for option in data.content.check_options %}
-            <details class="pilot-check">
-              <summary class="btn btn-ghost pilot-option">{{ option.text }}</summary>
-              <p class="text-sm mt-1 {% if option.correct %}pilot-ok{% else %}muted{% endif %}">{{ data.content.explanation_fa }}</p>
-            </details>
+            <button type="button" class="a1-option pilot-option"
+                    data-pilot-option data-correct="{{ option.correct|yesno:'1,0' }}"
+                    aria-pressed="false">{{ option.text }}</button>
           {% endfor %}
         </div>
-        <p class="text-xs faint">این بررسی فقط برای فهم است و نمره‌ای ثبت نمی‌کند.</p>
+        <p class="text-sm mt-2" data-pilot-feedback role="status" aria-live="polite" hidden></p>
+        <p class="text-sm mt-1 pilot-ok" data-pilot-explanation hidden>{{ data.content.explanation_fa }}</p>
+        <p class="text-xs faint">اول یک گزینه را انتخاب کن؛ این بررسی فقط برای فهم است و نمره‌ای ثبت نمی‌کند.</p>
       {% endif %}
     </section>
   {% elif data.content.a1_pilot_card %}

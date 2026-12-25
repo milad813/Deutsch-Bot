@@ -33,7 +33,8 @@ def _review_item_payload(card: ReviewCard, *, pool_senses, correct_note_fa: str 
             for sense in pool_senses
             if sense.id != card.target_id and sense.meaning_fa and sense.meaning_fa != detail["meaning_fa"]
         ))[:3]
-        if len(meanings) < 2:
+        if len(meanings) < 3:
+            # Four-option contract: never present a 2-3 option question.
             return None
         options = [
             {"id": index, "meaning_fa": meaning}
@@ -49,25 +50,68 @@ def _review_item_payload(card: ReviewCard, *, pool_senses, correct_note_fa: str 
             "wrong_note_fa": f"معنی درست «{detail['base_form']}» در این بافت: «{detail['meaning_fa']}».",
         }
     else:
-        require_article = None
-        if detail["pos"] == "noun" and detail["article"]:
-            require_article = {"article": detail["article"], "lemma": detail["base_form"]}
+        # Production direction, tap-only: choose the correct German form
+        # (with article for nouns) from four options. Distractors are
+        # same-pool German forms; for nouns the other-article variants of
+        # the same lemma are preferred because article choice is exactly
+        # what a Persian speaker must automatize.
         display_answer = (
-            f"{detail['article']} {detail['base_form']}" if require_article else detail["base_form"]
+            f"{detail['article']} {detail['base_form']}"
+            if detail["pos"] == "noun" and detail["article"]
+            else detail["base_form"]
+        )
+        distractors: list[str] = []
+        if detail["pos"] == "noun" and detail["article"]:
+            distractors.extend(
+                f"{article} {detail['base_form']}"
+                for article in ("der", "die", "das")
+                if article != detail["article"]
+            )
+            distractors.append(detail["base_form"])
+        for sense in pool_senses:
+            if len(distractors) >= 3:
+                break
+            if sense.id == card.target_id:
+                continue
+            lexeme = getattr(sense, "lexeme", None)
+            if lexeme is None:
+                continue
+            surface = (
+                f"{lexeme.article} {lexeme.base_form}"
+                if lexeme.part_of_speech == "noun" and lexeme.article
+                else lexeme.base_form
+            )
+            if surface and surface != display_answer and surface not in distractors:
+                distractors.append(surface)
+        if len(distractors) < 3:
+            from apps.learning import mcq as _mcq
+
+            for surface in _mcq.four_options(display_answer):
+                if len(distractors) >= 3:
+                    break
+                if surface != display_answer and surface not in distractors:
+                    distractors.append(surface)
+        surfaces = [display_answer, *distractors[:3]]
+        options = [
+            {"id": index, "de": surface, "meaning_fa": ""}
+            for index, surface in enumerate(surfaces)
+        ]
+        random.SystemRandom().shuffle(options)
+        payload["options"] = options
+        payload["correct_option"] = 0
+        plural_note = (
+            f" جمع آن: «{detail['plural_form']}»." if detail.get("plural_form") else ""
         )
         payload["policy"] = {
-            "answer_kind": "text",
-            "accepted": [detail["base_form"]],
-            "case_insensitive": True,
-            "terminal_punctuation_ok": True,
-            "require_article": require_article,
+            "answer_kind": "option",
+            "correct_option": 0,
             "display_answer": display_answer,
             "correct_note_fa": correct_note_fa,
-            "wrong_note_fa": f"پاسخ درست: «{detail['base_form']}».",
+            "wrong_note_fa": (
+                f"صورت درست: «{display_answer}» یعنی «{detail['meaning_fa']}»."
+                f"{plural_note} اسم را همیشه با آرتیکلش یاد بگیر."
+            ),
         }
-        # Retrieval in context (spec 10.3): when the canonical example carries
-        # the exact expected surface, ask with a sentence blank instead of an
-        # isolated word — otherwise fall back to the bare prompt.
         cloze_de = _cloze_from_example(detail.get("example_de", ""), display_answer)
         if cloze_de:
             payload["policy"]["cloze_de"] = cloze_de

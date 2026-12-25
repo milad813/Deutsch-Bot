@@ -49,7 +49,7 @@ def test_free_writing_pack_contract_accepts_text_policy():
     assert errors == []
 
 
-def test_free_writing_template_uses_a_textarea_and_checklist():
+def test_free_writing_template_is_four_options_no_textarea():
     data = {
         "title_fa": "نوشتن آزاد",
         "instructions_fa": "سه جمله بنویس.",
@@ -57,10 +57,11 @@ def test_free_writing_template_uses_a_textarea_and_checklist():
         "state": "presented",
         "prompt": {"question_fa": "خودت را معرفی کن."},
         "rendered": {
-            "type": "text",
-            "long_text": True,
-            "min_words": 5,
-            "checklist_fa": ["نام خودت را نوشتی"],
+            "type": "options",
+            "items": [
+                {"option_id": str(i), "de": f"Ich heiße Milad. ({i})", "fa": ""}
+                for i in range(4)
+            ],
         },
         "hints": [],
         "hints_shown": 0,
@@ -76,9 +77,8 @@ def test_free_writing_template_uses_a_textarea_and_checklist():
             "idempotency_key": "key",
         },
     )
-    assert "<textarea" in html
-    assert "حداقل 5 واژه" in html
-    assert "نام خودت را نوشتی" in html
+    assert "<textarea" not in html
+    assert html.count('name="option_id"') == 4
 
 
 @pytest.mark.django_db
@@ -109,15 +109,22 @@ def test_free_writing_submit_records_pending_and_shows_model(user, lesson):
     session.save(update_fields=["current_activity"])
 
     presentation = services.present_activity(user=user, session_id=session.id, order=0)
-    assert presentation.rendered["long_text"] is True
+    assert presentation.rendered["type"] == "options"
+    assert len(presentation.rendered["items"]) == 4
+    activity.refresh_from_db()
+    correct_id = next(
+        oid for oid, mapped in activity.payload["mcq_map"].items() if mapped.get("correct")
+    )
     evaluation, _ = services.submit_attempt(
         user=user,
         session_id=session.id,
         order=0,
         presentation_id=str(presentation.id),
         idempotency_key=uuid.uuid4().hex,
-        answer={"type": "text", "value": "Ich heiße Milad und komme aus Iran."},
+        answer={"type": "option", "option_id": correct_id},
     )
-    assert evaluation.result == PENDING_EVALUATION
+    # Choosing the correct written form is recognition evidence, never
+    # claimed as measured free-writing proficiency.
+    assert evaluation.result != PENDING_EVALUATION
     snapshot = services.get_snapshot(user=user, session_id=session.id)
     assert snapshot["current"]["exercise"]["feedback"]["feedback"]["model_de"] == POLICY["model_de"]

@@ -3,7 +3,7 @@
   <header class="a1-hero">
     <p class="eyebrow" lang="de" dir="ltr">Starten wir! {{ course_level|default:"A1" }}</p>
     <h1>نقشهٔ {{ course_level|default:"A1" }}</h1>
-    <p>۱۲ درس کتاب، با واژه‌نامه، گرامر و تمرین چهارگزینه‌ای.</p>
+    <p>۱۲ درس کتاب؛ هر جلسه حدود ۱۰ دقیقه و ۸ تا ۱۲ واژهٔ تازه، همه چهارگزینه‌ای. فهرست کامل واژه‌های هر درس فقط مرجع است.</p>
     {% if lessons %}<p>{{ a1_completed|fa_number }} از {{ lessons|length|fa_number }} درس: سنجش درس انجام شد</p>
       <p class="muted">تمرین‌ها و پوشش واژه‌ها با سنجش درس فرق دارد؛ فهرست زیر فقط فعالیت و نیاز مرور را نشان می‌دهد.</p>{% endif %}
   </header>
@@ -12,10 +12,15 @@
     <h2 id="a1-lessons-heading">درس‌های کتاب</h2>
     <div class="a1-lesson-list">
       {% for lesson in lessons %}
-        <article class="card a1-lesson-tile">
+        <article class="card a1-lesson-tile{% if lesson.is_current %} is-current{% endif %}">
           <span class="a1-lesson-number" aria-label="درس {{ lesson.unit.order|fa_number }}">{{ lesson.unit.order|fa_number }}</span>
           <div>
-            <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a></h3>
+            <h3><a href="{% url 'curriculum:lesson_detail' lesson.slug %}">{{ lesson.title_fa }}</a>
+              {% if lesson.is_current %}<span class="badge badge-brand">اینجا هستی</span>
+              {% elif lesson.study.done %}<span class="badge">انجام‌شده</span>
+              {% elif lesson.is_next %}<span class="badge badge-neutral">قدم بعد</span>
+              {% elif lesson.is_far_ahead %}<span class="badge badge-neutral">بعداً؛ اول درس فعلی</span>{% endif %}
+            </h3>
             <p lang="de" dir="ltr" class="a1-de">{{ lesson.title_de }}</p>
             {% if lesson.study.done %}<p>سنجش درس انجام شد</p>{% else %} <p class="muted">پوشش: {{ lesson.study.tested|fa_number }} از {{ lesson.study.words|fa_number }} واژه تمرین‌شده</p>{% endif %}
           </div>

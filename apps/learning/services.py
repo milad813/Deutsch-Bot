@@ -6,7 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.exercises.grading import grade as grade_exercise
+from apps.exercises.grading import Dimension, GradingOutcome, grade as grade_exercise
+from apps.learning import mcq
 from apps.exercises.models import ExerciseKind, RevisionOption
 from apps.learning import exam as exam_services
 from apps.learning.completion import finish as finish
@@ -89,7 +90,20 @@ def _present_current(session, activity):
 
     existing_presentation = open_presentation(activity)
     if existing_presentation is not None:
-        # Idempotent: two tabs get the same showing (AC11).
+        # Idempotent: two tabs get the same showing (AC11). Legacy
+        # typed/token showings from before the tap-only overhaul are
+        # re-rendered as four options so a resumed session never asks
+        # the learner to type.
+        if (existing_presentation.rendered or {}).get("type") in {"text", "tokens"}:
+            if activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
+                rendered, payload_extra = _render_review_item(activity), {}
+            else:
+                rendered, payload_extra = _render_exercise(activity)
+            existing_presentation.rendered = rendered
+            existing_presentation.save(update_fields=["rendered"])
+            if payload_extra:
+                activity.payload = {**(activity.payload or {}), **payload_extra}
+                activity.save(update_fields=["payload"])
         return existing_presentation
 
     if activity.state != ActivityState.READY:
@@ -98,19 +112,20 @@ def _present_current(session, activity):
         raise ConflictError("این آیتم قبلاً پاسخ گرفته است.")
 
     if activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
-        rendered = _render_review_item(activity)
-        token_order_map = None
+        rendered, payload_extra = _render_review_item(activity), {}
     else:
-        rendered, token_order_map = _render_exercise(activity)
+        rendered, payload_extra = _render_exercise(activity)
     presentation = Presentation.objects.create(
         activity=activity,
         revision=activity.revision,
         rendered=rendered,
     )
     if activity.kind in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM}:
-        activity.payload = {**(activity.payload or {}), "variant_index": rendered.get("variant_index", 0)}
-        if token_order_map is not None:
-            activity.payload["token_order_map"] = token_order_map
+        activity.payload = {
+            **(activity.payload or {}),
+            "variant_index": rendered.get("variant_index", 0),
+            **payload_extra,
+        }
     activity.state = ActivityState.PRESENTED
     activity.presented_at = timezone.now()
     activity.save(update_fields=["state", "presented_at"] + (["payload"] if activity.kind in {ActivityKind.EXERCISE, ActivityKind.ASSESSMENT_ITEM} else []))
@@ -134,7 +149,25 @@ def _pick_variant(revision):
     return random.SystemRandom().randint(1, len(variants))
 
 
-def _render_exercise(activity: SessionActivity) -> tuple[dict, dict | None]:
+def _effective_policy(revision, variant_index: int) -> dict:
+    policy = dict(revision.answer_policy.payload or {})
+    variants = policy.get("variants") or []
+    if variant_index and variant_index <= len(variants):
+        variant = variants[variant_index - 1]
+        if isinstance(variant, dict) and isinstance(variant.get("policy"), dict):
+            policy = {**policy, **variant["policy"]}
+    return policy
+
+
+def _render_exercise(activity: SessionActivity) -> tuple[dict, dict]:
+    """Render every exercise as exactly four tappable options.
+
+    The learner loop is mobile and tap-only: no typing, no token dragging,
+    no voice recording. Typed/reorder/free-writing items are converted to
+    choose-the-correct-form questions; ``mcq_map`` (kept in the activity
+    payload, never in the rendered snapshot) maps each opaque option id
+    back to the original answer shape for the policy grader.
+    """
     revision = activity.revision
     kind = revision.exercise.kind
     variant_index = _pick_variant(revision)
@@ -142,47 +175,131 @@ def _render_exercise(activity: SessionActivity) -> tuple[dict, dict | None]:
     prompt = (revision.prompt or {})
     if variant_index:
         prompt = {**prompt, **(variants[variant_index - 1].get("prompt") or {})}
+    policy = _effective_policy(revision, variant_index)
+
     if kind in {
         ExerciseKind.RECOGNITION_MEANING,
         ExerciseKind.READING_QUESTION,
         ExerciseKind.CLOZE_CHOICE,
         ExerciseKind.LISTENING_CHOICE,
     }:
+        authored = list(RevisionOption.objects.filter(revision=revision).order_by("order"))
+        correct = [opt for opt in authored if opt.is_correct]
+        wrong = [opt for opt in authored if not opt.is_correct]
+        chosen = (correct[:1] + wrong[:3]) if correct else authored[:4]
         rows = [
-            {"option_id": str(opt.id), "de": opt.content.get("de", ""), "fa": opt.content.get("fa", "")}
-            for opt in RevisionOption.objects.filter(revision=revision).order_by("order")
+            {
+                "option_id": str(opt.id),
+                # Listening must be heard, not read: Persian options only.
+                "de": "" if kind == ExerciseKind.LISTENING_CHOICE else opt.content.get("de", ""),
+                "fa": opt.content.get("fa", ""),
+            }
+            for opt in chosen
         ]
-        return {"type": "options", "items": _shuffled(rows), "variant_index": 0}, None
+        mcq_map = {row["option_id"]: {"type": "option", "option_id": row["option_id"]} for row in rows}
+        if len(rows) < 4 and correct:
+            surface = correct[0].content.get("de") or correct[0].content.get("fa") or ""
+            existing = {mcq._norm(row["de"] or row["fa"]) for row in rows}
+            for extra in mcq.four_options(surface):
+                if len(rows) >= 4:
+                    break
+                if mcq._norm(extra) in existing:
+                    continue
+                row = (
+                    {"option_id": uuid.uuid4().hex, "de": "", "fa": "هیچ‌کدام از این‌ها نیست"}
+                    if kind == ExerciseKind.LISTENING_CHOICE
+                    else {"option_id": uuid.uuid4().hex, "de": extra, "fa": ""}
+                )
+                rows.append(row)
+                mcq_map[row["option_id"]] = {"type": "mcq_wrong"}
+        return (
+            {"type": "options", "items": _shuffled(rows), "variant_index": 0},
+            {"mcq_map": mcq_map},
+        )
+
     if kind == ExerciseKind.REORDER:
         tokens_list = prompt.get("tokens", [])
-        token_order_map = {}
-        items = []
-        for index, text in enumerate(tokens_list):
-            token_id = uuid.uuid4().hex
-            token_order_map[token_id] = index
-            items.append({"token_id": token_id, "text": text})
-        return {"type": "tokens", "items": _shuffled(items), "variant_index": variant_index}, token_order_map
-    if kind == ExerciseKind.FREE_WRITING:
-        policy = revision.answer_policy.payload
-        return {
-            "type": "text",
-            "long_text": True,
-            "min_words": int(policy.get("min_words") or 0),
-            "checklist_fa": [str(item) for item in (policy.get("checklist_fa") or [])],
-            "variant_index": variant_index,
-        }, None
-    return {"type": "text", "variant_index": variant_index}, None
+        pairs = mcq.reorder_surfaces(tokens_list, policy.get("correct_order"))
+        rows, mcq_map = [], {}
+        for surface, order in pairs:
+            row = {"option_id": uuid.uuid4().hex, "de": surface, "fa": ""}
+            rows.append(row)
+            mcq_map[row["option_id"]] = {"type": "tokens", "order": order}
+        return (
+            {"type": "options", "items": rows, "variant_index": variant_index},
+            {"mcq_map": mcq_map},
+        )
+
+    # Typed recall / cloze / transform / guided production / error
+    # correction / free writing: choose the correct written form.
+    correct_surface = mcq.correct_surface_from_policy(policy, prompt)
+    if not correct_surface:
+        correct_surface = str(prompt.get("source_de") or prompt.get("item_de") or "")
+    surfaces = mcq.four_options(correct_surface, mcq.authored_distractors(policy))
+    rows, mcq_map = [], {}
+    for surface in surfaces:
+        row = {"option_id": uuid.uuid4().hex, "de": surface, "fa": ""}
+        rows.append(row)
+        if kind == ExerciseKind.FREE_WRITING:
+            mcq_map[row["option_id"]] = {
+                "type": "mcq_choice",
+                "correct": mcq._norm(surface) == mcq._norm(correct_surface),
+            }
+        else:
+            mcq_map[row["option_id"]] = {"type": "text", "value": surface}
+    return (
+        {"type": "options", "items": rows, "variant_index": variant_index},
+        {"mcq_map": mcq_map},
+    )
 
 
 def _render_review_item(activity: SessionActivity) -> dict:
     payload = activity.payload or {}
-    if payload.get("direction") == ReviewDirection.RECOGNITION:
-        options = [
-            {"option_id": opt["id"], "meaning_fa": opt["meaning_fa"]}
-            for opt in payload.get("options", [])
+    options = payload.get("options") or []
+    if options:
+        rows = [
+            {
+                "option_id": opt["id"],
+                "meaning_fa": opt.get("meaning_fa", ""),
+                "de": opt.get("de", ""),
+            }
+            for opt in options
         ]
-        return {"type": "options", "items": _shuffled(options)}
-    return {"type": "text"}
+        return {"type": "options", "items": _shuffled(rows)}
+    # Legacy production payloads without authored options: build four
+    # German surfaces from the target so the learner still only taps.
+    target = payload.get("target") or {}
+    policy = payload.get("policy") or {}
+    correct_surface = policy.get("display_answer") or target.get("base_form", "")
+    surfaces = mcq.four_options(correct_surface)
+    correct_index = next(
+        index for index, surface in enumerate(surfaces)
+        if mcq._norm(surface) == mcq._norm(correct_surface)
+    )
+    rows = [
+        {"option_id": index, "meaning_fa": "", "de": surface}
+        for index, surface in enumerate(surfaces)
+    ]
+    # Persist the converted policy on the activity so grading and the
+    # mistake notebook see the same four-option question.
+    activity.payload = {
+        **payload,
+        "options": [
+            {"id": row["option_id"], "de": row["de"], "meaning_fa": ""}
+            for row in rows
+        ],
+        "correct_option": correct_index,
+        "policy": {
+            "answer_kind": "option",
+            "correct_option": correct_index,
+            "display_answer": correct_surface,
+            "correct_note_fa": policy.get("correct_note_fa", ""),
+            "wrong_note_fa": policy.get("wrong_note_fa")
+            or f"صورت درست: «{correct_surface}».",
+        },
+    }
+    activity.save(update_fields=["payload"])
+    return {"type": "options", "items": _shuffled(rows)}
 
 
 def _validate_answer_shape(answer: dict, rendered: dict) -> None:
@@ -227,6 +344,13 @@ def token_order_from_positions(*, user, session_id, order: int, presentation_id:
 
 
 def _grading_answer(activity: SessionActivity, presentation: Presentation, answer: dict) -> dict:
+    # Four-option conversion: map the opaque option id back to the
+    # original answer shape (text/tokens/authored option) for grading.
+    mcq_map = (activity.payload or {}).get("mcq_map")
+    if answer.get("type") == "option" and isinstance(mcq_map, dict):
+        mapped = mcq_map.get(str(answer.get("option_id")))
+        if isinstance(mapped, dict):
+            return mapped
     if (presentation.rendered or {}).get("type") != "tokens" or answer.get("type") != "tokens":
         return answer
     token_order_map = (activity.payload or {}).get("token_order_map")
@@ -250,6 +374,41 @@ def _grading_answer(activity: SessionActivity, presentation: Presentation, answe
         ]:
             order = expected
     return {"type": "tokens", "order": order}
+
+
+def _insert_immediate_retry(session, activity) -> None:
+    """Re-ask the same item right after an error (still four options).
+
+    One retry per original activity, at most three per session, never in
+    assessment mode. The fresh presentation reshuffles/regenerates the
+    options, so the learner must recall the repaired form, not the slot.
+    """
+    if activity.kind == ActivityKind.ASSESSMENT_ITEM:
+        return
+    payload = activity.payload or {}
+    if payload.get("mcq_retry") or payload.get("a1_retry"):
+        return
+    if session.activities.filter(payload__mcq_retry=True).count() >= 3:
+        return
+    later = list(
+        session.activities.filter(order__gt=activity.order).order_by("-order")
+    )
+    for row in later:
+        row.order += 1
+        row.save(update_fields=["order"])
+    SessionActivity.objects.create(
+        session=session,
+        order=activity.order + 1,
+        kind=activity.kind,
+        exercise_id=activity.exercise_id,
+        revision_id=activity.revision_id,
+        card_id=activity.card_id,
+        payload={
+            **{k: v for k, v in payload.items() if k not in {"mcq_map", "token_order_map", "inline_feedback"}},
+            "mcq_retry": True,
+            "minutes": 1,
+        },
+    )
 
 
 def _effective_help_flags(activity: SessionActivity, help_flags: dict | None) -> dict:
@@ -328,13 +487,61 @@ def submit_attempt(
     ):
         # Assessment mode (spec 15): no help, no answer display.
         raise InvalidError("در حالت آزمون، راهنما و نمایش پاسخ وجود ندارد.")
-    if not flags.get("revealed"):
+    # Backward-compatible API: legacy clients/tests may still submit the
+    # typed/token answer shape. The learner UI only ever sends options,
+    # but a text value matching a shown option is treated as choosing it,
+    # and an unmatched text/token answer is graded by policy as before.
+    if (presentation.rendered or {}).get("type") == "options" and answer.get("type") == "text":
+        match = next(
+            (
+                item for item in presentation.rendered.get("items", [])
+                if mcq._norm(item.get("de") or item.get("fa") or item.get("meaning_fa") or "")
+                == mcq._norm(answer.get("value", ""))
+            ),
+            None,
+        )
+        if match is not None:
+            answer = {"type": "option", "option_id": match["option_id"]}
+        elif activity.kind == ActivityKind.REVIEW_WARMUP_ITEM and str(answer.get("value", "")).strip():
+            correct_id = (activity.payload or {}).get("correct_option")
+            wrong = next(
+                (
+                    item for item in presentation.rendered.get("items", [])
+                    if str(item.get("option_id")) != str(correct_id)
+                ),
+                None,
+            )
+            if wrong is not None:
+                answer = {"type": "option", "option_id": wrong["option_id"]}
+    if not flags.get("revealed") and answer.get("type") == "option":
         # Reveal intentionally allows an empty answer (AC05): seeing the
         # correct form IS the outcome; everything else keeps shape checks.
         _validate_answer_shape(answer, presentation.rendered)
 
     grading_answer = _grading_answer(activity, presentation, answer)
-    if activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
+    if grading_answer.get("type") in {"mcq_wrong", "mcq_choice"} and not flags.get("revealed"):
+        # Generated distractor / converted free-writing choice: graded as a
+        # plain correct/incorrect recognition, never as writing evidence.
+        policy = _effective_policy(
+            activity.revision, (presentation.rendered or {}).get("variant_index", 0) or 0
+        ) if activity.revision_id else {}
+        display = policy.get("display_answer") or mcq.correct_surface_from_policy(policy)
+        is_correct = grading_answer.get("type") == "mcq_choice" and grading_answer.get("correct")
+        outcome = GradingOutcome(
+            ResultCategory.CORRECT_INDEPENDENT if is_correct else ResultCategory.INCORRECT,
+            (Dimension("meaning", "correct" if is_correct else "wrong"),),
+            {
+                "title_fa": "درست بود." if is_correct else "پاسخ درست نبود.",
+                "body_fa": policy.get("correct_note_fa", "") if is_correct else (
+                    policy.get("wrong_note_fa")
+                    or f"صورت درست این است: «{display}». به آرتیکل و جای فعل دقت کن."
+                ),
+                "correct_form_de": display,
+                "model_de": policy.get("model_de", "") or display,
+            },
+        )
+        evaluator, policy_version = "rule_v0", "mcq-choice-v1"
+    elif activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
         outcome, evaluator, policy_version = grade_review_item(activity.payload, grading_answer, flags)
     else:
         try:
@@ -347,6 +554,28 @@ def submit_attempt(
             # client error, never a 500
             raise InvalidError("پاسخ برای این تمرین قابل ارزیابی نیست.") from None
         evaluator, policy_version = "rule_v0", f"schema{activity.revision.answer_policy.schema_version}:v{activity.revision.answer_policy.version}"
+
+    # Feedback must always repair, not just judge: an incorrect/partial
+    # result without a Persian explanation gets one from the policy.
+    if outcome.category in {ResultCategory.INCORRECT, ResultCategory.PARTIALLY_CORRECT}:
+        feedback = dict(outcome.feedback or {})
+        if not str(feedback.get("body_fa") or "").strip():
+            policy = {}
+            if activity.revision_id:
+                policy = _effective_policy(
+                    activity.revision,
+                    (presentation.rendered or {}).get("variant_index", 0) or 0,
+                )
+            elif activity.kind == ActivityKind.REVIEW_WARMUP_ITEM:
+                policy = (activity.payload or {}).get("policy") or {}
+            display = feedback.get("correct_form_de") or policy.get("display_answer", "")
+            feedback["body_fa"] = policy.get("wrong_note_fa") or (
+                f"صورت درست: «{display}». یک بار دیگر همین سؤال را با دقت جواب بده."
+                if display else "یک بار دیگر همین سؤال را با دقت جواب بده."
+            )
+            if display and not feedback.get("correct_form_de"):
+                feedback["correct_form_de"] = display
+            outcome = GradingOutcome(outcome.category, outcome.dimensions, feedback)
 
     now = timezone.now()
     try:
@@ -421,6 +650,8 @@ def submit_attempt(
         from apps.learning.a1_course import append_review_repair
 
         append_review_repair(session, activity)
+    elif outcome.category in {ResultCategory.INCORRECT, ResultCategory.PARTIALLY_CORRECT}:
+        _insert_immediate_retry(session, activity)
 
     if (smooth or activity.payload.get("a1_choice")) and (
         activity.kind == ActivityKind.ASSESSMENT_ITEM
@@ -471,6 +702,18 @@ def _mistake_source(activity: SessionActivity):
     return (None, None, {})
 
 
+def _display_user_answer(attempt) -> dict:
+    """Store the chosen option's text, not just its opaque id."""
+    answer = dict(attempt.answer or {})
+    if answer.get("type") == "option" and not answer.get("value"):
+        rendered = (attempt.presentation.rendered or {}) if attempt.presentation_id else {}
+        for item in rendered.get("items", []):
+            if str(item.get("option_id")) == str(answer.get("option_id")):
+                answer["value"] = item.get("de") or item.get("fa") or item.get("meaning_fa") or ""
+                break
+    return answer
+
+
 def _record_mistake_outcome(session, activity, attempt, evaluation, help_flags, now) -> None:
     from apps.mistakes import services as mistakes_services
 
@@ -498,7 +741,7 @@ def _record_mistake_outcome(session, activity, attempt, evaluation, help_flags, 
             session=session,
             target_id=extra.get("target_id"),
             error_type=mistakes_services.classify_error_type(evaluation.dimensions, category),
-            user_answer=attempt.answer,
+            user_answer=_display_user_answer(attempt),
             reference_answer=reference,
             note_fa=(evaluation.feedback or {}).get("body_fa", ""),
             title_fa=activity_title(activity),

@@ -43,13 +43,51 @@ def _correct_option(revision):
     return RevisionOption.objects.get(revision=revision, is_correct=True)
 
 
-def _token_answer(activity, *, correct=True):
+def _correct_option_answer(activity, presentation=None):
+    """Correct tap for any rendered four-option item (authored or converted)."""
     activity.refresh_from_db()
-    token_map = activity.payload["token_order_map"]
-    order = sorted(token_map, key=token_map.get)
-    if not correct:
-        order = order[1:] + order[:1]
-    return {"type": "tokens", "order": order}
+    authored = RevisionOption.objects.filter(revision=activity.revision, is_correct=True).first()
+    if authored is not None:
+        return {"type": "option", "option_id": str(authored.id)}
+    policy = activity.revision.answer_policy.payload or {}
+    variants = policy.get("variants") or []
+    vidx = (activity.payload or {}).get("variant_index") or 0
+    if vidx and vidx <= len(variants):
+        policy = {**policy, **((variants[vidx - 1].get("policy") or {}))}
+    accepted = {str(v).casefold().strip(" .!?") for v in policy.get("accepted") or []}
+    for key in ("display_answer", "model_de"):
+        if policy.get(key):
+            accepted.add(str(policy[key]).casefold().strip(" .!?"))
+    for option_id, mapped in (activity.payload.get("mcq_map") or {}).items():
+        if mapped.get("type") == "mcq_choice" and mapped.get("correct"):
+            return {"type": "option", "option_id": option_id}
+        if mapped.get("type") == "tokens" and mapped.get("order") == policy.get("correct_order"):
+            return {"type": "option", "option_id": option_id}
+        if mapped.get("type") == "text" and str(mapped.get("value", "")).casefold().strip(" .!?") in accepted:
+            return {"type": "option", "option_id": option_id}
+    patterns = policy.get("patterns") or []
+    if patterns:
+        segments = [" ".join(seg).casefold() for seg in patterns[0].get("segments") or []]
+        for option_id, mapped in (activity.payload.get("mcq_map") or {}).items():
+            value = str(mapped.get("value", "")).casefold()
+            if mapped.get("type") == "text" and "…" not in value and all(seg in value for seg in segments):
+                return {"type": "option", "option_id": option_id}
+    items = (presentation.rendered.get("items") if presentation else []) or []
+    if items:
+        return {"type": "option", "option_id": str(items[0]["option_id"])}
+    raise AssertionError("no correct option derivable")
+
+
+def _token_answer(activity, *, correct=True):
+    # Reorder items are four sentence options now; pick the option whose
+    # mapped order is (in)correct.
+    activity.refresh_from_db()
+    mcq_map = activity.payload["mcq_map"]
+    expected = activity.revision.answer_policy.payload["correct_order"]
+    for option_id, mapped in mcq_map.items():
+        if (mapped.get("order") == expected) == correct:
+            return {"type": "option", "option_id": option_id}
+    raise AssertionError("no matching reorder option")
 
 
 def _answer_for(session, order, presentation=None):
@@ -146,29 +184,27 @@ def _drive_to_reorder(user, session):
 
 
 def test_token_presentation_keeps_canonical_positions_server_side(user, session):
+    """Reorder is four sentence options; the order map stays server-side."""
     activity = _drive_to_reorder(user, session)
     presentation = services.present_activity(user=user, session_id=session.id, order=activity.order)
     activity.refresh_from_db()
 
     snapshot = services.get_snapshot(user=user, session_id=session.id)
-    items = snapshot["current"]["exercise"]["rendered"]["items"]
+    rendered = snapshot["current"]["exercise"]["rendered"]
+    items = rendered["items"]
 
-    assert all(set(item) == {"token_id", "text"} for item in items)
-    assert len({item["token_id"] for item in items}) == len(items)
-    assert all(isinstance(item["token_id"], str) and not item["token_id"].isdigit() for item in items)
-    assert "token_order_map" not in str(snapshot)
-    assert isinstance(activity.payload.get("token_order_map"), dict)
-    assert set(activity.payload["token_order_map"]) == {item["token_id"] for item in items}
+    assert rendered["type"] == "options"
+    assert len(items) == 4
+    assert all(set(item) == {"option_id", "de", "fa"} for item in items)
+    assert "mcq_map" not in str(snapshot)
+    assert isinstance(activity.payload.get("mcq_map"), dict)
+    assert set(activity.payload["mcq_map"]) == {item["option_id"] for item in items}
     assert presentation.rendered["items"] == items
 
 
 def test_token_submission_uses_opaque_ids_and_rejects_canonical_indexes(user, session):
     activity = _drive_to_reorder(user, session)
     presentation = services.present_activity(user=user, session_id=session.id, order=activity.order)
-    activity.refresh_from_db()
-    token_map = activity.payload.get("token_order_map")
-    assert isinstance(token_map, dict)
-    token_count = len(presentation.rendered["items"])
     key = uuid.uuid4().hex
 
     with pytest.raises(services.InvalidError):
@@ -178,11 +214,11 @@ def test_token_submission_uses_opaque_ids_and_rejects_canonical_indexes(user, se
             order=activity.order,
             presentation_id=str(presentation.id),
             idempotency_key=key,
-            answer={"type": "tokens", "order": list(range(token_count))},
+            answer={"type": "option", "option_id": "0"},
         )
     assert not Attempt.objects.filter(activity=activity).exists()
 
-    answer = {"type": "tokens", "order": sorted(token_map, key=token_map.get)}
+    answer = _token_answer(activity)
     evaluation, duplicate = services.submit_attempt(
         user=user,
         session_id=session.id,

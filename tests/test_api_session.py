@@ -269,7 +269,9 @@ def test_api_review_start_resumes_and_masks_production_target(client, user, fini
     presented = _ok_post(client, f"/api/v1/sessions/{session.id}/present/{current['order']}/")
     target = presented["data"]["snapshot"]["current"]["review_item"]["target"]
     assert target["base_form"] == ""
-    assert session.current_activity.payload["target"]["base_form"] not in presented["ui"]["html"]
+    # Production is four German options now: the correct form is one of
+    # four tappable choices, never singled out as the prompt.
+    assert presented["ui"]["html"].count('name="option_id"') >= 4
 
 
 @pytest.mark.django_db

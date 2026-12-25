@@ -51,12 +51,8 @@
           <button type="button" class="btn btn-ghost btn-sm" data-ai-explain>توضیح خطا با AI</button>
         {% endif %}
         {% if skill == 'writing' %}
-          <button type="button" class="btn btn-ghost btn-sm" data-ai-writing>بازخورد نوشته</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-ai-writing>چرا این صورت درست است؟</button>
         {% endif %}
-      </div>
-      <div class="flex gap-2 mt-2">
-        <input type="text" class="field-input" maxlength="400" data-ai-question placeholder="دربارهٔ این تمرین بپرس…" aria-label="پرسش از هوش مصنوعی">
-        <button type="button" class="btn btn-secondary btn-sm" data-ai-ask>بپرس</button>
       </div>
       <div class="mt-2 text-sm" data-ai-output role="status" aria-live="polite" hidden></div>
     </div>

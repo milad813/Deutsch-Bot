@@ -29,8 +29,8 @@ MINI_SAFE = 8
 SECTION_SPEC = {
     "hoeren": {"label_fa": "شنیدن", "points": Decimal("35.0"), "start": 0, "end": 10},
     "lesen": {"label_fa": "خواندن", "points": Decimal("35.0"), "start": 10, "end": 22},
-    "schreiben": {"label_fa": "نوشتن", "points": Decimal("30.0"), "start": 22, "end": 37},
-    "sprechen": {"label_fa": "گفتن (اختیاری، بدون نمره)", "points": Decimal("0.0"), "start": 37, "end": 42},
+    "schreiben": {"label_fa": "انتخاب صورت نوشتاری درست (بدون تایپ)", "points": Decimal("30.0"), "start": 22, "end": 37},
+    "sprechen": {"label_fa": "انتخاب صورت گفتاری درست (بدون ضبط، بدون نمرهٔ صحبت‌کردن)", "points": Decimal("0.0"), "start": 37, "end": 42},
 }
 LEGACY_SECTION_FOR_KIND = {
     "listening_choice": "hoeren",

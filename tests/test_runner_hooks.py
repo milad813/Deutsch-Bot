@@ -102,7 +102,7 @@ def test_every_lesson_runner_state_has_api_hooks_and_post_fallback(client, user,
         else:
             services.observe_activity(user=user, session_id=session.id, order=current.order, payload={})
 
-    assert seen_types == {"options", "tokens", "text"}
+    assert seen_types == {"options"}
     summary = services.finish(user=user, session_id=session.id)
     assert summary["counts"]
     assert _forms(_runner_html(client, session.id)) == []

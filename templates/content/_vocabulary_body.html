@@ -103,16 +103,13 @@
                 </div>
 
                 <p class="vocab-meaning">{{ entry.meaning_fa }}</p>
-                {% if entry.meaning_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.meaning_en }}</p>{% endif %}
 
                 <div class="vocab-entry-meta">
                   <span class="badge badge-neutral">{{ entry.word_type_fa }}</span>
                   {% if entry.plural %}
                     <span>جمع: <span class="de" lang="de">{{ entry.plural }}</span></span>
                   {% endif %}
-                  {% if entry.verb_forms %}
-                    <span class="de" lang="de" dir="ltr">{{ entry.verb_forms }}</span>
-                  {% endif %}
+
                 </div>
 
                 {% if entry.example_de %}
@@ -122,10 +119,12 @@
                       {% include "partials/speak_button.html" with text=entry.example_de %}
                     </span>
                     {% if entry.example_fa %}<span class="vocab-example-fa">{{ entry.example_fa }}</span>{% endif %}
-                    {% if entry.example_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.example_en }}</span>{% endif %}
                   </p>
                 {% endif %}
 
+                <details class="mt-2"><summary class="text-sm">جزئیات بیشتر (انگلیسی و صورت‌های پیشرفته)</summary>
+                {% if entry.meaning_en %}<p class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.meaning_en }}</p>{% endif %}
+                {% if entry.verb_forms %}<p class="de" lang="de" dir="ltr">{{ entry.verb_forms }}</p>{% endif %}
                 {% if entry.collocation_de %}
                   <p class="vocab-collocation">
                     <span>ترکیب:</span>
@@ -135,20 +134,8 @@
                     {% if entry.collocation_en %}<span class="vocab-meaning-en" lang="en" dir="ltr">{{ entry.collocation_en }}</span>{% endif %}
                   </p>
                 {% endif %}
+                </details>
 
-                {% if entry.is_known %}
-                  <form method="post" action="{% url 'content:entry_reset' entry.id %}?next={{ request.get_full_path|urlencode }}"
-                        class="mt-2" data-ajax-form data-api="{% url 'content:entry_reset' entry.id %}?next={{ request.get_full_path|urlencode }}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-ghost btn-sm">برگرداندن به مرور</button>
-                  </form>
-                {% else %}
-                  <form method="post" action="{% url 'content:entry_known' entry.id %}?next={{ request.get_full_path|urlencode }}"
-                        class="mt-2" data-ajax-form data-api="{% url 'content:entry_known' entry.id %}?next={{ request.get_full_path|urlencode }}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="این واژه به‌عنوان آموخته علامت بخورد و از صف مرور خارج شود؟">یاد گرفتم</button>
-                  </form>
-                {% endif %}
               </article>
             {% endfor %}
           </div>

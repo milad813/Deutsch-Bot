@@ -246,6 +246,11 @@ def _path_page(request, level):
             if pilot.is_enabled(lesson):
                 pilot_flow.progress_snapshot(request.user, lesson)
         complete = {lesson.unit.order for lesson in lessons if lesson.study["done"]}
+        current_order = next((l.unit.order for l in lessons if not l.study["done"]), None)
+        for lesson in lessons:
+            lesson.is_current = lesson.unit.order == current_order
+            lesson.is_next = current_order is not None and lesson.unit.order == current_order + 1
+            lesson.is_far_ahead = current_order is not None and lesson.unit.order > current_order + 1
         context = {
             **starten_archive_unlocks(request.user, lessons),
             "lessons": lessons, "a1_course_map": True, "a1_review": a1_course.review_status(request.user),

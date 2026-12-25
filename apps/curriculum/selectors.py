@@ -95,8 +95,14 @@ def completed_lesson_ids(user):
 
 
 def today_status(user):
+    # Single learner-facing definition everywhere: distinct due targets
+    # (one word/topic counts once, however many direction cards it has).
+    from apps.learning import a1_course
+
+    review = a1_course.review_status(user)
     return {
-        "due_count": review_services.due_cards(user).count(),
+        "due_count": review["due"],
+        "review_session_size": review["session_size"],
         "open_mistakes": mistake_services.active_errors(user).count(),
         "streak": streak(user),
         "today_date": timezone.localdate(),
@@ -221,7 +227,33 @@ def today_data(user, level="A1"):
 
 
 def progress_data(user):
+    from apps.mistakes.models import ErrorInstance, ErrorStatus
+
+    weak = list(
+        ErrorInstance.objects.filter(user=user, status__in=[ErrorStatus.OPEN, ErrorStatus.PRACTICING])
+        .values("error_type").annotate(n=Count("id")).order_by("-n")[:3]
+    )
+    weak_labels = {
+        "article": "آرتیکل‌ها (der/die/das) هنوز ناپایدارند؛ اسم را همیشه با آرتیکلش تمرین کن.",
+        "meaning": "معنی چند واژه نیاز به مرور دارد.",
+        "spelling": "املای چند واژه (به‌ویژه ä/ö/ü/ß) نیاز به تمرین دارد.",
+        "word_order": "ترتیب کلمات و جای فعل دوم نیاز به تمرین دارد.",
+        "morphology": "صرف فعل و ساخت واژه نیاز به تمرین دارد.",
+        "reading": "درک مطلب خواندن نیاز به تمرین دارد.",
+    }
+    resolved = ErrorInstance.objects.filter(user=user, status=ErrorStatus.RESOLVED).count()
+    can_do = []
+    if resolved:
+        can_do.append(f"{resolved} نکتهٔ اشتباه را در بررسی‌های جدا از هم درست جواب داده‌ای.")
+    seen = seen_words(user)
+    if seen:
+        can_do.append(f"با {seen} واژه در درس و مرور روبه‌رو شده‌ای؛ سنجش واقعی، پاسخ درست بدون راهنماست.")
+    if not can_do:
+        can_do.append("هنوز دادهٔ کافی برای گفتن «چه کارهایی را بلدی» نداریم؛ چند جلسهٔ کوتاه انجام بده.")
     return {
+        "can_do": can_do,
+        "weak_points": [weak_labels.get(row["error_type"], row["error_type"]) for row in weak],
+        "honest_note": "این صفحه فقط شنیدن، خواندن، واژه و گرامرِ انتخابی را می‌سنجد؛ مهارت صحبت‌کردن و نوشتن آزاد سنجیده نشده و ادعایی درباره‌اش نمی‌کنیم.",
         "streak": streak(user),
         "best_streak": best_streak(user),
         "calendar_weeks": calendar_weeks(user),

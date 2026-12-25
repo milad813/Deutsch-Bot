@@ -1150,8 +1150,37 @@
     var banner = document.getElementById("offline-banner");
     if (!banner || banner.dataset.bound) return;
     banner.dataset.bound = "1";
+    var checking = false;
+    var recheckTimer = null;
+    function show(offline) {
+      banner.hidden = !offline;
+      if (offline && !recheckTimer) {
+        // navigator.onLine is unreliable (VPNs, captive portals, some
+        // Android WebViews report false while requests succeed), so while
+        // the banner is up we keep verifying against the server and hide
+        // it as soon as a request gets through.
+        recheckTimer = window.setInterval(verify, 15000);
+      } else if (!offline && recheckTimer) {
+        window.clearInterval(recheckTimer);
+        recheckTimer = null;
+      }
+    }
+    function verify() {
+      if (checking) return;
+      checking = true;
+      fetch("/healthz/", { method: "GET", cache: "no-store", credentials: "same-origin" })
+        .then(function (response) { show(!response.ok); })
+        .catch(function () { show(true); })
+        .finally(function () { checking = false; });
+    }
     function sync() {
-      banner.hidden = navigator.onLine;
+      if (navigator.onLine) {
+        show(false);
+      } else {
+        // Do not trust onLine=false alone: confirm with a real request
+        // before telling the learner their answers may not be saved.
+        verify();
+      }
     }
     window.addEventListener("online", sync);
     window.addEventListener("offline", sync);
@@ -1339,23 +1368,18 @@
   function initTeacherDrawer(root) {
     root.querySelectorAll("[data-ai-drawer]").forEach(function (drawer) {
       var lessonId = drawer.getAttribute("data-lesson-id");
-      var send = drawer.querySelector("[data-ai-drawer-send]");
-      var question = drawer.querySelector("[data-ai-drawer-question]");
       var output = drawer.querySelector("[data-ai-drawer-output]");
-      if (!send || !question || !output || !lessonId) return;
-      send.addEventListener("click", function () {
-        var text = question.value.trim();
-        if (!text) {
-          output.hidden = false;
-          output.textContent = "اول سؤالت را بنویس.";
-          return;
-        }
-        aiRequest(
-          "/api/v1/ai/ask/",
-          { context_type: "lesson", context_id: lessonId, question: text },
-          output,
-          send
-        );
+      if (!output || !lessonId) return;
+      // Tap-only preset questions: the learner never types.
+      drawer.querySelectorAll("[data-ai-preset]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          aiRequest(
+            "/api/v1/ai/ask/",
+            { context_type: "lesson", context_id: lessonId, question: button.dataset.aiPreset },
+            output,
+            button
+          );
+        });
       });
     });
   }
@@ -1455,8 +1479,50 @@
     }, 60);
   }
 
+  function initPilotCheck(root) {
+    root.querySelectorAll("[data-pilot-check]").forEach(function (group) {
+      if (group.dataset.bound) return;
+      group.dataset.bound = "1";
+      var card = group.closest(".card") || document;
+      var feedback = card.querySelector("[data-pilot-feedback]");
+      var explanation = card.querySelector("[data-pilot-explanation]");
+      var continueBtn = card.querySelector(".action-bar button[type='submit']");
+      // The explanation stays hidden until the learner commits to an
+      // option; Continue unlocks only after a correct choice (retrying a
+      // wrong pick is part of the check, not a punishment).
+      if (continueBtn) continueBtn.disabled = true;
+      group.addEventListener("click", function (event) {
+        var btn = event.target.closest("[data-pilot-option]");
+        if (!btn || btn.disabled) return;
+        var correct = btn.dataset.correct === "1";
+        group.querySelectorAll("[data-pilot-option]").forEach(function (option) {
+          option.setAttribute("aria-pressed", option === btn ? "true" : "false");
+        });
+        btn.classList.toggle("is-correct", correct);
+        btn.classList.toggle("is-wrong", !correct);
+        if (feedback) {
+          feedback.hidden = false;
+          feedback.textContent = correct
+            ? "درست است. آفرین!"
+            : "این گزینه درست نیست؛ یک بار دیگر از گفت‌وگو پیدا کن.";
+          feedback.className = "text-sm mt-2 " + (correct ? "pilot-ok" : "pilot-wrong");
+        }
+        if (correct) {
+          group.querySelectorAll("[data-pilot-option]").forEach(function (option) {
+            option.disabled = true;
+          });
+          if (explanation) explanation.hidden = false;
+          if (continueBtn) continueBtn.disabled = false;
+        } else {
+          btn.disabled = true;
+        }
+      });
+    });
+  }
+
   function initAll(root) {
     root = root || document;
+    initPilotCheck(root);
     initVocabularyRound(root);
     initAutopresent(root);
     initReorderWidgets(root);

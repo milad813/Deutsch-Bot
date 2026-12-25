@@ -193,7 +193,7 @@ def test_snapshot_exposes_night_time_and_position(user, starten_lesson):
     assert data["night_number"] == 1
     assert data["night_title_fa"]
     assert data["activity_index"] == 1
-    assert data["activity_total"] == 4
+    assert data["activity_total"] == 3  # summary excluded from learner denominator
     assert data["estimated_remaining_minutes"] > 0
     assert data["stage_label_fa"] == "آموزش"
 

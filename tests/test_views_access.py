@@ -121,7 +121,7 @@ def test_base_pages_render_for_logged_in_user(logged_in_client, lesson):
 
 
 def test_ac30_german_answer_input_is_ltr_with_umlaut_keys(logged_in_client, user, lesson):
-    """German inputs must be dir=ltr lang=de with ä/ö/ü/ß helpers (AC30)."""
+    """German options must be dir=ltr lang=de; learner never types (AC30)."""
     session, _ = services.start_lesson_session(user=user, lesson=lesson)
     _drive_to_first_exercise(user, session)
     from tests.test_learning_flow import _answer_for
@@ -151,8 +151,9 @@ def test_ac30_german_answer_input_is_ltr_with_umlaut_keys(logged_in_client, user
     assert response.status_code == 200
     assert 'dir="ltr"' in html
     assert 'lang="de"' in html
-    for char in ("ä", "ö", "ü", "ß"):
-        assert f'data-insert-char="{char}"' in html
+    # Tap-only: German options are LTR; no typing field or umlaut keyboard.
+    assert 'name="option_id"' in html
+    assert 'data-insert-char' not in html
 
 
 def test_ac39_german_dialog_isolated_from_persian_flow(logged_in_client, user, lesson):

@@ -4247,3 +4247,39 @@ html[dir="rtl"] .sidebar-nav .nav-link[aria-current="page"]::before { content: n
   .pilot-entry .progress-links-row .btn,
   .pilot-report .progress-links-row .btn { width: 100%; min-height: 48px; }
 }
+
+/* ---- Learner MCQ overhaul: contrast + tap targets ---- */
+/* Dialogue lines must never inherit a light-on-light combination: pin both
+   background and foreground to theme tokens in light and dark. */
+.pilot-line {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.pilot-line .de {
+  color: var(--text);
+  direction: ltr;
+  text-align: left;
+  font-size: 1.05rem;
+}
+.pilot-speaker { color: var(--text-muted); opacity: 1; }
+.pilot-option { min-height: 56px; font-size: 1.05rem; }
+.pilot-option.is-correct {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-weight: 700;
+}
+.pilot-option.is-wrong {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+.pilot-wrong { color: var(--danger-text); font-weight: 600; }
+/* German blocks inside RTL pages: clean LTR with correct punctuation. */
+.de, [lang="de"] { unicode-bidi: isolate; }
+p[lang="de"], .de-block { direction: ltr; text-align: left; }
+/* Every learner answer is a big mobile tap target. */
+.a1-option, .option-row { min-height: 56px; }
+.option-row { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
+.a1-lesson-tile.is-current { border: 2px solid var(--brand-strong, var(--border)); }

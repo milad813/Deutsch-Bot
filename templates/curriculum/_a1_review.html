@@ -3,7 +3,7 @@
   <div>
     <h2 id="a1-review-heading">مرور امروز</h2>
     {% if review.due %}
-      <p>{{ review.due|fa_number }} واژه یا موضوع گرامری آمادهٔ مرور است.</p>
+      <p>امروز {{ review.session_size|fa_number }} از {{ review.due|fa_number }} موضوع موعددار را مرور می‌کنی (حدود {{ review.session_minutes|fa_number }} دقیقه)؛ بقیه خودکار به روزهای بعد می‌رود.</p>
     {% elif review.next_due %}
       <p class="muted">مرور بعدی <time datetime="{{ review.next_due|date:'c' }}">{{ review.next_due|fa_datetime }}</time></p>
     {% else %}
